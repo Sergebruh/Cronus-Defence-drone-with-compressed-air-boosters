@@ -1,0 +1,266 @@
+{
+const $=s=>document.querySelector(s);
+const Ph=window.DartPhys;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- simulation state ----------
+let S=Ph.init(),ts=1,acc=0,hist=[],peak=0,boostSpan=null;
+// props-only reference run, same controller and launch
+const ref=[];{const r=Ph.init();r.launched=true;for(let i=0;i<=40000;i++){if(i%50===0)ref.push([r.tl,Math.hypot(r.vx,r.vy)*3.6]);Ph.step(r,0.001)}}
+const refTop=Math.max(...ref.map(p=>p[1]));
+$('#po').textContent=Math.round(refTop)+' km/h';
+
+const goB=$('#go'),fireB=$('#fire');
+const reset=()=>{S=Ph.init();acc=0;hist=[];peak=0;boostSpan=null;goB.disabled=false;fireB.disabled=false;fireB.textContent='Fire air boost';setLab(true);drawChart();if(window.onReset)onReset()};
+goB.addEventListener('click',()=>{if(!S.launched){S.launched=true;goB.disabled=true;setLab(false)}});
+fireB.addEventListener('click',()=>{if(S.fired)return;S.fired=true;S.tFire=S.t;fireB.disabled=true;fireB.textContent='Boost fired';goB.disabled=true;setLab(false)});
+$('#rs').addEventListener('click',reset);
+document.querySelectorAll('[data-ts]').forEach(b=>b.addEventListener('click',()=>{ts=+b.dataset.ts;document.querySelectorAll('[data-ts]').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+
+// ---------- labels toggle ----------
+let showLab=true;const labB=$('#lab');
+const setLab=v=>{showLab=v;labB.setAttribute('aria-pressed',v);$('#lb').classList.toggle('off',!v);$('#ov').classList.toggle('off',!v)};
+labB.addEventListener('click',()=>setLab(!showLab));
+
+// ---------- air diagram ----------
+const el=id=>document.getElementById(id);
+const fl=[el('f1'),el('f2'),el('f3')];let dash=0;
+const PT=Ph.P.tankBar;
+const fmt=(v,d=0)=>v.toFixed(d);
+const phase=()=>{if(!S.launched)return S.fired?'Valve opening':'On the stand';
+ if(S.Fb>1)return 'Boost on';if(S.fired&&S.mair<0.01)return 'Tank empty, coasting';
+ if(S.th<0.3)return 'Climbing';if(S.th<1.45)return 'Pitching over';return 'Dash on props'};
+let uiT=0;
+const ui=dt=>{
+ dash-=dt*(S.md*1000)*(reduce?0.3:1);for(const f of fl){f.style.opacity=S.md>0.001?1:0;f.style.strokeDashoffset=dash}
+ const fr=S.mair/Ph.mair0;
+ el('tfill').setAttribute('opacity',(0.15+0.75*fr).toFixed(2));
+ const bar=S.Pt/1e5;
+ el('tlab').textContent=fmt(bar)+' bar';el('tgas').textContent=fmt(S.mair*1000)+' g of air';
+ const pc=S.valve>0?S.Pc/1e5:0;
+ el('needle').setAttribute('transform',`rotate(${-120+240*Math.min(1,pc/60)} 315 66)`);
+ el('vh').setAttribute('transform',`rotate(${90*S.valve} 426 100)`);
+ el('vst').textContent=S.valve>=1?'open':S.valve>0?'opening':'closed';
+ el('jet').setAttribute('opacity',(Math.min(1,S.Fb/52)*(reduce?.8:.7+.3*Math.random())).toFixed(2));
+ el('jet').setAttribute('d',`M556 86L${560+80*Math.min(1,S.Fb/52)} ${100-30*Math.min(1,S.Fb/52)}V${100+30*Math.min(1,S.Fb/52)}L556 114Z`);
+ uiT+=dt;if(uiT<0.08)return;uiT=0;
+ el('s1').textContent=fmt(bar)+' bar';el('s1b').textContent=fmt(S.Tt-273.15)+' °C inside';
+ el('s2').textContent=fmt(pc)+' bar';el('s3').textContent=fmt(S.md*1000)+' g/s';el('s4').textContent=fmt(S.ve)+' m/s';
+ el('s5').textContent=fmt(S.Fb,1)+' N';el('s5b').textContent=fmt(S.imp)+' N·s so far';
+ [...el('stg').children].forEach((d,i)=>d.classList.toggle('on',i===0?S.fired:S.md>0.001));
+ const V=Math.hypot(S.vx,S.vy)*3.6;
+ el('spd').firstChild.textContent=fmt(V);
+ el('alt').textContent=fmt(Math.max(0,S.y-Ph.P.y0),1)+' m';el('dist').textContent=fmt(S.x)+' m';
+ el('tim').textContent=fmt(S.tl,1)+' s';el('gl').textContent=fmt(S.launched?S.a:1,1)+' g';
+ const p=phase(),ph=el('phase');ph.textContent=p;ph.classList.toggle('boost',p==='Boost on');
+ el('tankv').textContent=fmt(bar)+' bar';el('tankb').style.width=(fr*100).toFixed(1)+'%';
+ const FV={g:S.m*9.81,d:S.D,l:S.L,t:S.Tp,b:S.Fb},FC={g:'#ff5d73',d:'#ffb347',l:'#b59cff',t:'#e9edf5',b:'#7fe3ff'};
+ for(const k in FV){el('v-'+k).textContent=fmt(FV[k],1)+' N';const sp=el('r-'+k).querySelector('span');sp.style.width=Math.min(100,FV[k]/110*100)+'%';sp.style.background=FC[k]}
+ el('v-m').textContent=fmt(S.m,2)+' kg';el('v-a').textContent=fmt(S.launched?S.ax:0,1)+' m/s²';
+ el('pk').textContent=fmt(peak)+' km/h';
+ el('gn').textContent=S.fired&&S.launched?(peak>refTop+0.5?'+'+fmt(peak-refTop)+' km/h':'building'):'none yet';
+};
+
+// ---------- speed chart ----------
+const ch=el('ch'),cx=ch.getContext('2d');
+const drawChart=()=>{
+ const dpr=Math.min(devicePixelRatio,2),W=ch.clientWidth,H=ch.clientHeight;
+ if(ch.width!==Math.round(W*dpr)){ch.width=Math.round(W*dpr);ch.height=Math.round(H*dpr)}
+ cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
+ const L=44,B=24,T=8,Rr=10,tMax=Math.max(20,Math.ceil(((hist.length?hist[hist.length-1][0]:0)+3)/5)*5),vMax=450;
+ const X=t=>L+(W-L-Rr)*t/tMax,Y=v=>T+(H-T-B)*(1-v/vMax);
+ cx.font='12px Inter,sans-serif';cx.fillStyle='#9aa5b8';cx.strokeStyle='#262d3a';cx.lineWidth=1;
+ for(let v=0;v<=400;v+=100){cx.beginPath();cx.moveTo(L,Y(v));cx.lineTo(W-Rr,Y(v));cx.stroke();cx.fillText(v,6,Y(v)+4)}
+ for(let t=0;t<=tMax;t+=5){cx.fillText(t+' s',X(t)-8,H-6)}
+ if(boostSpan){cx.fillStyle='#ff7a5233';cx.fillRect(X(boostSpan[0]),T,Math.max(1,X(boostSpan[1])-X(boostSpan[0])),H-T-B)}
+ const line=(pts,col,w)=>{cx.strokeStyle=col;cx.lineWidth=w;cx.beginPath();pts.forEach((p,i)=>{if(p[0]>tMax)return;i?cx.lineTo(X(p[0]),Y(p[1])):cx.moveTo(X(p[0]),Y(p[1]))});cx.stroke()};
+ line(ref,'#7d8799',1.5);if(hist.length)line(hist,'#7fe3ff',2.5);
+};
+const roC=new ResizeObserver(drawChart);roC.observe(ch);
+
+// ---------- physics tick ----------
+let lastH=-1;
+const tick=dt=>{
+ acc+=Math.min(dt,0.05)*ts;
+ while(acc>=0.001){Ph.step(S,0.001);acc-=0.001;
+  if(S.launched){const V=Math.hypot(S.vx,S.vy)*3.6;if(V>peak)peak=V;
+   if(S.Fb>0.5){if(!boostSpan)boostSpan=[S.tl,S.tl];boostSpan[1]=S.tl}
+   if(S.tl-lastH>=0.05||S.tl<lastH){hist.push([S.tl,V]);lastH=S.tl}}}
+ if(S.launched){goB.disabled=true}
+};
+window.onReset=()=>{lastH=-1};
+
+// ---------- 3D ----------
+const view=el('view'),cv=el('cv');
+let R=null;
+if(window.THREE&&THREE.OrbitControls){try{R=new THREE.WebGLRenderer({canvas:cv,antialias:true})}catch(e){R=null}}
+let render3d=()=>{};
+if(!R){el('nogl').hidden=false;cv.style.display='none';document.querySelectorAll('[data-cam],#sh,#lab,#fa').forEach(b=>b.disabled=true)}
+else{
+const T=THREE,D2=Math.PI/180;
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x0a0d13);
+const sc=new T.Scene();sc.fog=new T.Fog(0x0a0d13,60,420);
+const cam=new T.PerspectiveCamera(40,1,0.02,2000);
+const ctl=new T.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.minDistance=0.5;ctl.maxDistance=30;ctl.enabled=false;
+sc.add(new T.HemisphereLight(0xcfd8ff,0x1a2030,0.75));
+const sun=new T.DirectionalLight(0xffffff,0.9);sun.position.set(-4,8,6);sc.add(sun);
+const rim=new T.DirectionalLight(0x7fe3ff,0.35);rim.position.set(5,-1,-6);sc.add(rim);
+
+// ground: dark plane, 5 m grid that follows the drone, distance posts every 50 m
+const ground=new T.Mesh(new T.PlaneGeometry(3000,3000).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x10141c,roughness:1}));sc.add(ground);
+const grid=new T.GridHelper(600,120,0x3a4456,0x222a38);grid.position.y=0.01;sc.add(grid);
+const lane=new T.Mesh(new T.PlaneGeometry(3000,0.25).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x7fe3ff,transparent:true,opacity:.35}));lane.position.y=0.02;sc.add(lane);
+const pad=new T.Mesh(new T.CircleGeometry(0.6,40).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x2a3140}));pad.position.y=0.015;sc.add(pad);
+const postM=new T.MeshStandardMaterial({color:0xff7a52,emissive:0x802a14,emissiveIntensity:.6});
+const posts=[];for(let i=0;i<16;i++){const p=new T.Mesh(new T.CylinderGeometry(0.15,0.15,6,10),postM);p.position.y=3;sc.add(p);posts.push(p)}
+
+// drone model, in millimetres, nose at x=0, tail at +540 (same geometry as the build plan, parts closed up)
+const M=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.5,metalness:.2},o));
+const mat={
+ carbon:M(0x23262d,{roughness:.45,metalness:.35}),
+ shell:M(0xdfe5f2,{roughness:.6,transparent:true,opacity:.24,side:T.DoubleSide,depthWrite:false}),
+ tank:M(0x3b414d,{roughness:.35,metalness:.5,transparent:true,opacity:.4,depthWrite:false}),
+ air:M(0x7fe3ff,{emissive:0x2bb8e8,emissiveIntensity:.8,roughness:.3,transparent:true,opacity:.65}),
+ band:M(0xd93a20),alu:M(0xcbd1dc,{roughness:.28,metalness:.85}),brass:M(0xc9a24a,{roughness:.3,metalness:.85}),
+ motor:M(0x8d939f,{roughness:.35,metalness:.8}),bell:M(0x1d2333,{roughness:.4,metalness:.6}),
+ prop:M(0x101114,{roughness:.6}),disc:new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.08,side:T.DoubleSide,depthWrite:false}),
+ batt:M(0xe8b53a,{roughness:.6}),pcb:M(0x1f7a4a,{roughness:.6}),black:M(0x15171c,{roughness:.6}),tpu:M(0xd93a20,{roughness:.8})
+};
+const glow=M(0x7fe3ff,{emissive:0x2bb8e8,emissiveIntensity:1,roughness:.3});
+const att=new T.Group();sc.add(att);              // world position + pitch
+const piv=new T.Group();piv.scale.setScalar(0.001);piv.rotation.y=Math.PI;att.add(piv);
+const body=new T.Group();body.position.x=-260;piv.add(body); // CG 260 mm behind the nose
+const add=(geo,m,id,x=0,y=0,z=0)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.userData.id=id;o.userData.m=m;body.add(o);return o};
+const lathe=pts=>new T.LatheGeometry(pts.map(([r,x])=>new T.Vector2(r,x)),48).rotateZ(-Math.PI/2);
+const cylX=(r,len,seg=32)=>new T.CylinderGeometry(r,r,len,seg).rotateZ(Math.PI/2);
+const rod=(a,b,r,m,id)=>{const d=new T.Vector3().subVectors(b,a);const o=add(new T.CylinderGeometry(r,r,d.length(),12),m,id);o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o};
+
+// one-piece shell outline: nose, body, tail cone with no seams
+const sp=[];for(let i=0;i<=16;i++){const t=i/16;sp.push([47.5*Math.sqrt(1-(1-t)**2),70*t])}sp.push([47.5,430],[13,540]);
+const shell=add(lathe(sp),mat.shell,'A1');
+add(new T.BoxGeometry(18,20,20),mat.black,'E4',16);add(cylX(6,6),mat.alu,'E4',5);
+add(new T.BoxGeometry(30,34,34),mat.pcb,'E1',50);add(new T.BoxGeometry(82,40,36),mat.batt,'P4',115);
+add(new T.BoxGeometry(14,10,24),mat.black,'E3',58,24);
+for(const x of [68,166])add(new T.CylinderGeometry(46,46,2,40).rotateZ(Math.PI/2),mat.carbon,'A2',x);
+add(new T.TorusGeometry(53,6,8,48).rotateY(Math.PI/2),mat.carbon,'A3',168);
+const props=[];
+for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
+ const arm=add(new T.BoxGeometry(4,95,22),mat.carbon,'A3',168,94.5*c,94.5*s);arm.rotation.x=a;
+ add(cylX(14,12),mat.motor,'P1',170,142*c,142*s);add(cylX(14.5,10),mat.bell,'P1',159,142*c,142*s);add(cylX(2.5,14),mat.alu,'P1',150,142*c,142*s);
+ const pg=new T.Group();pg.position.set(150,142*c,142*s);body.add(pg);
+ pg.add(new T.Mesh(new T.BoxGeometry(3,178,13),mat.prop));const d=new T.Mesh(new T.CircleGeometry(89,48).rotateY(Math.PI/2),mat.disc);pg.add(d);
+ props.push({g:pg,d:k%2?1:-1,disc:d})}
+const tk=[];for(let i=0;i<=10;i++){const t=i/10*Math.PI/2;tk.push([44.5*Math.sin(t),219.5-44.5*Math.cos(t)])}
+for(let i=0;i<=10;i++){const t=i/10*Math.PI/2;tk.push([Math.max(12,44.5*Math.cos(t)),348.5+44.5*Math.sin(t)])}
+const airM=add(lathe(tk.map(([r,x])=>[Math.max(0,r-3.5),x])),mat.air,'AIR');
+add(lathe(tk),mat.tank,'B1');add(cylX(45,14),mat.band,'B1',284);
+for(const x of [215,355])add(new T.TorusGeometry(45.5,2.2,8,40).rotateY(Math.PI/2),mat.tpu,'A6',x);
+const w=add(new T.BoxGeometry(108,5,324),mat.carbon,'A4',309);w.rotation.z=-2*D2;
+// air path parts, butted end to end: tank neck 393, regulator 393-429, valve 429-445, ball valve 445-463, line 463-522, nozzle 522-540
+const airParts=[];
+const ap=o=>(airParts.push(o),o);
+ap(add(cylX(12,10),mat.alu,'B2',398));
+ap(add(cylX(16,26),mat.alu,'B2',416));add(new T.CylinderGeometry(8,8,6,24).rotateX(Math.PI/2),mat.alu,'B2',416,0,19);
+ap(add(cylX(10,16),mat.bell,'B3',437));
+ap(add(new T.SphereGeometry(9,24,16),mat.brass,'B6',454));add(new T.CylinderGeometry(1.5,1.5,12,8),mat.alu,'B6',454,12);
+add(new T.BoxGeometry(28,14,18),mat.black,'B7',455,24);
+ap(add(cylX(4,60),mat.alu,'B5',492));
+ap(add(lathe([[4,522],[6,522],[6,540],[3.7,540],[1.75,533],[3,527],[4,524]]),mat.alu,'B8'));
+add(new T.CylinderGeometry(31,31,2,40).rotateZ(Math.PI/2),mat.carbon,'A2',500);
+for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
+ rod(new T.Vector3(495,33*c,33*s),new T.Vector3(585,84*c,84*s),2.5,mat.carbon,'A5');
+ add(new T.SphereGeometry(6,16,12),mat.tpu,'A5',588,86*c,86*s)}
+// flow particles along the air path and the jet
+const pM=new T.MeshBasicMaterial({color:0xbff3ff});
+const parts=[];for(let i=0;i<26;i++){const p=new T.Mesh(new T.SphereGeometry(3.2,8,6),pM);p.visible=false;body.add(p);parts.push({o:p,u:i/26})}
+const plM=new T.MeshBasicMaterial({color:0xd8f2ff,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false});
+const plume=new T.Mesh(new T.ConeGeometry(30,320,32,1,true).rotateZ(Math.PI/2),plM);plume.position.x=700;body.add(plume);
+const shock=new T.Mesh(new T.ConeGeometry(12,110,24,1,true).rotateZ(Math.PI/2),plM);shock.position.x=595;body.add(shock);
+
+// force arrows (world frame, from the centre of mass)
+const AR={};const mkA=(k,c)=>{const a=new T.ArrowHelper(new T.Vector3(0,1,0),new T.Vector3(),1,c,0.08,0.05);
+ a.line.material.depthTest=false;a.cone.material.depthTest=false;a.line.material.transparent=a.cone.material.transparent=true;a.renderOrder=10;a.line.renderOrder=a.cone.renderOrder=10;sc.add(a);AR[k]=a};
+mkA('g',0xff5d73);mkA('d',0xffb347);mkA('l',0xb59cff);mkA('t',0xe9edf5);mkA('b',0x7fe3ff);
+let showF=true;const faB=el('fa');faB.addEventListener('click',()=>{showF=!showF;faB.setAttribute('aria-pressed',showF)});
+const dv=new T.Vector3();
+const setA=(k,F,dx,dy,oz)=>{const a=AR[k];const vis=showF&&F>0.3&&Math.hypot(dx,dy)>1e-6;a.visible=vis;if(!vis)return;
+ dv.set(dx,dy,0).normalize();a.setDirection(dv);a.position.set(S.x,S.y,oz);const L=0.12*Math.sqrt(F);a.setLength(L,Math.min(0.08,L*.4),Math.min(0.05,L*.25))};
+const arrows=()=>{const V=Math.hypot(S.vx,S.vy),sn=Math.sin(S.th),cs=Math.cos(S.th);
+ setA('g',S.m*9.81,0,-1,0);
+ setA('d',V>0.5?S.D:0,-S.vx,-S.vy,0);
+ setA('l',V>0.5?S.L:0,-S.vy,S.vx,0);
+ setA('t',S.Tp,sn,cs,-0.07);
+ setA('b',S.Fb,sn,cs,0.07)};
+
+// shell toggle
+let ghost=true;const shB=el('sh');
+const setSh=v=>{ghost=v;shB.setAttribute('aria-pressed',v);mat.shell.opacity=v?.24:1;mat.shell.transparent=v;mat.shell.depthWrite=!v;mat.shell.needsUpdate=true};
+shB.addEventListener('click',()=>setSh(!ghost));
+
+// labels
+const P=Object.fromEntries(DART_PARTS.map(r=>[r[0],r]));
+const AN=[['E4',8,0,0],['E1',50,17,0],['P4',115,20,0],['A3',168,67,67],['P1',165,100,-100],['P2',150,-100,-100],
+['A1',300,47,0],['B1',250,0,44],['AIR',300,0,0],['A4',309,0,150],['B2',416,16,0],['B3',437,10,0],['B6',454,-9,0],['B7',455,31,0],['B8',536,0,0],['A5',585,60,60]];
+const ov=el('ov'),lb=el('lb'),NS='http://www.w3.org/2000/svg';
+const labels=AN.map(([id,x,y,z])=>{const o=new T.Object3D();o.position.set(x,y,z);body.add(o);
+ const r=P[id],b=document.createElement('button');b.type='button';b.innerHTML=r[1]+`<em>$${r[5]}</em>`;if(id==='AIR')b.className='air';
+ b.addEventListener('click',()=>{el('info').innerHTML=`<b>${r[1]}, about $${r[5]}.</b> ${r[2]}. Qty ${r[3]}, ${r[4]}.`});lb.appendChild(b);
+ const gg=document.createElementNS(NS,'g');if(id==='AIR')gg.setAttribute('class','air');const ln=document.createElementNS(NS,'line'),c=document.createElementNS(NS,'circle');c.setAttribute('r',3);gg.append(ln,c);ov.appendChild(gg);
+ return{id,o,b,ln,c,gg,w:0}});
+const v3=new T.Vector3();
+const layout=()=>{if(!showLab)return;const W=view.clientWidth,H=view.clientHeight;
+ att.getWorldPosition(v3);v3.project(cam);const cy=(1-v3.y)/2*H;const bands=[[],[]];
+ for(const l of labels){l.o.getWorldPosition(v3);v3.project(cam);l.sx=(v3.x+1)/2*W;l.sy=(1-v3.y)/2*H;
+  const vis=v3.z<1&&v3.z>-1;l.b.style.display=l.gg.style.display=vis?'':'none';if(!vis)continue;
+  if(!l.w)l.w=l.b.offsetWidth;bands[0].push(l)}
+ {const all=bands[0].sort((a,b)=>a.sy-b.sy);bands[0]=all.filter((l,i)=>i%2===0);bands[1]=all.filter((l,i)=>i%2===1)}
+ bands.forEach((bd,t)=>{const n=bd.length,top=Math.max(110,cy-n*15),gap=30;
+  bd.forEach((l,k)=>{const y=Math.min(H-30,top+k*gap),x=t===0?12:W-l.w-12;l.b.style.transform=`translate(${x}px,${y}px)`;
+   l.ln.setAttribute('x1',l.sx);l.ln.setAttribute('y1',l.sy);l.ln.setAttribute('x2',t===0?x+l.w:x);l.ln.setAttribute('y2',y+11);
+   l.c.setAttribute('cx',l.sx);l.c.setAttribute('cy',l.sy)})})};
+
+// cameras
+let camMode='chase';const camPos=new T.Vector3(),tgt=new T.Vector3(),lastP=new T.Vector3();
+const OFF={chase:new T.Vector3(-1.5,0.45,0.95),side:new T.Vector3(0.2,0.7,2.6)};
+document.querySelectorAll('[data-cam]').forEach(b=>b.addEventListener('click',()=>{camMode=b.dataset.cam;ctl.enabled=camMode==='free';
+ document.querySelectorAll('[data-cam]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ if(camMode==='free'){ctl.target.copy(att.position);}}));
+
+const size=()=>{const w=view.clientWidth,h=view.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();for(const l of labels)l.w=0};
+const roV=new ResizeObserver(size);roV.observe(view);size();
+
+let first=true,flick=1;
+render3d=(dt)=>{
+ att.position.set(S.x,S.y,0);att.rotation.z=Math.PI/2-S.th;
+ // ground helpers follow the drone
+ grid.position.x=Math.floor(S.x/5)*5;
+ const b0=Math.floor((S.x-150)/50)*50;posts.forEach((p,i)=>{p.position.x=b0+25+Math.floor(i/2)*50;p.position.z=i%2?-8:8});
+ // props
+ const spin=S.launched;for(const p of props){if(spin)p.g.rotation.x+=p.d*dt*(reduce?4:38);p.disc.visible=spin&&!reduce}
+ // air
+ const fr=S.mair/Ph.mair0;mat.air.opacity=0.1+0.6*fr;mat.air.emissiveIntensity=0.25+0.75*fr;
+ const on=S.md>0.001;for(const o of airParts)o.material=on?glow:o.userData.m;
+ const k=Math.min(1,S.Fb/52);flick=reduce?1:.85+.15*Math.random();
+ plM.opacity=0.6*k*flick;plume.scale.set(0.3+0.7*k,0.4+0.6*k,0.4+0.6*k);plume.position.x=540+160*(0.3+0.7*k);
+ for(const p of parts){p.o.visible=on;if(on){p.u=(p.u+dt*S.md*6*(ts))%1;const x=380+p.u*200;p.o.position.set(x,0,0);p.o.scale.setScalar(x>540?1+(x-540)/12:1)}}
+ // camera
+ if(camMode==='free'){cam.position.add(v3.copy(att.position).sub(lastP));ctl.target.add(v3);ctl.update()}
+ else{const off=OFF[camMode];if(!S.launched&&camMode==='chase')tgt.set(-1.4,0.4,1.1);else tgt.copy(off);
+  if(first){camPos.copy(tgt);first=false}
+  camPos.lerp(tgt,Math.min(1,dt*3));
+  cam.position.copy(att.position).add(camPos);cam.position.y=Math.max(0.15,cam.position.y);
+  cam.lookAt(att.position.x+(camMode==='chase'?0.4:0),att.position.y,0)}
+ arrows();
+ lastP.copy(att.position);
+ R.render(sc,cam);layout()};
+window.onReset=()=>{lastH=-1;first=true};
+setSh(true);
+}
+
+// ---------- main loop ----------
+let last=performance.now(),chT=0;
+const loop=now=>{const dt=Math.min(0.05,(now-last)/1000);last=now;
+ tick(dt);ui(dt);render3d(dt);chT+=dt;if(chT>0.1){chT=0;drawChart()}
+ requestAnimationFrame(loop)};
+requestAnimationFrame(loop);
+}

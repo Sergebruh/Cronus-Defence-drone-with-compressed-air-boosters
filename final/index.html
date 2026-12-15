@@ -151,6 +151,8 @@ input[type=range]{accent-color:var(--gold);height:36px;width:min(200px,50vw)}
 <div class="f" role="group" aria-label="Camera"><span>Camera</span><div class="sg"><button data-cam="race" aria-pressed="true">Race</button><button data-cam="chase">Chase</button><button data-cam="side">Side</button><button data-cam="free">Free</button></div></div>
 <div class="f" role="group" aria-label="Show"><span>Show</span><div class="tg"><button id="rv" aria-pressed="true">Rivals</button><button id="fa" aria-pressed="true">Forces</button><button id="sh" aria-pressed="true">X-ray</button></div></div>
 <div class="f" role="group" aria-label="Rival weight"><span>Weight</span><div class="sg"><button data-rw="1" aria-pressed="true">Same for all</button><button data-rw="0">Rivals lighter</button></div></div>
+<div class="f"><span><label for="gap">Spacing</label></span><div class="wr"><input type="range" id="gap" min="1" max="12" step="0.5" value="1.5"><output id="gapo" for="gap">1.5 m apart</output></div></div>
+<div class="f"><span><label for="lead">Start</label></span><div class="wr"><input type="range" id="lead" min="-150" max="150" step="10" value="0"><output id="leado" for="lead">Level</output></div></div>
 </div>
 <p id="tip">Press Fire boost about 10 s in.</p>
 </div>

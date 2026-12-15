@@ -6,16 +6,16 @@
 <title>Final</title>
 <meta name="claude:search" content="A 3D flight simulator of a small compressed-air boosted racing drone over a dark night field, with wind, a battery that sags and drains, and labelled force arrows. Press Launch, then fire the boost and watch it race a props-only drone and a solid-rocket drone, with live speeds and gaps. A second tab is an animated cutaway of the air booster: tank, regulator, ball valve, supersonic nozzle and jet, with a timeline you can scrub. A third tab lists the model's assumptions.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* Black lacquer and champagne gold for the chrome; light blue stays reserved for the compressed air. Controls sit on one aligned grid. */
 :root{color-scheme:dark;--bg:#0a090c;--pan:#131117;--line:#2b2731;--edge:#4a4233;--ink:#f3ede2;--mut:#a69f94;--gold:#dcbf85;--gold2:#b8935a;--air:#7fe3ff;--hot:#ff7a52;--bat:#ffd166}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
 main{max-width:1320px;margin:0 auto;padding:clamp(16px,3vw,32px) max(3vw,16px) 40px}
-h1{font:600 clamp(30px,4.2vw,48px)/1.05 "Space Grotesk",system-ui,sans-serif;margin:0}
-h2{font:600 22px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 6px}
-h3{font:600 17px/1.2 "Space Grotesk",sans-serif;margin:14px 0 4px}
+h1{font:600 clamp(36px,4.8vw,58px)/1 "Barlow Condensed",system-ui,sans-serif;margin:0}
+h2{font:600 26px/1.15 "Barlow Condensed",system-ui,sans-serif;margin:0 0 6px}
+h3{font:600 20px/1.2 "Barlow Condensed",sans-serif;margin:14px 0 4px}
 .top p{margin:6px 0 0;color:var(--mut);max-width:66ch}
 .tabs{display:flex;gap:6px;margin:16px 0 14px;border-bottom:1px solid var(--line);overflow-x:auto}
 .tabs button{flex:none;border:0;border-bottom:3px solid transparent;border-radius:0;font-size:16px;color:var(--mut);padding:0 14px;min-height:46px}
@@ -26,10 +26,10 @@ h3{font:600 17px/1.2 "Space Grotesk",sans-serif;margin:14px 0 4px}
 #nogl{position:absolute;inset:auto 16px 44px;margin:0;color:var(--mut)}
 .hud{position:absolute;pointer-events:none;text-shadow:0 1px 4px #000c}
 #hl{left:16px;top:14px}
-#hl #spd{color:var(--ink);margin:0;font:600 clamp(40px,6vw,64px)/1 "Space Grotesk",sans-serif}#spd small{font-size:.38em;color:var(--mut);margin-left:6px}
-#hl div{color:var(--mut);font-size:14px;margin-top:4px}#hl b{color:var(--ink);font-weight:600}
-.seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.seg>span{font-size:14px;color:var(--mut);margin-right:2px}
-button{font:600 14px Inter,sans-serif;min-height:40px;padding:0 14px;border:1px solid var(--edge);background:transparent;color:var(--ink);border-radius:8px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+#hl #spd{color:var(--ink);margin:0;font:600 clamp(48px,7vw,78px)/.95 "Barlow Condensed",sans-serif}#spd small{font-size:.38em;color:var(--mut);margin-left:6px}
+#hl div{color:var(--mut);font-size:15px;margin-top:4px}#hl b{color:var(--ink);font-weight:600}
+.seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.seg>span{font-size:15px;color:var(--mut);margin-right:2px}
+button{font:600 15px Barlow,sans-serif;min-height:40px;padding:0 14px;border:1px solid var(--edge);background:transparent;color:var(--ink);border-radius:8px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
 button:hover:not(:disabled){border-color:var(--gold2)}
 button[aria-pressed=true]{background:#dcbf8524;border-color:var(--gold2);color:var(--gold)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -37,79 +37,79 @@ button:disabled{opacity:.45;cursor:default}
 #go,#fire,#bfire{border:0;min-height:46px;padding:0 24px;font-size:16px;letter-spacing:.01em;box-shadow:inset 0 1px 0 #ffffff40,0 1px 2px #0008}
 #go{background:linear-gradient(180deg,#efd9a8,#c6a162);color:#1b1407}
 #fire,#bfire{background:linear-gradient(180deg,#d9583c,#9c2c19);color:#fff6ec}
-#tip{font-size:13px;line-height:1.5;color:var(--mut);margin:0;max-width:78ch}
+#tip{font-size:14px;line-height:1.5;color:var(--mut);margin:0;max-width:78ch}
 /* flight controls: a label column and a control column, so every row starts on the same edge */
 .f{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;gap:10px}
-.f>span{font:600 11px/1.2 Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.f>span{font:600 12px/1.2 Barlow,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
 .sg{display:inline-flex;justify-self:start;border:1px solid var(--edge);border-radius:8px;overflow:hidden;background:#ffffff05}
 .sg button{border:0;border-radius:0;min-height:36px;padding:0 13px;color:var(--mut);white-space:nowrap}
 .sg button+button{border-left:1px solid var(--edge)}
 .sg button[aria-pressed=true]{color:var(--gold)}
 .sg button:focus-visible{outline-offset:-3px}
 .tg{display:flex;flex-wrap:wrap;gap:6px}.tg button{min-height:36px;padding:0 12px;color:var(--mut)}.tg button[aria-pressed=true]{color:var(--gold)}
-.wr{display:flex;align-items:center;gap:10px}.wr input{flex:1 1 90px;max-width:190px;width:auto}.wr output{font-size:13px;font-weight:600;min-width:11ch;white-space:nowrap}.wr button{min-height:36px;padding:0 12px;color:var(--mut)}
+.wr{display:flex;align-items:center;gap:10px}.wr input{flex:1 1 90px;max-width:190px;width:auto}.wr output{font-size:14px;font-weight:600;min-width:11ch;white-space:nowrap}.wr button{min-height:36px;padding:0 12px;color:var(--mut)}
 @media(pointer:coarse){.sg button,.tg button,.wr button{min-height:44px}}
 .grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;margin-top:18px}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 .pan{background:var(--pan);border-radius:8px;padding:18px}
-.pan>p{margin:0 0 10px;color:var(--mut);font-size:15px;max-width:80ch}
+.pan>p{margin:0 0 10px;color:var(--mut);font-size:16px;max-width:80ch}
 #sch{width:100%;height:auto;display:block}
-#sch text{font:600 13px Inter,sans-serif;fill:var(--ink)}#sch .m{fill:var(--mut);font-weight:400}
+#sch text{font:600 14px Barlow,sans-serif;fill:var(--ink)}#sch .m{fill:var(--mut);font-weight:400}
 .flow{stroke:var(--air);stroke-width:5;stroke-dasharray:4 12;fill:none;stroke-linecap:round;opacity:0}
 .stg{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:10px}
-.stg div{background:var(--pan);padding:8px 10px;font-size:13px;color:var(--mut)}.stg b{display:block;color:var(--ink);font:600 18px/1.2 "Space Grotesk",sans-serif;white-space:nowrap}
+.stg div{background:var(--pan);padding:8px 10px;font-size:14px;color:var(--mut)}.stg b{display:block;color:var(--ink);font:600 21px/1.2 "Barlow Condensed",sans-serif;white-space:nowrap}
 .stg div.on b{color:var(--air)}
 #ch,#bch{width:100%;height:230px;display:block}
 .boostp{margin-top:18px}.boostp a{color:var(--air)}.bi{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px 24px;align-items:center}.bi .stg{margin:0;grid-template-columns:1fr 1fr}.bi .stg div:first-child{grid-column:1/-1}
 @media(max-width:860px){.bi{grid-template-columns:minmax(0,1fr)}}
-.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut);margin-top:6px}.key i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
-.big{display:flex;flex-wrap:wrap;gap:8px 28px;margin:2px 0 10px}.big div{font-size:13px;color:var(--mut)}.big b{display:block;font:600 26px/1.1 "Space Grotesk",sans-serif;color:var(--ink)}.big b.a{color:var(--air)}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:6px}.key i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.big{display:flex;flex-wrap:wrap;gap:8px 28px;margin:2px 0 10px}.big div{font-size:14px;color:var(--mut)}.big b{display:block;font:600 31px/1.1 "Barlow Condensed",sans-serif;color:var(--ink)}.big b.a{color:var(--air)}
 .g{display:inline-block;font-size:12px;font-weight:600;line-height:1;padding:3px 6px;border:1px solid var(--hot);color:#ffc3b3;border-radius:3px;margin-left:4px;white-space:nowrap}
-.notes{columns:2 340px;column-gap:32px;font-size:15px;color:var(--mut);margin-top:8px}.notes p{margin:0 0 10px;break-inside:avoid}.notes b{color:var(--ink)}
+.notes{columns:2 340px;column-gap:32px;font-size:16px;color:var(--mut);margin-top:8px}.notes p{margin:0 0 10px;break-inside:avoid}.notes b{color:var(--ink)}
 .flight{padding:0;overflow:hidden}
 .fl{display:grid;grid-template-columns:minmax(0,1fr) 290px}
 @media(max-width:900px){.fl{grid-template-columns:minmax(0,1fr)}}
 .side{padding:16px 18px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 @media(max-width:900px){.side{border-left:0;border-top:1px solid var(--line)}}
-#phase{align-self:flex-start;font:600 15px/1.2 Inter,sans-serif;padding:8px 11px;border-radius:4px;background:#ffffff1c}
+#phase{align-self:flex-start;font:600 15px/1.2 Barlow,sans-serif;padding:8px 11px;border-radius:4px;background:#ffffff1c}
 #phase.boost{background:var(--hot);color:#fff}#phase.low{background:var(--bat);color:#221a00}
-.fr{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:3px 8px;align-items:center;font-size:14px;color:var(--mut);margin:5px 0}
+.fr{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:3px 8px;align-items:center;font-size:15px;color:var(--mut);margin:5px 0}
 .fr i{width:12px;height:12px;border-radius:2px}.fr b{color:var(--ink);font-variant-numeric:tabular-nums}
 .fr s{grid-column:1/-1;display:block;height:5px;background:#ffffff14;border-radius:3px;overflow:hidden}.fr s span{display:block;height:100%;width:0;border-radius:3px}
-.fr.sub{margin-top:-2px;font-size:13px}.fr.sub b{color:var(--mut);font-weight:400}
-.fnote{font-size:13px;color:var(--mut);margin:4px 0 8px}
-.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;color:var(--mut);border-top:1px solid var(--line);padding-top:10px;margin-top:4px}.kv b{display:block;color:var(--ink);font:600 18px/1.2 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
-.meter{font-size:13px;color:var(--mut);margin-top:10px}.meter>b{color:var(--ink)}
+.fr.sub{margin-top:-2px;font-size:14px}.fr.sub b{color:var(--mut);font-weight:400}
+.fnote{font-size:14px;color:var(--mut);margin:4px 0 8px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:14px;color:var(--mut);border-top:1px solid var(--line);padding-top:10px;margin-top:4px}.kv b{display:block;color:var(--ink);font:600 21px/1.2 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.meter{font-size:14px;color:var(--mut);margin-top:10px}.meter>b{color:var(--ink)}
 .meter i{display:block;height:8px;border-radius:4px;background:#ffffff22;margin-top:4px;overflow:hidden}.meter i b{display:block;height:100%;width:100%;background:var(--air);border-radius:4px}
 #batb{background:var(--bat)}
 .ctl{padding:14px 16px 16px;display:grid;gap:12px}.lc{min-width:0}
 .act{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.act .f{grid-template-columns:auto auto;margin-left:auto}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:8px 28px;padding-top:12px;border-top:1px solid var(--line)}
 input[type=range]{accent-color:var(--gold);height:36px;width:min(200px,50vw)}
-.seg output{font-size:14px;font-weight:600;min-width:13ch}
-#fl{position:absolute;inset:0;pointer-events:none}#fl span{position:absolute;left:0;top:0;font:600 12px/1 Inter,sans-serif;padding:4px 6px;border-radius:3px;background:#0a090cd0;white-space:nowrap;border-left:3px solid}
+.seg output{font-size:15px;font-weight:600;min-width:13ch}
+#fl{position:absolute;inset:0;pointer-events:none}#fl span{position:absolute;left:0;top:0;font:600 13px/1 Barlow,sans-serif;padding:4px 6px;border-radius:3px;background:#0a090cd0;white-space:nowrap;border-left:3px solid}
 #ruler{position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(#0a090c00,#0a090ce0);pointer-events:none;overflow:hidden}
-#ruler span{position:absolute;bottom:0;left:0;height:34px;border-left:2px solid #f3ede2;padding-left:5px;font:600 13px/1 Inter,sans-serif;color:#f3ede2;padding-top:6px}
+#ruler span{position:absolute;bottom:0;left:0;height:34px;border-left:2px solid #f3ede2;padding-left:5px;font:600 14px/1 Barlow,sans-serif;color:#f3ede2;padding-top:6px}
 #ruler span.h{height:12px;border-left-color:#a69f94;padding:0}
 #rk{position:absolute;left:50%;bottom:0;width:0;height:0;border:7px solid transparent;border-bottom:10px solid var(--air);transform:translateX(-7px)}
 .race{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line)}
 .race div{background:var(--pan);padding:9px 14px;border-left:3px solid var(--c);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:baseline}
-.race span{font-weight:600;color:var(--c)}.race b{font:600 20px/1.2 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}.race em{grid-column:1/-1;font-style:normal;font-size:13px;color:var(--mut)}
+.race span{font-weight:600;color:var(--c)}.race b{font:600 24px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}.race em{grid-column:1/-1;font-style:normal;font-size:14px;color:var(--mut)}
 @media(max-width:560px){.race{grid-template-columns:minmax(0,1fr)}}
 #ruler i.rv{position:absolute;left:0;bottom:0;width:0;height:0;border:6px solid transparent;border-bottom:9px solid}
 /* booster deep dive */
-.dive{padding:0;overflow:hidden}.dive .hd{padding:18px 18px 4px}.dive .hd p{margin:0;color:var(--mut);font-size:15px;max-width:80ch}
-.stages{display:flex;gap:6px;padding:10px 18px;overflow-x:auto}.stages button{flex:none;min-height:40px;font-size:14px}
+.dive{padding:0;overflow:hidden}.dive .hd{padding:18px 18px 4px}.dive .hd p{margin:0;color:var(--mut);font-size:16px;max-width:80ch}
+.stages{display:flex;gap:6px;padding:10px 18px;overflow-x:auto}.stages button{flex:none;min-height:40px;font-size:15px}
 #bv{position:relative;height:clamp(280px,42vh,400px);background:#0a0d13;touch-action:pan-y}
 #bc{display:block;width:100%;height:100%}
 .play{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
 #btl{flex:1 1 220px;width:auto}
-#btime{font:600 15px "Space Grotesk",sans-serif;min-width:11ch;font-variant-numeric:tabular-nums}
+#btime{font:600 19px "Barlow Condensed",sans-serif;min-width:11ch;font-variant-numeric:tabular-nums}
 .cap{padding:4px 18px 6px}.cap h3{margin-top:8px}.cap p{margin:4px 0 0;color:var(--mut);max-width:86ch}.cap b{color:var(--ink)}.cap [hidden]{display:none}
 .dive .stg{margin:12px 18px 0}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:14px 18px 18px}
 @media(max-width:760px){.g3{grid-template-columns:minmax(0,1fr)}}
-.g3 h3{margin:0 0 4px;font-size:15px}.g3 canvas{width:100%;height:130px;display:block}
+.g3 h3{margin:0 0 4px;font-size:18px}.g3 canvas{width:100%;height:130px;display:block}
 </style>
 </head>
 <body>
@@ -150,7 +150,7 @@ input[type=range]{accent-color:var(--gold);height:36px;width:min(200px,50vw)}
 <div class="f"><span><label for="wind">Wind</label></span><div class="wr"><input type="range" id="wind" min="-60" max="60" step="5" value="0"><output id="windo" for="wind">Calm</output><button id="gust" aria-pressed="false">Gusts</button></div></div>
 <div class="f" role="group" aria-label="Battery wear"><span>Battery</span><div class="sg"><button data-age="0" aria-pressed="true">New</button><button data-age="1">100 flights</button><button data-age="2">300 flights</button></div></div>
 <div class="f" role="group" aria-label="Camera"><span>Camera</span><div class="sg"><button data-cam="race" aria-pressed="true">Race</button><button data-cam="chase">Chase</button><button data-cam="side">Side</button><button data-cam="free">Free</button></div></div>
-<div class="f" role="group" aria-label="Show"><span>Show</span><div class="tg"><button id="rv" aria-pressed="true">Rivals</button><button id="fa" aria-pressed="true">Forces</button><button id="sh" aria-pressed="true">See-through</button></div></div>
+<div class="f" role="group" aria-label="Show"><span>Show</span><div class="tg"><button id="rv" aria-pressed="true">Rivals</button><button id="fa" aria-pressed="true">Forces</button><button id="sh" aria-pressed="true">X-ray</button></div></div>
 <div class="f" role="group" aria-label="Rival weight"><span>Weight</span><div class="sg"><button data-rw="1" aria-pressed="true">Same for all</button><button data-rw="0">Rivals lighter</button></div></div>
 </div>
 <p id="tip">All three take off together at the same weight, so they stay level until you press Fire, about 10 s in. Then the Dart opens its air valve and the solid-motor rival lights its rocket.</p>

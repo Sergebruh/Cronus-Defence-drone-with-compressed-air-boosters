@@ -1,0 +1,244 @@
+// Booster deep dive: an animated cutaway of tank -> regulator -> ball valve -> nozzle -> jet.
+// The numbers come from the same air model as the flight sim (DartPhys.air), run once as a full
+// blow-down and then played back so the timeline can be scrubbed. The drawing is not to scale.
+{
+const el=id=>document.getElementById(id);
+const Ph=window.DartPhys;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cv=el('bc'),bv=el('bv'),cx=cv.getContext('2d');
+const ga=1.4,Rg=287;
+
+// ---------- blow-down history, 5 ms samples, valve opens at t = 0 ----------
+const DT=0.005,T0=-0.3,H=[];
+{const s={mair:Ph.mair0,valve:0,fired:false,imp:0};let t=T0,tail=0;
+ for(let i=0;i<3000;i++){if(t>=0)s.fired=true;
+  for(let k=0;k<5;k++)Ph.air(s,0.001);
+  H.push({t,Pt:s.Pt,Tt:s.Tt,Pc:s.Pc,md:s.md,ve:s.ve,Fb:s.Fb,m:s.mair,valve:s.valve,imp:s.imp});
+  t+=DT;if(s.valve>=1&&s.md===0&&++tail>60)break}}
+const TEND=H[H.length-1].t;
+const at=t=>H[Math.max(0,Math.min(H.length-1,Math.round((t-T0)/DT)))];
+const MD0=H.find(h=>h.valve>=1).md;
+
+// ---------- flow path: half-height of the passage along x (drawing units) ----------
+const HT=[[282,10],[326,10],[330,28],[346,28],[351,4.5],[431,4.5],[434,30],[439,30],[444,10],[486,10],[487,9],[537,9],[538,10],[600,10],[645,5.5],[651,5.5],[740,12],[1000,34],[1100,40]];
+const HIN=[[333,0],[337,7.5],[349,7.5],[351,0]];
+const lerpT=(T,x)=>{if(x<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(x<=T[i][0]){const a=T[i-1],b=T[i];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}return T[T.length-1][1]};
+const hAt=x=>lerpT(HT,x),hinAt=x=>(x<333||x>351)?0:lerpT(HIN,x);
+// nozzle: Mach number from the area ratio (ideal gas, no losses)
+const arOf=M=>Math.pow((1+0.2*M*M)/1.2,3)/M;
+const machOf=(ar,sup)=>{let lo=sup?1:0.01,hi=sup?6:1;for(let i=0;i<40;i++){const m=(lo+hi)/2;((arOf(m)>ar)===sup)?hi=m:lo=m}return(lo+hi)/2};
+const NZ=[];for(let x=600;x<=740;x++){const ar=Math.max(1,Math.pow(hAt(x)/5.5,2));const M=ar<=1.0001?1:machOf(ar,x>648);const Tr=1/(1+0.2*M*M);NZ.push({M,Tr,Pr:Math.pow(Tr,3.5),vr:M*Math.sqrt(Tr)})}
+const nz=x=>NZ[Math.max(0,Math.min(140,Math.round(x-600)))];
+const VR0=NZ[0].vr,EXIT=NZ[140];
+
+// ---------- particles ----------
+const N0=3600,ATANK=(274-108)*108+Math.PI*54*54,ULP=1000,F0=N0*MD0/Ph.mair0;
+const tx=new Float32Array(N0),ty=new Float32Array(N0),tvx=new Float32Array(N0),tvy=new Float32Array(N0);let nT=0;
+const MAXF=5000,fx=new Float32Array(MAXF),fe=new Float32Array(MAXF);let nF=0;
+const inTank=(x,y)=>{if(x<8||x>282)return false;if(x<62){const d=x-62;return d*d+y*y<=2916}if(x>228){const d=x-228;return d*d+y*y<=2916}return Math.abs(y)<=54};
+const addTank=()=>{if(nT>=N0)return;let x,y;do{x=8+Math.random()*274;y=(Math.random()*2-1)*54}while(!inTank(x,y));
+ const a=Math.random()*6.283;tx[nT]=x;ty[nT]=y;tvx[nT]=Math.cos(a);tvy[nT]=Math.sin(a);nT++};
+const addFlow=(x,e)=>{if(nF<MAXF){fx[nF]=x;fe[nF]=e;nF++}};
+const fill=()=>{nT=0;nF=0;for(let i=0;i<N0;i++)addTank();
+ const nu=N0/ATANK;let a=0;
+ for(let x=282;x<351;x++){a+=nu*2*(hAt(x)-hinAt(x));while(a>=1){a--;addFlow(x+Math.random(),Math.random()*2-1)}}
+ for(let x=351;x<485;x++){a+=F0/(ULP*10/hAt(x));while(a>=1){a--;addFlow(x+Math.random(),Math.random()*2-1)}}};
+
+// ---------- playback state ----------
+let tD=T0,playing=false,speed=0.2,stage='all',gap=0,flow=0;
+const fireB=el('bfire'),tl=el('btl'),timeL=el('btime');
+const setBtn=()=>{fireB.textContent=tD>=TEND?'Refill and fire again':playing?'Pause':tD<=0?'Open the valve':'Resume'};
+const refill=()=>{tD=T0;playing=false;fill();setBtn()};
+fireB.addEventListener('click',()=>{if(tD>=TEND){refill();tD=0;playing=true}else if(playing)playing=false;else{tD=Math.max(tD,0);playing=true}setBtn()});
+el('brst').addEventListener('click',refill);
+tl.addEventListener('input',()=>{tD=T0+(TEND-T0)*tl.value/1000;setBtn()});
+document.querySelectorAll('[data-bs]').forEach(b=>b.addEventListener('click',()=>{speed=+b.dataset.bs;document.querySelectorAll('[data-bs]').forEach(q=>q.setAttribute('aria-pressed',q===b))}));
+const setStage=s=>{stage=s;document.querySelectorAll('[data-st]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.st===s));
+ document.querySelectorAll('#bcap [data-c]').forEach(d=>d.hidden=d.dataset.c!==s)};
+document.querySelectorAll('[data-st]').forEach(b=>b.addEventListener('click',()=>setStage(b.dataset.st)));
+
+// ---------- camera ----------
+const VIEWS={all:[490,-6,1060,170],tank:[150,0,340,150],reg:[386,0,150,112],valve:[512,-16,140,130],nozzle:[672,0,190,84],jet:[850,-4,330,120]};
+const cam={x:490,y:-6,s:1};let W=0,Hh=0,dpr=1;
+const size=()=>{W=bv.clientWidth;Hh=bv.clientHeight;dpr=Math.min(devicePixelRatio||1,2);cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr)};
+const ro=new ResizeObserver(size);ro.observe(bv);
+const SX=x=>(x-cam.x)*cam.s+W/2,SY=y=>(y-cam.y)*cam.s+Hh/2;
+cv.addEventListener('click',e=>{if(stage!=='all')return;const r=cv.getBoundingClientRect(),wx=(e.clientX-r.left-W/2)/cam.s+cam.x;
+ setStage(wx<310?'tank':wx<460?'reg':wx<565?'valve':wx<745?'nozzle':'jet')});
+
+// ---------- colours ----------
+const STOPS=[[80,[120,90,255]],[140,[70,140,255]],[200,[127,227,255]],[250,[236,244,255]],[300,[255,236,200]]];
+const TC=[];for(let i=0;i<=44;i++){const T=80+i*5;let c=STOPS[STOPS.length-1][1];
+ for(let k=1;k<STOPS.length;k++)if(T<=STOPS[k][0]){const a=STOPS[k-1],b=STOPS[k],f=(T-a[0])/(b[0]-a[0]);c=a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*f));break}
+ TC.push(`rgb(${c[0]},${c[1]},${c[2]})`)}
+const tcol=T=>TC[Math.max(0,Math.min(44,Math.round((T-80)/5)))];
+const C={cav:'#0b0e14',body:'#3a4252',steel:'#8d97a8',dark:'#5b6578',alu:'#cbd1dc',brass:'#c9a24a',seal:'#d93a20',ink:'#e9edf5',mut:'#9aa5b8',air:'#7fe3ff',carbon:'#2f3541'};
+
+// ---------- drawing the hardware (world units, after the camera transform) ----------
+const rr=(x,y,w,h,r)=>{cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()};
+const box=(x,y,w,h,f)=>{cx.fillStyle=f;cx.fillRect(x,y,w,h)};
+const hardware=st=>{
+ const k=Math.min(1,st.Fb/52);
+ // jet
+ if(k>0.01){const g=cx.createLinearGradient(740,0,1010,0);g.addColorStop(0,`rgba(216,242,255,${0.5*k})`);g.addColorStop(1,'rgba(216,242,255,0)');
+  cx.fillStyle=g;cx.beginPath();cx.moveTo(740,-12);cx.lineTo(1010,-36);cx.lineTo(1010,36);cx.lineTo(740,12);cx.closePath();cx.fill();
+  const pe=st.Pc*EXIT.Pr/1e5,mm=Math.min(1,0.3+Math.abs(pe-1.013)*1.4);
+  for(let i=0;i<6;i++){const c=757+i*33,hl=13,hh=9*(1-i*0.11);cx.fillStyle=`rgba(255,255,255,${(0.6*k*mm*(1-i/7)).toFixed(3)})`;
+   cx.beginPath();cx.moveTo(c-hl,0);cx.lineTo(c,-hh);cx.lineTo(c+hl,0);cx.lineTo(c,hh);cx.closePath();cx.fill()}}
+ // tank
+ rr(0,-62,290,124,62);cx.fillStyle=C.carbon;cx.fill();cx.strokeStyle='#4a5263';cx.lineWidth=1.5;cx.stroke();
+ rr(8,-54,274,108,54);cx.fillStyle=C.cav;cx.fill();cx.fillStyle=`rgba(127,227,255,${(0.10*st.m/Ph.mair0).toFixed(3)})`;cx.fill();
+ box(282,-17,42,34,C.alu);box(280,-10,46,20,C.cav);
+ // regulator body and cavities
+ rr(322,-46,124,92,6);cx.fillStyle=C.body;cx.fill();
+ box(322,-10,8,20,C.cav);box(328,-28,22,56,C.cav);box(350,-9,8,18,C.cav);box(358,-36,82,72,C.cav);box(440,-10,8,20,C.cav);
+ // seat seal on its carrier
+ box(341.8,-28,2.4,56,C.dark);rr(338,-7.5,11.5,15,3);cx.fillStyle=C.seal;cx.fill();
+ // springs between the body shoulder and the piston head
+ const hx=412+gap;cx.strokeStyle=C.ink;cx.lineWidth=2;cx.lineJoin='round';
+ for(const sy of[-1,1]){cx.beginPath();const n=10;for(let i=0;i<=n;i++){const px=359+(hx-359)*i/n,py=sy*(22+(i%2?7:-7));i?cx.lineTo(px,py):cx.moveTo(px,py)}cx.stroke()}
+ // hollow piston: stem walls and head, bore left open
+ for(const sy of[-1,1]){cx.fillStyle=C.alu;cx.fillRect(350+gap,sy>0?4.5:-9,62,4.5);cx.fillRect(hx,sy>0?4.5:-35,12,30.5);
+  cx.fillStyle='#15171c';cx.beginPath();cx.arc(hx+6,sy*35,2.2,0,6.3);cx.fill()}
+ // lines, valve body
+ box(446,-15,32,30,C.steel);box(446,-10,32,20,C.cav);
+ rr(478,-36,68,72,6);cx.fillStyle=C.body;cx.fill();box(478,-10,68,20,C.cav);
+ box(546,-15,54,30,C.steel);box(546,-10,54,20,C.cav);
+ // ball with its bore, stem and servo
+ cx.fillStyle=C.brass;cx.beginPath();cx.arc(512,0,27,0,6.3);cx.fill();
+ cx.save();cx.translate(512,0);cx.rotate((1-st.valve)*Math.PI/2);box(-27.5,-9,55,18,C.cav);cx.restore();
+ box(509.5,-48,5,21,C.steel);rr(490,-76,44,28,3);cx.fillStyle='#15171c';cx.fill();cx.strokeStyle=C.dark;cx.lineWidth=1.2;cx.stroke();
+ cx.save();cx.translate(512,-62);cx.rotate(-0.8+1.6*st.valve);box(-2,-12,4,24,C.alu);cx.restore();
+ cx.fillStyle=C.alu;cx.beginPath();cx.arc(512,-62,4,0,6.3);cx.fill();
+ // nozzle
+ box(600,-26,140,52,C.alu);cx.fillStyle=C.cav;cx.beginPath();cx.moveTo(599,-10);
+ for(let x=600;x<=740;x+=5)cx.lineTo(x,-hAt(x));for(let x=740;x>=600;x-=5)cx.lineTo(x,hAt(x));cx.lineTo(599,10);cx.closePath();cx.fill();
+ // thrust arrow: the push on the hardware, opposite to the jet
+ if(k>0.02&&(stage==='all'||stage==='jet')){const L=85*k,x0=stage==='jet'?842:736;cx.strokeStyle=C.air;cx.fillStyle=C.air;cx.lineWidth=4;
+  cx.beginPath();cx.moveTo(x0,-40);cx.lineTo(x0-L+8,-40);cx.stroke();cx.beginPath();cx.moveTo(x0-L,-40);cx.lineTo(x0-L+12,-47);cx.lineTo(x0-L+12,-33);cx.closePath();cx.fill()}
+};
+
+// ---------- labels (screen space) ----------
+const pill=(wx,wy,text,dx,dy,col)=>{const ax=SX(wx),ay=SY(wy);cx.font='600 12px Inter,system-ui,sans-serif';const tw=cx.measureText(text).width+12;
+ let lx=Math.max(6,Math.min(W-tw-6,ax+dx-tw/2)),ly=Math.max(6,Math.min(Hh-28,ay+dy-11));
+ if(dx||dy){cx.strokeStyle='#ffffff80';cx.lineWidth=1;cx.beginPath();cx.moveTo(ax,ay);cx.lineTo(lx+tw/2,ly+11);cx.stroke();cx.fillStyle='#fff';cx.beginPath();cx.arc(ax,ay,2.5,0,6.3);cx.fill()}
+ cx.fillStyle='#0c0f15e6';rr(lx,ly,tw,22,3);cx.fill();cx.fillStyle=col||C.ink;cx.textBaseline='middle';cx.fillText(text,lx+6,ly+11.5)};
+const f0=v=>v.toFixed(0),f1=v=>v.toFixed(1);
+const labels=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,small=W<640;
+ const pe=pc*EXIT.Pr,ps=pc*0.528,us=Math.sqrt(ga*Rg*st.Tt/1.2),te=st.Tt*EXIT.Tr-273.15,on=st.md>0;
+ if(stage==='all'){
+  pill(145,-62,small?'1':'1 Tank · '+f0(bar)+' bar',0,-18);pill(384,-46,small?'2':'2 Regulator · '+f0(pc)+' bar out',0,-18);
+  pill(512,-76,small?'3':'3 Valve · '+(st.valve>=1?'open':st.valve>0?'opening':'closed'),0,-18);
+  pill(670,26,small?'4':'4 Nozzle',0,22);pill(880,-36,small?'5':'5 Jet · '+f0(st.ve)+' m/s',0,-18);
+  if(st.Fb>1&&!small)pill(694,-52,'Thrust '+f0(st.Fb)+' N',0,-14,C.air)}
+ else if(stage==='tank'){
+  pill(150,0,f0(bar)+' bar · '+f0(tC)+' °C · '+f0(st.m*1000)+' g of air',0,0,C.air);
+  pill(60,-58,'Carbon-wrapped bottle, 0.8 L',20,-22);pill(284,0,'Out to the regulator',-10,44)}
+ else if(stage==='reg'){
+  pill(343,0,'Seat seal',-14,-52);if(!small)pill(336,20,'Tank side · '+f0(bar)+' bar',-10,40);
+  pill(380,-7,'Hollow piston',0,-58);pill(385,24,small?'Springs push it open':'Spring stack pushes it open',6,44);
+  pill(436,-22,small?f0(pc)+' bar pushes it shut':'Outlet side · '+f0(pc)+' bar pushes it shut',-10,-50);
+  pill(350+gap/2,0,gap<0.15?'Gap closed':'Gap '+f0(gap/7*100)+'% open',small?-30:0,74,C.air)}
+ else if(stage==='valve'){
+  pill(512,0,st.valve>=1?'Hole lined up: open':st.valve>0?'Turning':'Hole sideways: closed',0,58,C.air);
+  pill(512,-62,'Servo, a quarter turn in 0.1 s',0,-34);pill(486,0,f0(pc)+' bar'+(on?'':' waiting'),-30,36);pill(512,-22,'Brass ball',50,-16)}
+ else if(stage==='nozzle'){
+  pill(620,-8,'Converging: speeds up',-6,-44);pill(648,0,'Throat · Mach 1 · '+f0(ps)+' bar'+(on?' · '+f0(us)+' m/s':''),0,48,C.air);
+  pill(700,-9,'Diverging: supersonic, still speeding up',0,-50);
+  pill(738,6,'Exit · Mach '+f1(EXIT.M)+' · '+f1(pe)+' bar · '+f0(te)+' °C',-40,74)}
+ else if(stage==='jet'){
+  pill(800,0,'Shock diamonds',0,-56);pill(900,10,on?'Jet · '+f0(st.ve)+' m/s · '+f0(te)+' °C':'No flow',0,52);
+  if(st.Fb>1)pill(800,-52,'Thrust on the drone '+f0(st.Fb)+' N',0,-14,C.air)}
+ // temperature key
+ const kx=10,ky=Hh-22,kw=Math.min(150,W*0.3);const g=cx.createLinearGradient(kx,0,kx+kw,0);TC.forEach((c,i)=>g.addColorStop(1-i/44,c));
+ cx.fillStyle='#0c0f15cc';cx.fillRect(kx-4,ky-16,kw+8,34);cx.fillStyle=g;cx.fillRect(kx,ky,kw,6);
+ cx.fillStyle=C.mut;cx.font='11px Inter,system-ui,sans-serif';cx.textBaseline='alphabetic';cx.fillText('20 °C',kx,ky-4);const tt='-190 °C';cx.fillText(tt,kx+kw-cx.measureText(tt).width,ky-4)};
+
+// ---------- small time charts ----------
+const charts=[[el('g1'),[['Pt',1e-5,C.air],['Pc',1e-5,C.ink]],0,320,[0,100,200,300]],[el('g2'),[['Fb',1,C.air]],0,60,[0,20,40,60]],[el('g3'),[['Tt',1,'#ffb347',-273.15]],-180,40,[-150,-100,-50,0]]];
+const drawCharts=()=>{for(const[c,series,y0,y1,ticks]of charts){const w=c.clientWidth,h=c.clientHeight;if(!w)continue;
+ if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
+ const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);g.font='11px Inter,system-ui,sans-serif';
+ const L=34,B=18,T=6,R=8,X=t=>L+(w-L-R)*Math.max(0,t)/TEND,Y=v=>T+(h-T-B)*(1-(v-y0)/(y1-y0));
+ g.strokeStyle='#262d3a';g.fillStyle='#9aa5b8';g.lineWidth=1;
+ for(const v of ticks){g.beginPath();g.moveTo(L,Y(v));g.lineTo(w-R,Y(v));g.stroke();g.fillText(v,4,Y(v)+4)}
+ for(let t=0;t<=TEND;t+=1)g.fillText(t+' s',X(t)-6,h-4);
+ for(const[key,mul,col,off]of series){g.strokeStyle=col;g.lineWidth=2;g.beginPath();let st=false;
+  for(let i=0;i<H.length;i+=2){const p=H[i];if(p.t<0)continue;const y=Y(p[key]*mul+(off||0));st?g.lineTo(X(p.t),y):g.moveTo(X(p.t),y);st=true}g.stroke()}
+ g.strokeStyle='#ffffffb0';g.lineWidth=1.5;g.beginPath();g.moveTo(X(tD),T);g.lineTo(X(tD),h-B);g.stroke()}};
+
+// ---------- readouts under the animation ----------
+const text=(id,v)=>{const e=el(id);if(e.textContent!==v)e.textContent=v};
+const readouts=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,on=st.md>0;
+ text('d1',f0(bar)+' bar');text('d2',f0(st.m*1000)+' g');text('d2b',f0(st.Tt-273.15)+' °C');text('d3',f0(pc)+' bar');
+ text('d4',f0(st.md*1000)+' g/s');text('d5',f0(st.ve)+' m/s');text('d6',f1(st.Fb)+' N');text('d6b',f0(st.imp)+' N·s so far');
+ [...el('bstg').children].forEach((d,i)=>d.classList.toggle('on',i>2&&on));
+ text('c-tt',f0(st.Tt-273.15)+' °C');text('c-gap',gap<0.15?'closed':f0(gap/7*100)+'% open');
+ text('c-md',f0((on?st.md:MD0)*1000)+' g/s');text('c-p0',f0(pc));text('c-pe',f1(pc*EXIT.Pr));text('c-te',f0(st.Tt*EXIT.Tr-273.15)+' °C');
+ text('c-f',(st.md).toFixed(3)+' kg/s × '+f0(st.ve)+' m/s = '+f0(st.Fb)+' N');
+ text('btime',(tD<0?'Ready':tD.toFixed(2)+' s')+(tD>=TEND?' · empty':''));
+ if(document.activeElement!==tl)tl.value=Math.round((tD-T0)/(TEND-T0)*1000)};
+
+// ---------- one frame ----------
+let last=performance.now(),frame=0;
+const loop=now=>{requestAnimationFrame(loop);
+ const wdt=Math.min(0.05,(now-last)/1000);last=now;
+ if(window.DART_TAB!=='booster'||!W)return;
+ if(playing){tD+=wdt*speed;if(tD>=TEND){tD=TEND;playing=false;setBtn()}}
+ const st=at(tD),dts=playing?wdt*speed:0;
+ // regulator opening and flow factor
+ const gT=st.md>0?7*st.valve*Math.min(1,40e5/st.Pt):0;gap+=(gT-gap)*Math.min(1,wdt*10);
+ flow+=((st.md>0?st.valve:0)-flow)*Math.min(1,wdt*12);
+ // tank: keep the dot count in step with the air mass
+ const target=Math.round(N0*st.m/Ph.mair0);let spawn=0;
+ if(nT>target){let need=nT-target;
+  for(let i=nT-1;i>=0&&need>0;i--){const dx=tx[i]-282,dy=ty[i];if(dx*dx+dy*dy<200){nT--;tx[i]=tx[nT];ty[i]=ty[nT];tvx[i]=tvx[nT];tvy[i]=tvy[nT];need--;spawn++}}
+  while(need>0&&nT>0){const i=(Math.random()*nT)|0;nT--;tx[i]=tx[nT];ty[i]=ty[nT];tvx[i]=tvx[nT];tvy[i]=tvy[nT];need--;spawn++}}
+ else while(nT<target)addTank();
+ for(let i=Math.min(spawn,40);i>0;i--)addFlow(282+Math.random()*3,Math.random()*2-1);
+ // tank dots: thermal jiggle plus a drift toward the outlet while air is leaving
+ const nu=Math.max(nT,1)/ATANK,F=N0*st.md/Ph.mair0,vth=(reduce?4:22)*Math.sqrt(st.Tt/293)*wdt;
+ for(let i=0;i<nT;i++){let x=tx[i]+tvx[i]*vth,y=ty[i]+tvy[i]*vth;
+  if(dts>0&&F>0){const dx=282-x,dy=-y,r=Math.max(12,Math.hypot(dx,dy)),v=0.35*Math.min(600,F/(nu*Math.PI*r))*dts/r;x+=dx*v;y+=dy*v}
+  if(!inTank(x,y)){const a=Math.random()*6.283;tvx[i]=Math.cos(a);tvy[i]=Math.sin(a);x=tx[i];y=ty[i]}
+  tx[i]=x;ty[i]=y}
+ // flow dots
+ const base=ULP*Math.sqrt(st.Tt/293)*flow,relE=EXIT.vr/VR0,closed=st.valve<0.5;
+ for(let i=nF-1;i>=0;i--){let x=fx[i],u;
+  if(x<351)u=F>0?Math.min(3000,F/(nu*2*(hAt(x)-hinAt(x)))):0;
+  else if(x<600)u=base*10/hAt(x);
+  else if(x<=740)u=base*nz(x).vr/VR0;
+  else u=Math.max(400,base*relE*(1-0.4*Math.min(1,(x-740)/260)));
+  x+=u*dts;if(closed&&fx[i]<=486&&x>486)x=486-Math.random();
+  if(!reduce)fe[i]=Math.max(-1,Math.min(1,fe[i]+(Math.random()-.5)*0.5*wdt*8));
+  if(x>1060){nF--;fx[i]=fx[nF];fe[i]=fe[nF]}else fx[i]=x}
+
+ // camera
+ const V=VIEWS[stage],ts=Math.min(W/V[2],Hh/V[3]),kc=reduce?1:Math.min(1,wdt*5);
+ cam.x+=(V[0]-cam.x)*kc;cam.y+=(V[1]-cam.y)*kc;cam.s+=(ts-cam.s)*kc;
+ // draw
+ cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#0a0d13';cx.fillRect(0,0,W,Hh);
+ cx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(W/2-cam.x*cam.s),dpr*(Hh/2-cam.y*cam.s));
+ hardware(st);
+ cx.setTransform(dpr,0,0,dpr,0,0);
+ const ps=Math.max(1.3,Math.min(4,0.9+0.55*cam.s)),hp=ps/2;
+ cx.fillStyle=tcol(st.Tt);
+ for(let i=0;i<nT;i++){const sx=SX(tx[i]);if(sx<-4||sx>W+4)continue;cx.fillRect(sx-hp,SY(ty[i])-hp,ps,ps)}
+ let lastC='';const Te=st.Tt*EXIT.Tr,fdt=playing?wdt*speed:0;
+ for(let i=0;i<nF;i++){const x=fx[i],sx=SX(x);if(sx<-90||sx>W+90)continue;
+  if(x>486&&x<538&&st.valve<0.6)continue;
+  const h=hAt(x),hi=hinAt(x),e=fe[i],y=(e<0?-1:1)*(hi+Math.abs(e)*(h-hi));
+  let T=st.Tt,u=0,al=1;
+  if(x>=600&&x<=740){const n=nz(x);T=st.Tt*n.Tr;u=base*n.vr/VR0}else if(x>740){T=Te;u=base*relE;al=Math.max(0,1-(x-740)/300)}else if(x>=351)u=base*10/h;
+  const c=tcol(T);if(c!==lastC){cx.fillStyle=c;lastC=c}
+  if(al<1)cx.globalAlpha=al;
+  const len=Math.min(70,u*fdt*cam.s);
+  if(len>ps*1.5)cx.fillRect(sx-len,SY(y)-hp,len,ps);else cx.fillRect(sx-hp,SY(y)-hp,ps,ps);
+  if(al<1)cx.globalAlpha=1}
+ labels(st);
+ if(frame++%3===0){readouts(st);drawCharts()}
+};
+setStage('all');fill();setBtn();
+window.addEventListener('dart-tab',()=>{size();last=performance.now()});
+requestAnimationFrame(loop);
+}

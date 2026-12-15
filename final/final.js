@@ -1,62 +1,93 @@
 {
 const $=s=>document.querySelector(s);
+const el=id=>document.getElementById(id);
 const Ph=window.DartPhys;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt=(v,d=0)=>v.toFixed(d);
+
+// ---------- tabs ----------
+const TABS=['flight','booster','model'];let tab='flight';
+const show=(name,push)=>{if(!TABS.includes(name))name='flight';tab=name;window.DART_TAB=name;
+ for(const t of TABS)el(t).hidden=t!==name;
+ document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));
+ if(push){try{history.replaceState(null,'','#'+name)}catch(e){try{location.hash=name}catch(e2){}}}
+ window.dispatchEvent(new Event('dart-tab'))};
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab,true)));
+document.querySelectorAll('[data-go]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();show(a.dataset.go,true);window.scrollTo(0,0)}));
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 
 // ---------- simulation state ----------
-let S=Ph.init(),ts=1,acc=0,hist=[],peak=0,boostSpan=null;
-// props-only reference run, same controller and launch
-const ref=[];{const r=Ph.init();r.launched=true;for(let i=0;i<=40000;i++){if(i%50===0)ref.push([r.tl,Math.hypot(r.vx,r.vy)*3.6]);Ph.step(r,0.001)}}
-const refTop=Math.max(...ref.map(p=>p[1]));
-$('#po').textContent=Math.round(refTop)+' km/h';
+const env={w:0,gust:false};let age=0;
+let S=Ph.init({age}),ts=1,acc=0,hist=[],peak=0,boostSpan=null,lastH=-1;
+// props-only reference run with the same wind and battery
+let ref=[],refTop=0;
+const calcRef=()=>{ref=[];refTop=0;const r=Ph.init({age});r.launched=true;
+ for(let i=0;i<=70000&&!r.dead;i++){if(i%50===0){const v=r.vx*3.6;ref.push([r.tl,v]);if(v>refTop)refTop=v}Ph.step(r,0.001,env)}
+ el('po').textContent=Math.round(refTop)+' km/h'};
+let refT=0;const refSoon=()=>{clearTimeout(refT);refT=setTimeout(()=>{calcRef();drawChart()},150)};
 
-const goB=$('#go'),fireB=$('#fire');
-const reset=()=>{S=Ph.init();acc=0;hist=[];peak=0;boostSpan=null;goB.disabled=false;fireB.disabled=false;fireB.textContent='Fire air boost';setLab(true);drawChart();if(window.onReset)onReset()};
+const goB=el('go'),fireB=el('fire');
+const reset=()=>{S=Ph.init({age});acc=0;hist=[];peak=0;boostSpan=null;lastH=-1;goB.disabled=false;fireB.disabled=false;fireB.textContent='Fire air boost';setLab(true);calcRef();drawChart();if(window.onReset)onReset()};
 goB.addEventListener('click',()=>{if(!S.launched){S.launched=true;goB.disabled=true;setLab(false)}});
-fireB.addEventListener('click',()=>{if(S.fired)return;S.fired=true;S.tFire=S.t;fireB.disabled=true;fireB.textContent='Boost fired';goB.disabled=true;setLab(false)});
-$('#rs').addEventListener('click',reset);
+fireB.addEventListener('click',()=>{if(S.fired||S.dead)return;S.fired=true;S.tFire=S.t;fireB.disabled=true;fireB.textContent='Boost fired';goB.disabled=true;setLab(false)});
+el('rs').addEventListener('click',reset);
 document.querySelectorAll('[data-ts]').forEach(b=>b.addEventListener('click',()=>{ts=+b.dataset.ts;document.querySelectorAll('[data-ts]').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+// wind: slider in km/h, negative is a headwind
+const windI=el('wind'),windO=el('windo'),gustB=el('gust');
+const windTxt=k=>{const a=Math.abs(Math.round(k));return a<1?'Calm':a+' km/h '+(k<0?'headwind':'tailwind')};
+const setWind=()=>{const k=+windI.value;env.w=k/3.6;windO.textContent=windTxt(k);refSoon()};
+windI.addEventListener('input',setWind);
+gustB.addEventListener('click',()=>{env.gust=!env.gust;gustB.setAttribute('aria-pressed',env.gust);refSoon()});
+// battery wear restarts the flight with that pack
+document.querySelectorAll('[data-age]').forEach(b=>b.addEventListener('click',()=>{age=+b.dataset.age;document.querySelectorAll('[data-age]').forEach(x=>x.setAttribute('aria-pressed',x===b));reset()}));
 
 // ---------- labels toggle ----------
-let showLab=true;const labB=$('#lab');
-const setLab=v=>{showLab=v;labB.setAttribute('aria-pressed',v);$('#lb').classList.toggle('off',!v);$('#ov').classList.toggle('off',!v)};
+let showLab=true;const labB=el('lab');
+const setLab=v=>{showLab=v;labB.setAttribute('aria-pressed',v);el('lb').classList.toggle('off',!v);el('ov').classList.toggle('off',!v)};
 labB.addEventListener('click',()=>setLab(!showLab));
 
-// ---------- air diagram ----------
-const el=id=>document.getElementById(id);
+// ---------- live readouts ----------
 const fl=[el('f1'),el('f2'),el('f3')];let dash=0;
-const PT=Ph.P.tankBar;
-const fmt=(v,d=0)=>v.toFixed(d);
-const phase=()=>{if(!S.launched)return S.fired?'Valve opening':'On the stand';
- if(S.Fb>1)return 'Boost on';if(S.fired&&S.mair<0.01)return 'Tank empty, coasting';
- if(S.th<0.3)return 'Climbing';if(S.th<1.45)return 'Pitching over';return 'Dash on props'};
+const phase=()=>{if(S.dead)return 'Battery empty, run over';if(!S.launched)return S.fired?'Valve opening':'On the stand';
+ if(S.Fb>1)return 'Boost on';if(S.lim<0.98)return 'Battery low, power limited';
+ if(S.th<0.3&&S.tl<6)return 'Climbing';if(S.th<1.45)return 'Pitching over';
+ if(S.fired&&S.mair<0.01)return 'Tank empty, on props';return 'Dash on props'};
 let uiT=0;
 const ui=dt=>{
  dash-=dt*(S.md*1000)*(reduce?0.3:1);for(const f of fl){f.style.opacity=S.md>0.001?1:0;f.style.strokeDashoffset=dash}
  const fr=S.mair/Ph.mair0;
  el('tfill').setAttribute('opacity',(0.15+0.75*fr).toFixed(2));
  const bar=S.Pt/1e5;
- el('tlab').textContent=fmt(bar)+' bar';el('tgas').textContent=fmt(S.mair*1000)+' g of air';
  const pc=S.valve>0?S.Pc/1e5:0;
  el('needle').setAttribute('transform',`rotate(${-120+240*Math.min(1,pc/60)} 315 66)`);
  el('vh').setAttribute('transform',`rotate(${90*S.valve} 426 100)`);
- el('vst').textContent=S.valve>=1?'open':S.valve>0?'opening':'closed';
- el('jet').setAttribute('opacity',(Math.min(1,S.Fb/52)*(reduce?.8:.7+.3*Math.random())).toFixed(2));
- el('jet').setAttribute('d',`M556 86L${560+80*Math.min(1,S.Fb/52)} ${100-30*Math.min(1,S.Fb/52)}V${100+30*Math.min(1,S.Fb/52)}L556 114Z`);
+ const jk=Math.min(1,S.Fb/52);
+ el('jet').setAttribute('opacity',(jk*(reduce?.8:.7+.3*Math.random())).toFixed(2));
+ el('jet').setAttribute('d',`M556 86L${560+80*jk} ${100-30*jk}V${100+30*jk}L556 114Z`);
  uiT+=dt;if(uiT<0.08)return;uiT=0;
+ el('tlab').textContent=fmt(bar)+' bar';el('tgas').textContent=fmt(S.mair*1000)+' g of air';
+ el('vst').textContent=S.valve>=1?'open':S.valve>0?'opening':'closed';
  el('s1').textContent=fmt(bar)+' bar';el('s1b').textContent=fmt(S.Tt-273.15)+' °C inside';
  el('s2').textContent=fmt(pc)+' bar';el('s3').textContent=fmt(S.md*1000)+' g/s';el('s4').textContent=fmt(S.ve)+' m/s';
  el('s5').textContent=fmt(S.Fb,1)+' N';el('s5b').textContent=fmt(S.imp)+' N·s so far';
  [...el('stg').children].forEach((d,i)=>d.classList.toggle('on',i===0?S.fired:S.md>0.001));
- const V=Math.hypot(S.vx,S.vy)*3.6;
- el('spd').firstChild.textContent=fmt(V);
+ const V=S.vx*3.6,Va=Math.hypot(S.vax,S.vay)*3.6;
+ el('spd').firstChild.textContent=fmt(Math.hypot(S.vx,S.vy)*3.6);
  el('alt').textContent=fmt(Math.max(0,S.y-Ph.P.y0),1)+' m';el('dist').textContent=fmt(S.x)+' m';
  el('tim').textContent=fmt(S.tl,1)+' s';el('gl').textContent=fmt(S.launched?S.a:1,1)+' g';
- const p=phase(),ph=el('phase');ph.textContent=p;ph.classList.toggle('boost',p==='Boost on');
+ const windy=Math.abs(S.w)>0.2;el('airl').hidden=!windy;
+ if(windy){el('asp').textContent=fmt(Va)+' km/h';el('wnd').textContent=windTxt(S.w*3.6)}
+ const p=phase(),ph=el('phase');ph.textContent=p;ph.classList.toggle('boost',p==='Boost on');ph.classList.toggle('low',S.dead||p.startsWith('Battery low'));
  el('tankv').textContent=fmt(bar)+' bar';el('tankb').style.width=(fr*100).toFixed(1)+'%';
  const FV={g:S.m*9.81,d:S.D,l:S.L,t:S.Tp,b:S.Fb},FC={g:'#ff5d73',d:'#ffb347',l:'#b59cff',t:'#e9edf5',b:'#7fe3ff'};
  for(const k in FV){el('v-'+k).textContent=fmt(FV[k],1)+' N';const sp=el('r-'+k).querySelector('span');sp.style.width=Math.min(100,FV[k]/110*100)+'%';sp.style.background=FC[k]}
+ el('v-w').textContent=(S.Dw>0.05?'+':'')+fmt(Math.abs(S.Dw)<0.05?0:S.Dw,1)+' N';
  el('v-m').textContent=fmt(S.m,2)+' kg';el('v-a').textContent=fmt(S.launched?S.ax:0,1)+' m/s²';
+ // battery
+ el('b-soc').textContent=fmt(S.soc*100)+'%';el('batb').style.width=(S.soc*100).toFixed(1)+'%';
+ el('b-v').textContent=fmt(S.Vb,1)+' V';el('b-c').textContent=fmt(S.Vb/Ph.P.cells,2)+' V per cell';
+ el('b-i').textContent=fmt(S.I)+' A';el('b-p').textContent=fmt(S.Pel/1000,1)+' kW';
+ el('b-s').textContent=fmt(Math.max(0,S.ocv-S.Vb),1)+' V';el('b-t').textContent=fmt(Math.min(1,S.cut)*100)+'%';
  el('pk').textContent=fmt(peak)+' km/h';
  el('gn').textContent=S.fired&&S.launched?(peak>refTop+0.5?'+'+fmt(peak-refTop)+' km/h':'building'):'none yet';
 };
@@ -66,34 +97,45 @@ const ru=el('ruler'),rt=[];for(let i=0;i<16;i++){const sp=document.createElement
 const ruler=()=>{const W=ru.clientWidth,span=W<600?300:600,m0=Math.floor((S.x-span/2)/50)*50;
  rt.forEach((sp,i)=>{const v=m0+i*50;const px=W/2+(v-S.x)*W/span;const on=v>=0&&px>-2&&px<W;sp.style.display=on?'':'none';if(!on)return;
   const major=v%100===0;sp.className=major?'':'h';sp.textContent=major?v+' m':'';sp.style.transform=`translateX(${px.toFixed(1)}px)`})};
-// ---------- speed chart ----------
-const ch=el('ch'),cx=ch.getContext('2d');
+
+// ---------- charts: speed, and battery voltage ----------
+const prep=c=>{const dpr=Math.min(devicePixelRatio,2),W=c.clientWidth,H=c.clientHeight;
+ if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
+ const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.font='12px Inter,sans-serif';return[x,W,H]};
+const ch=el('ch'),bch=el('bch');
 const drawChart=()=>{
- const dpr=Math.min(devicePixelRatio,2),W=ch.clientWidth,H=ch.clientHeight;
- if(ch.width!==Math.round(W*dpr)){ch.width=Math.round(W*dpr);ch.height=Math.round(H*dpr)}
- cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
- const L=44,B=24,T=8,Rr=10,tMax=Math.max(20,Math.ceil(((hist.length?hist[hist.length-1][0]:0)+3)/5)*5),vMax=450;
- const X=t=>L+(W-L-Rr)*t/tMax,Y=v=>T+(H-T-B)*(1-v/vMax);
- cx.font='12px Inter,sans-serif';cx.fillStyle='#9aa5b8';cx.strokeStyle='#262d3a';cx.lineWidth=1;
- for(let v=0;v<=400;v+=100){cx.beginPath();cx.moveTo(L,Y(v));cx.lineTo(W-Rr,Y(v));cx.stroke();cx.fillText(v,6,Y(v)+4)}
- for(let t=0;t<=tMax;t+=5){cx.fillText(t+' s',X(t)-8,H-6)}
- if(boostSpan){cx.fillStyle='#ff7a5233';cx.fillRect(X(boostSpan[0]),T,Math.max(1,X(boostSpan[1])-X(boostSpan[0])),H-T-B)}
- const line=(pts,col,w)=>{cx.strokeStyle=col;cx.lineWidth=w;cx.beginPath();pts.forEach((p,i)=>{if(p[0]>tMax)return;i?cx.lineTo(X(p[0]),Y(p[1])):cx.moveTo(X(p[0]),Y(p[1]))});cx.stroke()};
- line(ref,'#7d8799',1.5);if(hist.length)line(hist,'#7fe3ff',2.5);
+ if(!ch.clientWidth)return;
+ const tEnd=Math.max(hist.length?hist[hist.length-1][0]:0,0),tMax=Math.max(20,Math.ceil((tEnd+3)/10)*10),tStep=tMax>30?10:5;
+ const L=44,B=24,T=8,Rr=10;
+ {const[cx,W,H]=prep(ch),vMax=450;
+  const X=t=>L+(W-L-Rr)*t/tMax,Y=v=>T+(H-T-B)*(1-v/vMax);
+  cx.fillStyle='#9aa5b8';cx.strokeStyle='#262d3a';cx.lineWidth=1;
+  for(let v=0;v<=400;v+=100){cx.beginPath();cx.moveTo(L,Y(v));cx.lineTo(W-Rr,Y(v));cx.stroke();cx.fillText(v,6,Y(v)+4)}
+  cx.fillText('km/h',6,T+6);
+  for(let t=0;t<=tMax;t+=tStep)cx.fillText(t+' s',X(t)-8,H-6);
+  if(boostSpan){cx.fillStyle='#ff7a5233';cx.fillRect(X(boostSpan[0]),T,Math.max(1,X(boostSpan[1])-X(boostSpan[0])),H-T-B)}
+  const line=(pts,j,col,w)=>{cx.strokeStyle=col;cx.lineWidth=w;cx.beginPath();let st=false;for(const p of pts){if(p[0]>tMax)break;const y=Y(Math.max(0,p[j]));st?cx.lineTo(X(p[0]),y):cx.moveTo(X(p[0]),y);st=true}cx.stroke()};
+  line(ref,1,'#7d8799',1.5);if(hist.length)line(hist,1,'#7fe3ff',2.5)}
+ {const[cx,W,H]=prep(bch),v0=16,v1=26;
+  const X=t=>L+(W-L-Rr)*t/tMax,Y=v=>T+(H-T-B)*(1-(v-v0)/(v1-v0));
+  cx.fillStyle='#9aa5b8';cx.strokeStyle='#262d3a';cx.lineWidth=1;
+  for(let v=18;v<=26;v+=2){cx.beginPath();cx.moveTo(L,Y(v));cx.lineTo(W-Rr,Y(v));cx.stroke();cx.fillText(v+' V',6,Y(v)+4)}
+  for(let t=0;t<=tMax;t+=tStep)cx.fillText(t+' s',X(t)-8,H-6);
+  cx.strokeStyle='#ff5d73';cx.setLineDash([5,4]);cx.beginPath();cx.moveTo(L,Y(18));cx.lineTo(W-Rr,Y(18));cx.stroke();cx.setLineDash([]);
+  if(hist.length){cx.strokeStyle='#ffd166';cx.lineWidth=2.5;cx.beginPath();hist.forEach((p,i)=>{const y=Y(Math.max(v0,p[2]));i?cx.lineTo(X(p[0]),y):cx.moveTo(X(p[0]),y)});cx.stroke()}}
 };
 const roC=new ResizeObserver(drawChart);roC.observe(ch);
 
 // ---------- physics tick ----------
-let lastH=-1;
 const tick=dt=>{
  acc+=Math.min(dt,0.05)*ts;
- while(acc>=0.001){Ph.step(S,0.001);acc-=0.001;
-  if(S.launched){const V=Math.hypot(S.vx,S.vy)*3.6;if(V>peak)peak=V;
+ while(acc>=0.001){Ph.step(S,0.001,env);acc-=0.001;
+  if(S.launched&&!S.dead){const V=Math.hypot(S.vx,S.vy)*3.6;if(V>peak)peak=V;
    if(S.Fb>0.5){if(!boostSpan)boostSpan=[S.tl,S.tl];boostSpan[1]=S.tl}
-   if(S.tl-lastH>=0.05||S.tl<lastH){hist.push([S.tl,V]);lastH=S.tl}}}
- if(S.launched){goB.disabled=true}
+   if(S.tl-lastH>=0.05){hist.push([S.tl,S.vx*3.6,S.Vb]);lastH=S.tl}}}
+ if(S.launched)goB.disabled=true;
+ if(S.dead)fireB.disabled=true;
 };
-window.onReset=()=>{lastH=-1};
 
 // ---------- 3D ----------
 const view=el('view'),cv=el('cv');
@@ -191,6 +233,18 @@ const plM=new T.MeshBasicMaterial({color:0xd8f2ff,transparent:true,opacity:0,ble
 const plume=new T.Mesh(new T.ConeGeometry(30,320,32,1,true).rotateZ(Math.PI/2),plM);plume.position.x=700;body.add(plume);
 const shock=new T.Mesh(new T.ConeGeometry(12,110,24,1,true).rotateZ(Math.PI/2),plM);shock.position.x=595;body.add(shock);
 
+// dust carried by the air, drawn as streaks along the airflow past the drone: shows speed and wind
+const NM=90,mp=new Float32Array(NM*3),mg=new T.BufferGeometry(),mv=new Float32Array(NM*6);
+for(let i=0;i<NM;i++){mp[i*3]=(Math.random()-.5)*36;mp[i*3+1]=(Math.random()-.5)*9;mp[i*3+2]=(Math.random()-.5)*12-1}
+mg.setAttribute('position',new T.BufferAttribute(mv,3));
+const motes=new T.LineSegments(mg,new T.LineBasicMaterial({color:0xbfd6ff,transparent:true,opacity:.5}));motes.frustumCulled=false;sc.add(motes);
+const moveMotes=dt=>{const rx=S.dead?0:S.w-S.vx,ry=S.dead?0:-S.vy,k=reduce?0.004:0.02; // air velocity relative to the drone
+ for(let i=0;i<NM;i++){let x=mp[i*3]+rx*dt*ts,y=mp[i*3+1]+ry*dt*ts;
+  if(x<-18)x+=36;else if(x>18)x-=36;if(y<-4.5)y+=9;else if(y>4.5)y-=9;mp[i*3]=x;mp[i*3+1]=y;
+  const wx=S.x+x,wy=Math.max(0.05,S.y+y),wz=mp[i*3+2];
+  mv[i*6]=wx;mv[i*6+1]=wy;mv[i*6+2]=wz;mv[i*6+3]=wx-rx*k;mv[i*6+4]=wy-ry*k;mv[i*6+5]=wz}
+ mg.attributes.position.needsUpdate=true};
+
 // force arrows (world frame, from the centre of mass)
 const AR={};const mkA=(k,c)=>{const a=new T.ArrowHelper(new T.Vector3(0,1,0),new T.Vector3(),1,c,0.08,0.05);
  a.line.material.depthTest=false;a.cone.material.depthTest=false;a.line.material.transparent=a.cone.material.transparent=true;a.renderOrder=10;a.line.renderOrder=a.cone.renderOrder=10;sc.add(a);AR[k]=a};
@@ -208,10 +262,11 @@ const setA=(k,F,dx,dy,oz)=>{const a=AR[k],lab=FL[k];const vis=showF&&F>0.3&&Math
  lab.textContent=FN[k][0]+' '+F.toFixed(F<10?1:0)+' N';
  const px=(tip.x+1)/2*W,py=(1-tip.y)/2*H,lw=lab.offsetWidth;
  lab.style.transform=`translate(${Math.max(4,Math.min(W-lw-4,px-lw/2))}px,${Math.max(4,Math.min(H-24,py-10+(k==='b'?16:k==='t'?-16:0)))}px)`};
-const arrows=()=>{const V=Math.hypot(S.vx,S.vy),sn=Math.sin(S.th),cs=Math.cos(S.th);
+const arrows=()=>{const sn=Math.sin(S.th),cs=Math.cos(S.th),sg=S.vax>=0?1:-1;
+ // drag points along the airflow past the drone, lift across it
  setA('g',S.m*9.81,0,-1,0);
- setA('d',V>0.5?S.D:0,-S.vx,-S.vy,0);
- setA('l',V>0.5?S.L:0,-S.vy,S.vx,0);
+ setA('d',S.D,-S.vax,-S.vay,0);
+ setA('l',S.L,-S.vay*sg,S.vax*sg,0);
  setA('t',S.Tp,sn,cs,-0.07);
  setA('b',S.Fb,sn,cs,0.07)};
 
@@ -254,6 +309,7 @@ const roV=new ResizeObserver(size);roV.observe(view);size();
 
 let first=true,flick=1;
 render3d=(dt)=>{
+ if(!view.clientWidth)return;
  att.position.set(S.x,S.y,0);att.rotation.z=Math.PI/2-S.th;
  // ground helpers follow the drone
  grid.position.x=Math.floor(S.x/5)*5;
@@ -261,7 +317,7 @@ render3d=(dt)=>{
   m.sp.position.x=m.st.position.x=v;if(m.v!==v)drawMark(m,v)});
  const b0=Math.floor((S.x-150)/50)*50;posts.forEach((p,i)=>{p.position.x=b0+25+Math.floor(i/2)*50;p.position.z=i%2?-8:8});
  // props
- const spin=S.launched;for(const p of props){if(spin)p.g.rotation.x+=p.d*dt*(reduce?4:38);p.disc.visible=spin&&!reduce}
+ const spin=S.launched&&!S.dead;for(const p of props){if(spin)p.g.rotation.x+=p.d*dt*(reduce?4:38);p.disc.visible=spin&&!reduce}
  // air
  const fr=S.mair/Ph.mair0;mat.air.opacity=0.1+0.6*fr;mat.air.emissiveIntensity=0.25+0.75*fr;
  const on=S.md>0.001;for(const o of airParts)o.material=on?glow:o.userData.m;
@@ -275,17 +331,18 @@ render3d=(dt)=>{
   camPos.lerp(tgt,Math.min(1,dt*3));
   cam.position.copy(att.position).add(camPos);cam.position.y=Math.max(0.15,cam.position.y);
   cam.lookAt(att.position.x+(camMode==='chase'?0.4:0),att.position.y,0)}
- arrows();
+ moveMotes(dt);arrows();
  lastP.copy(att.position);
  R.render(sc,cam);layout()};
-window.onReset=()=>{lastH=-1;first=true};
+window.onReset=()=>{first=true};
 setSh(true);
 }
 
 // ---------- main loop ----------
 let last=performance.now(),chT=0;
 const loop=now=>{const dt=Math.min(0.05,(now-last)/1000);last=now;
- tick(dt);ui(dt);ruler();render3d(dt);chT+=dt;if(chT>0.1){chT=0;drawChart()}
+ if(tab==='flight'){tick(dt);ui(dt);ruler();render3d(dt);chT+=dt;if(chT>0.1){chT=0;drawChart()}}
  requestAnimationFrame(loop)};
+calcRef();show(location.hash.slice(1));
 requestAnimationFrame(loop);
 }

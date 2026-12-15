@@ -4,21 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Final</title>
-<meta name="claude:search" content="A 3D flight simulator of a small compressed-air boosted racing drone over a dark night field. Press Launch to watch it climb, pitch over and race, then fire the air boost to see air leave the tank, pass the regulator and valve, and blast out of the tail nozzle while speed, thrust and tank pressure update live. Includes an animated air-path diagram, a speed chart against props only, and cost labels on every part.">
+<meta name="claude:search" content="A 3D flight simulator of a small compressed-air boosted racing drone over a dark night field, with wind, a battery that sags and drains, and labelled force arrows. Press Launch, then fire the air boost and watch speed, thrust, battery voltage and tank pressure update live. A second tab is an animated cutaway of the air booster: tank, regulator, ball valve, supersonic nozzle and jet, with a timeline you can scrub. A third tab lists the model's assumptions.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0c0f15;--pan:#141922;--line:#262d3a;--ink:#e9edf5;--mut:#9aa5b8;--air:#7fe3ff;--hot:#ff7a52}
+:root{color-scheme:dark;--bg:#0c0f15;--pan:#141922;--line:#262d3a;--ink:#e9edf5;--mut:#9aa5b8;--air:#7fe3ff;--hot:#ff7a52;--bat:#ffd166}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 main{max-width:1320px;margin:0 auto;padding:clamp(16px,3vw,32px) max(3vw,16px) 40px}
 h1{font:600 clamp(30px,4.2vw,48px)/1.05 "Space Grotesk",system-ui,sans-serif;margin:0}
 h2{font:600 22px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 6px}
-.top{display:flex;flex-wrap:wrap;gap:10px 32px;align-items:end;justify-content:space-between;margin-bottom:14px}
-.top p{margin:6px 0 0;color:var(--mut);max-width:62ch}
-#view{position:relative;height:clamp(420px,66vh,720px);background:#0a0d13;border-radius:8px;overflow:hidden;touch-action:none}
+h3{font:600 17px/1.2 "Space Grotesk",sans-serif;margin:14px 0 4px}
+.top p{margin:6px 0 0;color:var(--mut);max-width:66ch}
+.tabs{display:flex;gap:6px;margin:16px 0 14px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{flex:none;border:0;border-bottom:3px solid transparent;border-radius:0;font-size:16px;color:var(--mut);padding:0 14px;min-height:46px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--air);background:transparent}
+.tab[hidden]{display:none}
+#view{position:relative;height:clamp(420px,66vh,720px);background:#0a0d13;overflow:hidden;touch-action:none}
 #view canvas{display:block;width:100%;height:100%}
-#nogl{position:absolute;inset:auto 16px 16px;margin:0;color:var(--mut)}
+#nogl{position:absolute;inset:auto 16px 44px;margin:0;color:var(--mut)}
 .hud{position:absolute;pointer-events:none;text-shadow:0 1px 4px #000c}
 #hl{left:16px;top:14px}
 #hl #spd{color:var(--ink);margin:0;font:600 clamp(40px,6vw,64px)/1 "Space Grotesk",sans-serif}#spd small{font-size:.38em;color:var(--mut);margin-left:6px}
@@ -26,75 +30,91 @@ h2{font:600 22px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 6px}
 #ov{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
 #ov line{stroke:#ffffff90;stroke-width:1}#ov circle{fill:#fff}#ov .air line{stroke:var(--air)}#ov .air circle{fill:var(--air)}
 #lb{position:absolute;inset:0;pointer-events:none}
-#lb button{position:absolute;left:0;top:0;pointer-events:auto;font:600 12px/1 Inter,sans-serif;color:#0c1220;background:#e9edf5;border:0;border-radius:3px;padding:5px 7px;white-space:nowrap;cursor:pointer}
+#lb button{position:absolute;left:0;top:0;pointer-events:auto;font:600 12px/1 Inter,sans-serif;color:#0c1220;background:#e9edf5;border:0;border-radius:3px;padding:5px 7px;min-height:0;white-space:nowrap;cursor:pointer}
 #lb button em{font-style:normal;color:#b02a14;margin-left:6px}
 #lb button.air{background:var(--air)}#lb button.air em{color:#03455c}
 #lb.off,#ov.off{display:none}
-.ctl{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:12px;align-items:center}
 .seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.seg>span{font-size:14px;color:var(--mut);margin-right:2px}
 button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 13px;border:1px solid #ffffff55;background:transparent;color:var(--ink);border-radius:4px;cursor:pointer}
 button[aria-pressed=true]{background:var(--ink);color:#0c1220}
 button:focus-visible,input:focus-visible{outline:3px solid var(--air);outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
-#fire{background:var(--hot);border-color:var(--hot);color:#fff;font-size:17px;padding:0 22px;min-height:52px}
+#fire,#bfire{background:var(--hot);border-color:var(--hot);color:#fff;font-size:17px;padding:0 22px;min-height:52px}
 #go{background:var(--ink);color:#0c1220;min-height:52px;font-size:17px}
 #tip{font-size:14px;color:var(--mut);margin:8px 0 0}
 #info{font-size:14px;color:var(--mut);margin:6px 0 0;min-height:22px}#info b{color:var(--ink)}
-.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;margin-top:22px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;margin-top:18px}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 .pan{background:var(--pan);border-radius:8px;padding:18px}
-.pan>p{margin:0 0 10px;color:var(--mut);font-size:15px}
+.pan>p{margin:0 0 10px;color:var(--mut);font-size:15px;max-width:80ch}
 #sch{width:100%;height:auto;display:block}
 #sch text{font:600 13px Inter,sans-serif;fill:var(--ink)}#sch .m{fill:var(--mut);font-weight:400}
 .flow{stroke:var(--air);stroke-width:5;stroke-dasharray:4 12;fill:none;stroke-linecap:round;opacity:0}
-.stg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:10px}
-@media(max-width:560px){.stg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stg{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:10px}
 .stg div{background:var(--pan);padding:8px 10px;font-size:13px;color:var(--mut)}.stg b{display:block;color:var(--ink);font:600 18px/1.2 "Space Grotesk",sans-serif;white-space:nowrap}
 .stg div.on b{color:var(--air)}
-ol{margin:12px 0 0;padding-left:20px;color:var(--mut);font-size:15px}ol li{margin:3px 0}ol b{color:var(--ink)}
-#ch{width:100%;height:260px;display:block}
+#ch,#bch{width:100%;height:230px;display:block}
+.boostp{margin-top:18px}.boostp a{color:var(--air)}.bi{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px 24px;align-items:center}.bi .stg{margin:0;grid-template-columns:1fr 1fr}.bi .stg div:first-child{grid-column:1/-1}
+@media(max-width:860px){.bi{grid-template-columns:minmax(0,1fr)}}
 .key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut);margin-top:6px}.key i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
 .big{display:flex;flex-wrap:wrap;gap:8px 28px;margin:2px 0 10px}.big div{font-size:13px;color:var(--mut)}.big b{display:block;font:600 26px/1.1 "Space Grotesk",sans-serif;color:var(--ink)}.big b.a{color:var(--air)}
 .g{display:inline-block;font-size:12px;font-weight:600;line-height:1;padding:3px 6px;border:1px solid var(--hot);color:#ffc3b3;border-radius:3px;margin-left:4px;white-space:nowrap}
-.notes{margin-top:18px;columns:2 340px;column-gap:32px;font-size:14px;color:var(--mut)}.notes p{margin:0 0 8px;break-inside:avoid}.notes b{color:var(--ink)}
+.notes{columns:2 340px;column-gap:32px;font-size:15px;color:var(--mut);margin-top:8px}.notes p{margin:0 0 10px;break-inside:avoid}.notes b{color:var(--ink)}
 .flight{padding:0;overflow:hidden}
-.fl{display:grid;grid-template-columns:minmax(0,1fr) 280px}
+.fl{display:grid;grid-template-columns:minmax(0,1fr) 290px}
 @media(max-width:900px){.fl{grid-template-columns:minmax(0,1fr)}}
-#view{border-radius:0}
 .side{padding:16px 18px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 @media(max-width:900px){.side{border-left:0;border-top:1px solid var(--line)}}
-.side h3{font:600 17px/1.2 "Space Grotesk",sans-serif;margin:14px 0 4px}
-#phase{align-self:flex-start;font:600 15px/1 Inter,sans-serif;padding:8px 11px;border-radius:4px;background:#ffffff1c}
-#phase.boost{background:var(--hot);color:#fff}
-.fr{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:3px 8px;align-items:center;font-size:14px;color:var(--mut);margin:6px 0}
+#phase{align-self:flex-start;font:600 15px/1.2 Inter,sans-serif;padding:8px 11px;border-radius:4px;background:#ffffff1c}
+#phase.boost{background:var(--hot);color:#fff}#phase.low{background:var(--bat);color:#221a00}
+.fr{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:3px 8px;align-items:center;font-size:14px;color:var(--mut);margin:5px 0}
 .fr i{width:12px;height:12px;border-radius:2px}.fr b{color:var(--ink);font-variant-numeric:tabular-nums}
 .fr s{grid-column:1/-1;display:block;height:5px;background:#ffffff14;border-radius:3px;overflow:hidden}.fr s span{display:block;height:100%;width:0;border-radius:3px}
+.fr.sub{margin-top:-2px;font-size:13px}.fr.sub b{color:var(--mut);font-weight:400}
 .fnote{font-size:13px;color:var(--mut);margin:4px 0 8px}
-.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;color:var(--mut);border-top:1px solid var(--line);padding-top:10px}.kv b{display:block;color:var(--ink);font:600 18px/1.2 "Space Grotesk",sans-serif}
-#tankh{margin-top:12px;font-size:13px;color:var(--mut)}#tankh>b{color:var(--ink)}
-#tankh i{display:block;height:8px;border-radius:4px;background:#ffffff22;margin-top:4px;overflow:hidden}#tankh i b{display:block;height:100%;width:100%;background:var(--air);border-radius:4px}
-.flight .ctl{padding:12px 16px 0;margin:0;gap:10px 26px}.lc{min-width:0}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;color:var(--mut);border-top:1px solid var(--line);padding-top:10px;margin-top:4px}.kv b{display:block;color:var(--ink);font:600 18px/1.2 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.meter{font-size:13px;color:var(--mut);margin-top:10px}.meter>b{color:var(--ink)}
+.meter i{display:block;height:8px;border-radius:4px;background:#ffffff22;margin-top:4px;overflow:hidden}.meter i b{display:block;height:100%;width:100%;background:var(--air);border-radius:4px}
+#batb{background:var(--bat)}
+.ctl{padding:12px 16px 0}.lc{min-width:0}
 .flight #tip,.flight #info{padding:0 16px}.flight #info{padding-bottom:12px}
-.notesp{margin-top:18px}.notesp .notes{margin-top:8px}
-.flight .ctl{display:block}.row{display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center}
-.opts{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.opts .seg>span{min-width:0}.opts button{min-height:40px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center}
+.opts{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.opts button{min-height:40px;font-size:14px}
+input[type=range]{accent-color:var(--air);height:40px;width:min(200px,50vw)}
+.seg output{font-size:14px;font-weight:600;min-width:13ch}
 #fl{position:absolute;inset:0;pointer-events:none}#fl span{position:absolute;left:0;top:0;font:600 12px/1 Inter,sans-serif;padding:4px 6px;border-radius:3px;background:#0c0f15d0;white-space:nowrap;border-left:3px solid}
 #ruler{position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(#0c0f1500,#0c0f15e0);pointer-events:none;overflow:hidden}
 #ruler span{position:absolute;bottom:0;left:0;height:34px;border-left:2px solid #e9edf5;padding-left:5px;font:600 13px/1 Inter,sans-serif;color:#e9edf5;padding-top:6px}
 #ruler span.h{height:12px;border-left-color:#9aa5b8;padding:0}
 #rk{position:absolute;left:50%;bottom:0;width:0;height:0;border:7px solid transparent;border-bottom:10px solid var(--air);transform:translateX(-7px)}
-@media(prefers-reduced-motion:reduce){.flow{transition:none}}
+/* booster deep dive */
+.dive{padding:0;overflow:hidden}.dive .hd{padding:18px 18px 4px}.dive .hd p{margin:0;color:var(--mut);font-size:15px;max-width:80ch}
+.stages{display:flex;gap:6px;padding:10px 18px;overflow-x:auto}.stages button{flex:none;min-height:40px;font-size:14px}
+#bv{position:relative;height:clamp(280px,42vh,400px);background:#0a0d13;touch-action:pan-y}
+#bc{display:block;width:100%;height:100%}
+.play{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
+#btl{flex:1 1 220px;width:auto}
+#btime{font:600 15px "Space Grotesk",sans-serif;min-width:11ch;font-variant-numeric:tabular-nums}
+.cap{padding:4px 18px 6px}.cap h3{margin-top:8px}.cap p{margin:4px 0 0;color:var(--mut);max-width:86ch}.cap b{color:var(--ink)}.cap [hidden]{display:none}
+.dive .stg{margin:12px 18px 0}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:14px 18px 18px}
+@media(max-width:760px){.g3{grid-template-columns:minmax(0,1fr)}}
+.g3 h3{margin:0 0 4px;font-size:15px}.g3 canvas{width:100%;height:130px;display:block}
 </style>
 </head>
 <body>
 <main>
 <div class="top">
-<div>
 <h1>Dart in flight</h1>
-<p>The Dart build, flown by real physics: gravity, drag, wing lift, prop thrust that fades with speed, and an air tank that loses pressure as it empties.</p>
+<p>The Dart build, flown by real physics: gravity, drag, wind, wing lift, a battery that sags as it drains, and an air tank that loses pressure as it empties.</p>
 </div>
+<div class="tabs" role="tablist" aria-label="Views">
+<button role="tab" data-tab="flight" aria-selected="true">Flight sim</button>
+<button role="tab" data-tab="booster" aria-selected="false">Booster deep dive</button>
+<button role="tab" data-tab="model" aria-selected="false">About the model</button>
 </div>
 
+<div class="tab" id="flight">
 <section class="pan flight">
 <div class="fl">
 <div class="lc">
@@ -102,20 +122,25 @@ ol{margin:12px 0 0;padding-left:20px;color:var(--mut);font-size:15px}ol li{margi
 <canvas id="cv"></canvas><svg id="ov"></svg><div id="lb"></div><div id="fl"></div><div id="ruler" aria-hidden="true"><i id="rk"></i></div>
 <div class="hud" id="hl"><div id="spd">0<small>km/h</small></div>
 <div>Altitude <b id="alt">0 m</b> · Distance <b id="dist">0 m</b></div>
-<div>Time <b id="tim">0.0 s</b> · Load <b id="gl">1.0 g</b></div></div>
-<p id="nogl" hidden>The 3D view needs WebGL, which this browser has turned off. The forces, air diagram and speed chart still run.</p>
+<div>Time <b id="tim">0.0 s</b> · Load <b id="gl">1.0 g</b></div>
+<div id="airl" hidden>Airspeed <b id="asp">0 km/h</b> · <b id="wnd"></b></div></div>
+<p id="nogl" hidden>The 3D view needs WebGL, which this browser has turned off. The forces, battery, air diagram and charts still run.</p>
 </div>
 <div class="ctl">
 <div class="row">
 <div class="seg"><span>Fly</span><button id="go">Launch</button><button id="fire">Fire air boost</button><button id="rs">Reset</button></div>
+<div class="seg" role="group" aria-label="Sim speed"><span>Sim speed</span><button data-ts="1" aria-pressed="true">1×</button><button data-ts="0.5">½×</button><button data-ts="0.2">⅕×</button></div>
 </div>
 <div class="row opts">
-<div class="seg" role="group" aria-label="Sim speed"><span>Sim speed</span><button data-ts="1" aria-pressed="true">1×</button><button data-ts="0.5">½×</button><button data-ts="0.2">⅕×</button></div>
+<div class="seg"><span><label for="wind">Wind</label></span><input type="range" id="wind" min="-60" max="60" step="5" value="0"><output id="windo" for="wind">Calm</output><button id="gust" aria-pressed="false">Gusts</button></div>
+<div class="seg" role="group" aria-label="Battery wear"><span>Battery</span><button data-age="0" aria-pressed="true">New</button><button data-age="1">100 flights</button><button data-age="2">300 flights</button></div>
+</div>
+<div class="row opts">
 <div class="seg" role="group" aria-label="Camera"><span>Camera</span><button data-cam="chase" aria-pressed="true">Chase</button><button data-cam="side">Side</button><button data-cam="free">Free</button></div>
 <div class="seg"><span>Show</span><button id="fa" aria-pressed="true">Force arrows</button><button id="sh" aria-pressed="true">See-through</button><button id="lab" aria-pressed="true">Labels</button></div>
 </div>
 </div>
-<p id="tip">Launch, wait until the speed stops climbing (about 280 km/h), then press Fire. Pressed on the stand, the air alone lifts it off. Try ⅕× with the Side camera to watch the air and the forces.</p>
+<p id="tip">Launch, then press Fire once the speed stops climbing, about 10 s in. The pack only lasts about 45 s flat out and gets weaker the whole time, so an early boost gains the most. Slide Wind left for a headwind, right for a tailwind.</p>
 <p id="info"></p>
 </div>
 <aside class="side">
@@ -123,20 +148,39 @@ ol{margin:12px 0 0;padding-left:20px;color:var(--mut);font-size:15px}ol li{margi
 <h3>Forces on the drone</h3>
 <div class="fr" id="r-g"><i style="background:#ff5d73"></i>Gravity (weight)<b id="v-g">0 N</b><s><span></span></s></div>
 <div class="fr" id="r-d"><i style="background:#ffb347"></i>Drag (wind resistance)<b id="v-d">0 N</b><s><span></span></s></div>
+<div class="fr sub"><i></i>of that, added by the wind<b id="v-w">0 N</b></div>
 <div class="fr" id="r-l"><i style="background:#b59cff"></i>Wing lift<b id="v-l">0 N</b><s><span></span></s></div>
 <div class="fr" id="r-t"><i style="background:#e9edf5"></i>Prop thrust<b id="v-t">0 N</b><s><span></span></s></div>
 <div class="fr" id="r-b"><i style="background:#7fe3ff"></i>Air boost<b id="v-b">0 N</b><s><span></span></s></div>
-<p class="fnote">Same colours as the arrows on the drone. Arrow length grows with the square root of the force so small ones stay visible.</p>
 <div class="kv"><div>Mass<b id="v-m">1.89 kg</b></div><div>Forward accel<b id="v-a">0 m/s²</b></div></div>
-<div id="tankh">Tank <b id="tankv">310 bar</b><i><b id="tankb"></b></i></div>
+<div class="meter">Air tank <b id="tankv">310 bar</b><i><b id="tankb"></b></i></div>
+<h3>Battery, 6S 1400 mAh</h3>
+<div class="meter" style="margin-top:2px">Charge <b id="b-soc">100%</b><i><b id="batb"></b></i></div>
+<div class="kv"><div>Voltage<b id="b-v">25.2 V</b><span id="b-c">4.20 V per cell</span></div><div>Current<b id="b-i">0 A</b><span id="b-p">0.0 kW</span></div>
+<div>Sag under load<b id="b-s">0.0 V</b></div><div>Prop thrust left<b id="b-t">100%</b><span>of a full pack</span></div></div>
 </aside>
 </div>
 </section>
 
 <div class="grid">
 <section class="pan">
+<h2>Speed against props only</h2>
+<div class="big"><div>Peak this run<b id="pk" class="a">0 km/h</b></div><div>Props only<b id="po">275 km/h</b></div><div>Gain from boost<b id="gn">none yet</b></div></div>
+<canvas id="ch" aria-label="Speed over time chart"></canvas>
+<div class="key"><span><i style="background:var(--air)"></i>This run</span><span><i style="background:#7d8799"></i>Props only, same wind and battery</span><span><i style="background:#ff7a5266;height:10px"></i>Boost on</span></div>
+</section>
+<section class="pan">
+<h2>Battery over the flight</h2>
+<p>Voltage dips when the motors pull hard, then drifts down as the pack empties. Less voltage means less prop thrust and a lower top speed, which is why the grey line on the speed chart sags.</p>
+<canvas id="bch" aria-label="Battery voltage over time chart"></canvas>
+<div class="key"><span><i style="background:var(--bat)"></i>Pack voltage under load</span><span><i style="background:#ff5d73"></i>18 V: power gets limited</span></div>
+</section>
+</div>
+
+<section class="pan boostp">
 <h2>How the boost works</h2>
-<p>Live, from the same simulation. Light blue is the compressed air.</p>
+<p>Live, from the same flight. Light blue is the compressed air. <a href="#booster" data-go="booster">Open the booster deep dive</a> to see inside each part.</p>
+<div class="bi">
 <svg id="sch" viewBox="0 0 640 190" role="img" aria-label="Air path: tank, regulator, valve, nozzle, jet">
 <defs><clipPath id="tc"><rect x="14" y="58" width="196" height="84" rx="40"/></clipPath></defs>
 <rect x="14" y="58" width="196" height="84" rx="40" fill="#0c0f15" stroke="#5b6578" stroke-width="2"/>
@@ -166,28 +210,60 @@ ol{margin:12px 0 0;padding-left:20px;color:var(--mut);font-size:15px}ol li{margi
 <div>Jet speed<b id="s4">0 m/s</b>at nozzle exit</div>
 <div>Boost thrust<b id="s5">0 N</b><span id="s5b">0 N·s so far</span></div>
 </div>
-<ol>
-<li><b>Tank:</b> 0.27 kg of air squeezed to 310 bar sits in the carbon bottle in the middle of the body.</li>
-<li><b>Regulator:</b> drops that to a steady 40 bar, so thrust stays nearly flat until the tank falls below 40 bar near the end.</li>
-<li><b>Valve:</b> a servo snaps the ball valve open in about 0.1 s.</li>
-<li><b>Nozzle:</b> the 3.5 mm throat chokes the flow at sonic speed (about 90 g/s); the cone behind it speeds the air up to about 570 m/s.</li>
-<li><b>Jet:</b> air going back pushes the drone forward, about 50 N for roughly 3 seconds. The air also cools as it expands, so thrust tapers.</li>
-</ol>
-</section>
-<section class="pan">
-<h2>Speed against props only</h2>
-<div class="big"><div>Peak this run<b id="pk" class="a">0 km/h</b></div><div>Props only<b id="po">280 km/h</b></div><div>Gain from boost<b id="gn">none yet</b></div></div>
-<canvas id="ch" aria-label="Speed over time chart"></canvas>
-<div class="key"><span><i style="background:var(--air)"></i>This run</span><span><i style="background:#7d8799"></i>Props only, same launch</span><span><i style="background:#ff7a5266;height:10px"></i>Boost on</span></div>
+</div>
 </section>
 </div>
 
-<section class="pan notesp"><h2>About the model</h2><div class="notes">
-<p><b>What the sim does.</b> A point-mass model in the vertical plane, stepped every millisecond: weight, prop thrust along the body that falls to zero at the 95 m/s pitch speed, body drag (wind resistance, ½·ρ·v²·CdA, so it grows with the square of speed), wing lift and its induced drag, and the boost thrust from a choked nozzle. A simple flight controller climbs to 25 m, pitches over and holds height, putting all spare thrust forward.</p>
-<p><b>The air.</b> The tank empties along a polytropic curve (pressure and temperature both drop), the regulator caps line pressure at 40 bar, and flow and jet speed come from standard choked-nozzle equations. Mass falls as air leaves, from 1.89 kg to 1.62 kg.</p>
-<p><b>Guesses.</b> Prop thrust 27 N per motor <span class="g">guess</span>, drag area 0.0055 m² <span class="g">guess</span>, nozzle efficiency 92% <span class="g">guess</span>, blowdown exponent 1.25 <span class="g">guess</span>, regulator really passing 90 g/s <span class="g">guess</span>, valve opening in 0.1 s <span class="g">guess</span>, pitch rate 115°/s <span class="g">guess</span>. Props that are pushed past their pitch speed would add drag; this sim counts them as zero.</p>
-<p><b>Not modelled.</b> Wind, turns, roll, battery sag, and the regulator icing up on a long blow. Real top speed could be 10 to 20% lower. Costs on the labels are rough US street prices; total about $1,120.</p>
+<div class="tab" id="booster" hidden>
+<section class="pan dive">
+<div class="hd">
+<h2>Inside the air booster</h2>
+<p>One full blow-down of the tank, slowed down. Each dot is a bundle of air: packed tight where pressure is high, spread out and fast where it is low. Colour shows temperature.</p>
+</div>
+<div class="stages" role="group" aria-label="Zoom to a part">
+<button data-st="all" aria-pressed="true">Whole system</button><button data-st="tank">1 Tank</button><button data-st="reg">2 Regulator</button><button data-st="valve">3 Valve</button><button data-st="nozzle">4 Nozzle</button><button data-st="jet">5 Jet</button>
+</div>
+<div id="bv"><canvas id="bc" role="img" aria-label="Animated cutaway of the tank, regulator, ball valve, nozzle and jet."></canvas></div>
+<div class="play">
+<button id="bfire">Open the valve</button><button id="brst">Refill</button>
+<div class="seg" role="group" aria-label="Playback speed"><span>Slow motion</span><button data-bs="0.2" aria-pressed="true">⅕×</button><button data-bs="0.05">1/20×</button><button data-bs="0.01">1/100×</button></div>
+<input type="range" id="btl" min="0" max="1000" value="0" aria-label="Time in the blow-down"><span id="btime">0.00 s</span>
+</div>
+<div class="stg" id="bstg">
+<div>Tank pressure<b id="d1">310 bar</b></div>
+<div>Tank air<b id="d2">273 g</b><span id="d2b">20 °C</span></div>
+<div>After regulator<b id="d3">40 bar</b></div>
+<div>Flow<b id="d4">0 g/s</b></div>
+<div>Jet speed<b id="d5">0 m/s</b></div>
+<div>Thrust<b id="d6">0 N</b><span id="d6b">0 N·s so far</span></div>
+</div>
+<div class="cap" id="bcap">
+<div data-c="all"><h3>The whole chain</h3><p>Press <b>Open the valve</b>. Air waits at 310 bar in the tank and at 40 bar between the regulator and the closed ball valve. When the valve turns, that air rushes through the nozzle, the regulator opens to keep feeding it, and the tank starts to empty. Pick a part above to zoom in, and drag the time slider to replay any moment.</p></div>
+<div data-c="tank" hidden><h3>1 Tank: stored energy</h3><p>The 0.8 L bottle holds <b>273 g</b> of air at 310 bar. That is about 285 times more air than the same bottle holds at normal pressure, which is why the dots are packed so tight. As air leaves, what is left spreads out to fill the bottle. Spreading out takes energy from the gas itself, so it <b>cools</b>: from 20 °C to <b id="c-tt">20 °C</b> now, and far below freezing by the end. Colder, thinner air pushes less, so the last gram of air gives less thrust than the first.</p></div>
+<div data-c="reg" hidden><h3>2 Regulator: steady pressure from a falling tank</h3><p>Inside is a <b>hollow piston</b>. A stack of springs pushes it open, away from the seat seal. The 40 bar air on the outlet side pushes on the piston's wide head and tries to shut it. The two balance at 40 bar: if the outlet pressure dips, the springs win and the gap opens; if it rises, the air wins and the gap closes. Right now the gap is <b id="c-gap">closed</b>. Watch it widen as the tank drops, because thinner air needs a bigger hole to pass the same flow. Once the tank falls below 40 bar the piston is wide open and the line pressure simply follows the tank down.</p></div>
+<div data-c="valve" hidden><h3>3 Ball valve: the trigger</h3><p>A brass ball with a hole through it. Turned sideways, it blocks the pipe and 40 bar air sits still against it. A servo turns it a quarter turn in about 0.1 s and the hole lines up with the pipe. The hole is as wide as the pipe, so the valve barely slows the air. That matters: the narrowest point in the whole chain has to be the nozzle throat, so the throat alone sets the flow.</p></div>
+<div data-c="nozzle" hidden><h3>4 Nozzle: pressure turned into speed</h3><p><b>Converging half:</b> the passage narrows, so the air speeds up, reaching the speed of sound right at the 3.5 mm throat. That is a hard limit called choked flow: the throat passes <b id="c-md">0 g/s</b> and no more, whatever is downstream. <b>Diverging half:</b> once air is supersonic the rule flips, and a widening passage makes it go faster still. Pressure falls from <b id="c-p0">40</b> bar to about <b id="c-pe">1.0</b> bar while speed climbs to about Mach 3. The cone is sized so the air leaves at roughly outside pressure, which wastes the least. The air also gets extremely cold, about <b id="c-te">-170 °C</b> at the exit by the ideal-gas sums, because its heat has been turned into speed. Real air that cold starts to turn to mist. Use 1/100× to follow single dots through.</p></div>
+<div data-c="jet" hidden><h3>5 Jet: where the push comes from</h3><p>Thrust is Newton's third law. Throwing air backwards pushes the drone forwards: <b>thrust = air flow × jet speed</b> = <b id="c-f">0 kg/s × 0 m/s = 0 N</b>. Over the whole tank that adds up to about 135 N·s. With no drag that would add about 75 m/s to a 1.8 kg drone; in flight, drag eats most of it, so the real gain is about 120 km/h. The bright diamonds appear when the exit pressure doesn't match the outside air, which gets worse as the tank runs down.</p></div>
+</div>
+<div class="g3">
+<div><h3>Pressure, bar</h3><canvas id="g1"></canvas><div class="key"><span><i style="background:var(--air)"></i>Tank</span><span><i style="background:#e9edf5"></i>After regulator</span></div></div>
+<div><h3>Thrust, N</h3><canvas id="g2"></canvas></div>
+<div><h3>Air temperature in the tank, °C</h3><canvas id="g3"></canvas></div>
+</div>
+</section>
+</div>
+
+<div class="tab" id="model" hidden>
+<section class="pan"><h2>About the model</h2><div class="notes">
+<p><b>Flight.</b> A point-mass model in the vertical plane, stepped every millisecond: weight, prop thrust along the body, drag (½·ρ·v²·CdA, so it grows with the square of airspeed), wing lift with its induced drag, and boost thrust from a choked nozzle. A simple flight controller climbs to 25 m, pitches over, holds height and puts all spare thrust forward.</p>
+<p><b>Wind.</b> Blows along the flight line, headwind or tailwind, the same at every height. Every air force uses speed through the air, not over the ground, so a 30 km/h headwind costs about 30 km/h of ground speed. Gusts swing the wind by up to 50% on two slow waves. On the stand the wind pushes on the side of the body; the legs hold it in this sim, though a real tailsitter could tip in a strong wind.</p>
+<p><b>Battery.</b> A 6S 1400 mAh LiPo with a typical voltage-against-charge curve. Terminal voltage is that minus current times resistance, and resistance climbs as the pack empties. Prop thrust scales with voltage squared and pitch speed with voltage, so a sagging pack flies slower. Current comes from the power the props put into the air divided by 60% efficiency. Below 3.0 V per cell under load the power is cut back, and the run ends at 2% charge. A worn pack has less capacity and more resistance.</p>
+<p><b>The air booster.</b> The tank empties along a polytropic curve (pressure and temperature both drop), the regulator caps line pressure at 40 bar, and flow and jet speed come from standard choked-nozzle equations. Mass falls as air leaves, from 1.89 kg to 1.62 kg. In the deep dive, Mach number, pressure and temperature along the nozzle come from the ideal area-ratio relations.</p>
+<p><b>Guesses.</b> Prop thrust 27 N per motor <span class="g">guess</span>, drag area 0.0055 m² nose-on <span class="g">guess</span> and 0.06 m² broadside <span class="g">guess</span>, pack resistance 23 mΩ <span class="g">guess</span>, drive efficiency 60% <span class="g">guess</span>, wear figures of 90% capacity after 100 flights and 75% after 300 <span class="g">guess</span>, nozzle efficiency 92% <span class="g">guess</span>, blowdown exponent 1.25 <span class="g">guess</span>, regulator really passing 90 g/s <span class="g">guess</span>, valve opening in 0.1 s <span class="g">guess</span>, pitch rate 115°/s <span class="g">guess</span>.</p>
+<p><b>The deep-dive drawing.</b> Not to scale: the pipe, valve and nozzle are drawn much larger against the tank, and the nozzle cone is stretched, so you can see inside. The regulator shows the usual hollow-piston layout of paintball air-tank regulators, not one specific product <span class="g">guess</span>. Dot counts and speeds are scaled to be watchable, but they keep the real ordering: dense and slow in the tank, thin and fast in the jet.</p>
+<p><b>Not modelled.</b> Crosswind, turns, roll, battery heating, props dragging when pushed past their pitch speed, the regulator icing up or cooling the air, and wind changing with height. Real top speed could be 10 to 20% lower. Costs on the labels are rough US street prices; total about $1,120.</p>
 </div></section>
+</div>
 </main>
 <script>
 window.DART_PARTS=[
@@ -216,5 +292,6 @@ window.DART_PARTS=[
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="final.js"></script>
+<script src="booster.js"></script>
 </body>
 </html>

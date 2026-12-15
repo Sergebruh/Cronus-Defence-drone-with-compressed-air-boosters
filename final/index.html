@@ -116,6 +116,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bor
 .stages{display:flex;gap:6px;padding:10px 18px;overflow-x:auto}.stages button{flex:none;min-height:40px;font-size:15px}
 #bv{position:relative;height:clamp(280px,42vh,400px);background:#0a0d13;touch-action:pan-y}
 #bc{display:block;width:100%;height:100%}
+#bclip{position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
 .play{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
 #btl{flex:1 1 220px;width:auto}
 #btime{font:500 17px Jost,sans-serif;min-width:11ch;font-variant-numeric:tabular-nums}
@@ -248,7 +249,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bor
 <div class="stages" role="group" aria-label="Zoom to a part">
 <button data-st="all" aria-pressed="true">Whole system</button><button data-st="tank">1 Tank</button><button data-st="reg">2 Regulator</button><button data-st="valve">3 Valve</button><button data-st="nozzle">4 Nozzle</button><button data-st="jet">5 Jet</button><button data-st="flight">6 In flight</button>
 </div>
-<div id="bv"><canvas id="bc" role="img" aria-label="Animated cutaway of the tank, regulator, ball valve, nozzle and jet."></canvas></div>
+<div id="bv"><canvas id="bc" role="img" aria-label="Animated cutaway of the tank, regulator, ball valve, nozzle and jet. In flight it becomes a film of Cronus accelerating over a dark plain."></canvas><video id="bclip" muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video></div>
 <div class="play">
 <button id="bfire">Open the valve</button><button id="brst">Refill</button>
 <div class="seg" role="group" aria-label="Playback speed"><span>Speed</span><button data-bs="1">1×</button><button data-bs="0.2" aria-pressed="true">⅕×</button><button data-bs="0.05">1/20×</button><button data-bs="0.01">1/100×</button></div>
@@ -269,7 +270,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bor
 <div data-c="valve" hidden><h3>3 Ball valve</h3><p>A servo turns the ball a quarter turn in about 0.1 s. Its hole is as wide as the pipe, so the nozzle throat alone sets the flow.</p></div>
 <div data-c="nozzle" hidden><h3>4 Nozzle</h3><p>The 3.5 mm throat chokes the flow at <b id="c-md">0 g/s</b>. The cone then drops the pressure from <b id="c-p0">40</b> bar to <b id="c-pe">1.0</b> bar and pushes the air to about Mach 3, at about <b id="c-te">-170 °C</b>.</p></div>
 <div data-c="jet" hidden><h3>5 Jet</h3><p><b>Thrust = air flow × jet speed</b> = <b id="c-f">0 kg/s × 0 m/s = 0 N</b>. About 135 N·s over the whole tank.</p></div>
-<div data-c="flight" hidden><h3>6 In flight</h3><p>The same blow-down in the air, fired from a 275 km/h cruise. Cronus is now at <b id="c-v">275 km/h</b>, <b id="c-dv">+0 km/h</b> from the boost.</p></div>
+<div data-c="flight" hidden><h3>6 In flight</h3><p>The same blow-down in the air, fired from a 275 km/h cruise. Cronus is now at <b id="c-v">275 km/h</b>, <b id="c-dv">+0 km/h</b> from the boost. The film is an AI render of this model; the numbers are the physics.</p></div>
 </div>
 <div class="g3">
 <div><h3>Pressure, bar</h3><canvas id="g1"></canvas><div class="key"><span><i style="background:var(--air)"></i>Tank</span><span><i style="background:var(--ink)"></i>After regulator</span></div></div>

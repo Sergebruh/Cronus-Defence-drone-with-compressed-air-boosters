@@ -45,9 +45,11 @@ function windAt(env,t){if(!env||!env.w)return 0;return env.w*(env.gust?1+0.3*Mat
 
 // kind: 'air' is the Dart with its air tank, 'none' is the same drone with no booster and no tank,
 // 'solid' swaps the tank for a solid rocket motor
-function massOf(s){return P.mDry+(s.kind==='air'?P.tankKg+s.mair:s.kind==='solid'?P.solidCase+s.sprop:0)}
+// bal is ballast: with match on, a rival carries dead weight so it leaves the stand at the Dart's take-off mass.
+function massOf(s){return P.mDry+s.bal+(s.kind==='air'?P.tankKg+s.mair:s.kind==='solid'?P.solidCase+s.sprop:0)}
 function init(o){const a=P.ages[(o&&o.age)||0],kind=(o&&o.kind)||'air';
-  return{kind,sprop:P.solidProp,sburn:P.solidBurn,t:0,m:P.mDry+(kind==='air'?P.tankKg+mair0:kind==='solid'?P.solidCase+P.solidProp:0),x:0,y:P.y0,vx:0,vy:0,vax:0,vay:0,w:0,th:0,launched:false,tl:0,
+  const own=kind==='air'?P.tankKg+mair0:kind==='solid'?P.solidCase+P.solidProp:0,bal=o&&o.match?P.tankKg+mair0-own:0;
+  return{kind,bal,sprop:P.solidProp,sburn:P.solidBurn,t:0,m:P.mDry+bal+own,x:0,y:P.y0,vx:0,vy:0,vax:0,vay:0,w:0,th:0,launched:false,tl:0,
   mair:kind==='air'?mair0:0,valve:0,fired:false,tFire:null,Pt:P.tankBar*1e5,Pc:P.regBar*1e5,Tt:293,md:0,ve:0,Fb:0,imp:0,
   Tp:0,L:0,D:0,Dw:0,ax:0,a:1,
   cap:P.capAh*a[0],R0:P.Rpack*a[1],soc:1,I:0,Vb:P.cells*4.2,ocv:P.cells*4.2,Pel:0,lim:1,cut:1,dead:false}}

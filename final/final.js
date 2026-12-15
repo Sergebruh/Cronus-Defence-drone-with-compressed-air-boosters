@@ -21,7 +21,9 @@ const env={w:0,gust:false};let age=0;
 let S=Ph.init({age}),ts=1,acc=0,hist=[],peak=0,boostSpan=null,lastH=-1;
 // the two rivals fly the same physics, battery, wind and controller as the Dart
 const RIV=[{kind:'none',name:'Props only',col:'#aab3c2',z:-1.3},{kind:'solid',name:'Solid motor',col:'#ff7a52',z:-2.6}];
-const newRivals=()=>{for(const r of RIV){r.s=Ph.init({age,kind:r.kind});r.peak=0}};newRivals();
+// match: rivals carry ballast up to the Dart's take-off weight, so only the booster differs
+let match=true;
+const newRivals=()=>{for(const r of RIV){r.s=Ph.init({age,kind:r.kind,match});r.peak=0}};newRivals();
 let showRiv=true;
 
 const goB=el('go'),fireB=el('fire');
@@ -37,6 +39,7 @@ const setWind=()=>{const k=+windI.value;env.w=k/3.6;windO.textContent=windTxt(k)
 windI.addEventListener('input',setWind);
 gustB.addEventListener('click',()=>{env.gust=!env.gust;gustB.setAttribute('aria-pressed',env.gust)});
 // battery wear restarts the flight with that pack
+document.querySelectorAll('[data-rw]').forEach(b=>b.addEventListener('click',()=>{match=b.dataset.rw==='1';document.querySelectorAll('[data-rw]').forEach(x=>x.setAttribute('aria-pressed',x===b));reset()}));
 document.querySelectorAll('[data-age]').forEach(b=>b.addEventListener('click',()=>{age=+b.dataset.age;document.querySelectorAll('[data-age]').forEach(x=>x.setAttribute('aria-pressed',x===b));reset()}));
 
 // ---------- live readouts ----------
@@ -72,7 +75,7 @@ const ui=dt=>{
  if(windy){el('asp').textContent=fmt(Va)+' km/h';el('wnd').textContent=windTxt(S.w*3.6)}
  const p=phase(),ph=el('phase');ph.textContent=p;ph.classList.toggle('boost',p==='Boost on');ph.classList.toggle('low',S.dead||p.startsWith('Battery low'));
  el('tankv').textContent=fmt(bar)+' bar';el('tankb').style.width=(fr*100).toFixed(1)+'%';
- const FV={g:S.m*9.81,d:S.D,l:S.L,t:S.Tp,b:S.Fb},FC={g:'#ff5d73',d:'#ffb347',l:'#b59cff',t:'#e9edf5',b:'#7fe3ff'};
+ const FV={g:S.m*9.81,d:S.D,l:S.L,t:S.Tp,b:S.Fb},FC={g:'#ff5d73',d:'#ffb347',l:'#b59cff',t:'#f3ede2',b:'#7fe3ff'};
  for(const k in FV){el('v-'+k).textContent=fmt(FV[k],1)+' N';const sp=el('r-'+k).querySelector('span');sp.style.width=Math.min(100,FV[k]/110*100)+'%';sp.style.background=FC[k]}
  el('v-w').textContent=(S.Dw>0.05?'+':'')+fmt(Math.abs(S.Dw)<0.05?0:S.Dw,1)+' N';
  el('v-m').textContent=fmt(S.m,2)+' kg';el('v-a').textContent=fmt(S.launched?S.ax:0,1)+' m/s²';
@@ -86,7 +89,7 @@ const ui=dt=>{
  const ahead=RIV.filter(r=>r.s.x>S.x+0.5).length;
  el('rc0v').textContent=fmt(Math.hypot(S.vx,S.vy)*3.6)+' km/h';el('rc0g').textContent=S.launched?['In the lead','2nd of 3','3rd of 3'][ahead]:'Air boost, 1.89 kg';
  RIV.forEach((r,i)=>{const d=r.s.x-S.x;el('rc'+(i+1)+'v').textContent=fmt(Math.hypot(r.s.vx,r.s.vy)*3.6)+' km/h';
-  el('rc'+(i+1)+'g').textContent=!r.s.launched?(i?'F-class rocket motor, 1.11 kg':'No booster, 1.02 kg'):r.s.dead?'Battery empty':Math.abs(d)<0.5?'Level with the Dart':fmt(Math.abs(d))+' m '+(d>0?'ahead of':'behind')+' the Dart'});
+  el('rc'+(i+1)+'g').textContent=!r.s.launched?(i?'Rocket motor, ':'No booster, ')+r.s.m.toFixed(2)+' kg':r.s.dead?'Battery empty':Math.abs(d)<0.5?'Level with the Dart':fmt(Math.abs(d))+' m '+(d>0?'ahead of':'behind')+' the Dart'});
 };
 
 // ---------- distance ruler along the bottom of the view ----------
@@ -108,7 +111,7 @@ const drawChart=()=>{
  const L=44,B=24,T=8,Rr=10;
  {const[cx,W,H]=prep(ch),vMax=450;
   const X=t=>L+(W-L-Rr)*t/tMax,Y=v=>T+(H-T-B)*(1-v/vMax);
-  cx.fillStyle='#9aa5b8';cx.strokeStyle='#262d3a';cx.lineWidth=1;
+  cx.fillStyle='#a69f94';cx.strokeStyle='#2b2731';cx.lineWidth=1;
   for(let v=0;v<=400;v+=100){cx.beginPath();cx.moveTo(L,Y(v));cx.lineTo(W-Rr,Y(v));cx.stroke();cx.fillText(v,6,Y(v)+4)}
   cx.fillText('km/h',6,T+6);
   for(let t=0;t<=tMax;t+=tStep)cx.fillText(t+' s',X(t)-8,H-6);
@@ -117,7 +120,7 @@ const drawChart=()=>{
   if(hist.length){line(hist,3,'#aab3c2',1.8);line(hist,4,'#ff7a52',1.8);line(hist,1,'#7fe3ff',2.5)}}
  {const[cx,W,H]=prep(bch),v0=16,v1=26;
   const X=t=>L+(W-L-Rr)*t/tMax,Y=v=>T+(H-T-B)*(1-(v-v0)/(v1-v0));
-  cx.fillStyle='#9aa5b8';cx.strokeStyle='#262d3a';cx.lineWidth=1;
+  cx.fillStyle='#a69f94';cx.strokeStyle='#2b2731';cx.lineWidth=1;
   for(let v=18;v<=26;v+=2){cx.beginPath();cx.moveTo(L,Y(v));cx.lineTo(W-Rr,Y(v));cx.stroke();cx.fillText(v+' V',6,Y(v)+4)}
   for(let t=0;t<=tMax;t+=tStep)cx.fillText(t+' s',X(t)-8,H-6);
   cx.strokeStyle='#ff5d73';cx.setLineDash([5,4]);cx.beginPath();cx.moveTo(L,Y(18));cx.lineTo(W-Rr,Y(18));cx.stroke();cx.setLineDash([]);
@@ -165,7 +168,7 @@ const marks=[];for(let i=0;i<7;i++){
  const sp=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,fog:false}));sp.scale.set(14,5.25,1);sp.position.set(0,3.5,-9);sc.add(sp);
  const st=new T.Mesh(new T.PlaneGeometry(0.5,24).rotateX(-Math.PI/2),stripeM);st.position.y=0.03;sc.add(st);
  marks.push({cvs,tx,sp,st,v:null})}
-const drawMark=(m,v)=>{const c=m.cvs.getContext('2d');c.clearRect(0,0,256,96);c.fillStyle='#0c0f15cc';c.fillRect(0,0,256,96);c.fillStyle='#e9edf5';c.fillRect(0,0,256,6);
+const drawMark=(m,v)=>{const c=m.cvs.getContext('2d');c.clearRect(0,0,256,96);c.fillStyle='#0a090ccc';c.fillRect(0,0,256,96);c.fillStyle='#f3ede2';c.fillRect(0,0,256,6);
  c.font='700 56px "Space Grotesk",Inter,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(v+' m',128,54);m.tx.needsUpdate=true;m.v=v};
 const postM=new T.MeshStandardMaterial({color:0xff7a52,emissive:0x802a14,emissiveIntensity:.6});
 const posts=[];for(let i=0;i<16;i++){const p=new T.Mesh(new T.CylinderGeometry(0.15,0.15,6,10),postM);p.position.y=3;sc.add(p);posts.push(p)}
@@ -279,7 +282,7 @@ const AR={};const mkA=(k,c)=>{const a=new T.ArrowHelper(new T.Vector3(0,1,0),new
 mkA('g',0xff5d73);mkA('d',0xffb347);mkA('l',0xb59cff);mkA('t',0xe9edf5);mkA('b',0x7fe3ff);
 let showF=true;const faB=el('fa');faB.addEventListener('click',()=>{showF=!showF;faB.setAttribute('aria-pressed',showF)});
 const dv=new T.Vector3();
-const FN={g:['Gravity','#ff5d73'],d:['Drag','#ffb347'],l:['Lift','#b59cff'],t:['Prop thrust','#e9edf5'],b:['Air boost','#7fe3ff']};
+const FN={g:['Gravity','#ff5d73'],d:['Drag','#ffb347'],l:['Lift','#b59cff'],t:['Prop thrust','#f3ede2'],b:['Air boost','#7fe3ff']};
 const flD=el('fl'),FL={};for(const k in FN){const sp=document.createElement('span');sp.style.borderColor=FN[k][1];sp.style.color=FN[k][1];flD.appendChild(sp);FL[k]=sp}
 const tip=new T.Vector3();
 const setA=(k,F,dx,dy,oz)=>{const a=AR[k],lab=FL[k];const vis=showF&&F>0.3&&Math.hypot(dx,dy)>1e-6;a.visible=vis;lab.style.display=vis&&!farCam?'':'none';if(!vis)return;

@@ -72,7 +72,7 @@ const TC=[];for(let i=0;i<=44;i++){const T=80+i*5;let c=STOPS[STOPS.length-1][1]
  for(let k=1;k<STOPS.length;k++)if(T<=STOPS[k][0]){const a=STOPS[k-1],b=STOPS[k],f=(T-a[0])/(b[0]-a[0]);c=a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*f));break}
  TC.push(`rgb(${c[0]},${c[1]},${c[2]})`)}
 const tcol=T=>TC[Math.max(0,Math.min(44,Math.round((T-80)/5)))];
-const C={cav:'#0b0e14',body:'#3a4252',steel:'#8d97a8',dark:'#5b6578',alu:'#cbd1dc',brass:'#c9a24a',seal:'#d93a20',ink:'#e9edf5',mut:'#9aa5b8',air:'#7fe3ff',carbon:'#2f3541'};
+const C={cav:'#0b0e14',body:'#3a4252',steel:'#8d97a8',dark:'#5b6578',alu:'#cbd1dc',brass:'#c9a24a',seal:'#d93a20',ink:'#f3ede2',mut:'#a69f94',air:'#7fe3ff',carbon:'#2f3541'};
 
 // ---------- drawing the hardware (world units, after the camera transform) ----------
 const rr=(x,y,w,h,r)=>{cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()};
@@ -122,7 +122,7 @@ const hardware=st=>{
 const pill=(wx,wy,text,dx,dy,col)=>{const ax=SX(wx),ay=SY(wy);cx.font='600 12px Inter,system-ui,sans-serif';const tw=cx.measureText(text).width+12;
  let lx=Math.max(6,Math.min(W-tw-6,ax+dx-tw/2)),ly=Math.max(6,Math.min(Hh-28,ay+dy-11));
  if(dx||dy){cx.strokeStyle='#ffffff80';cx.lineWidth=1;cx.beginPath();cx.moveTo(ax,ay);cx.lineTo(lx+tw/2,ly+11);cx.stroke();cx.fillStyle='#fff';cx.beginPath();cx.arc(ax,ay,2.5,0,6.3);cx.fill()}
- cx.fillStyle='#0c0f15e6';rr(lx,ly,tw,22,3);cx.fill();cx.fillStyle=col||C.ink;cx.textBaseline='middle';cx.fillText(text,lx+6,ly+11.5)};
+ cx.fillStyle='#0a090ce6';rr(lx,ly,tw,22,3);cx.fill();cx.fillStyle=col||C.ink;cx.textBaseline='middle';cx.fillText(text,lx+6,ly+11.5)};
 const f0=v=>v.toFixed(0),f1=v=>v.toFixed(1);
 const labels=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,small=W<640;
  const pe=pc*EXIT.Pr,ps=pc*0.528,us=Math.sqrt(ga*Rg*st.Tt/1.2),te=st.Tt*EXIT.Tr-273.15,on=st.md>0;
@@ -151,7 +151,7 @@ const labels=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,small=W<640;
   if(st.Fb>1)pill(800,-52,'Thrust on the drone '+f0(st.Fb)+' N',0,-14,C.air)}
  // temperature key
  const kx=10,ky=Hh-22,kw=Math.min(150,W*0.3);const g=cx.createLinearGradient(kx,0,kx+kw,0);TC.forEach((c,i)=>g.addColorStop(1-i/44,c));
- cx.fillStyle='#0c0f15cc';cx.fillRect(kx-4,ky-16,kw+8,34);cx.fillStyle=g;cx.fillRect(kx,ky,kw,6);
+ cx.fillStyle='#0a090ccc';cx.fillRect(kx-4,ky-16,kw+8,34);cx.fillStyle=g;cx.fillRect(kx,ky,kw,6);
  cx.fillStyle=C.mut;cx.font='11px Inter,system-ui,sans-serif';cx.textBaseline='alphabetic';cx.fillText('20 °C',kx,ky-4);const tt='-190 °C';cx.fillText(tt,kx+kw-cx.measureText(tt).width,ky-4)};
 
 // ---------- small time charts ----------
@@ -160,7 +160,7 @@ const drawCharts=()=>{for(const[c,series,y0,y1,ticks]of charts){const w=c.client
  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);g.font='11px Inter,system-ui,sans-serif';
  const L=34,B=18,T=6,R=8,X=t=>L+(w-L-R)*Math.max(0,t)/TEND,Y=v=>T+(h-T-B)*(1-(v-y0)/(y1-y0));
- g.strokeStyle='#262d3a';g.fillStyle='#9aa5b8';g.lineWidth=1;
+ g.strokeStyle='#2b2731';g.fillStyle='#a69f94';g.lineWidth=1;
  for(const v of ticks){g.beginPath();g.moveTo(L,Y(v));g.lineTo(w-R,Y(v));g.stroke();g.fillText(v,4,Y(v)+4)}
  for(let t=0;t<=TEND;t+=1)g.fillText(t+' s',X(t)-6,h-4);
  for(const[key,mul,col,off]of series){g.strokeStyle=col;g.lineWidth=2;g.beginPath();let st=false;

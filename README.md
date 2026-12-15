@@ -24,3 +24,7 @@ Each folder's `index.html` is a self-contained page. Open it in a browser (doubl
 - Build cost: roughly $1,120 (rough USD estimate)
 
 Speeds are from simulation, not flight tests.
+
+## Showcase page
+
+`index.html` in the repo root is a one-page showcase (key numbers, race video, links to the sim, 3D model and concept) for sharing, for example on LinkedIn. `linkedin-card.png` (1200 x 627) is its preview image. To put it online with GitHub Pages: Settings → Pages → Source "Deploy from a branch" → `main` / root. It will be at `https://sergebruh.github.io/dart-boost-drone/`. GitHub Pages needs the repo to be public on a free plan.

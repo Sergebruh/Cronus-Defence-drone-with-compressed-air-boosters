@@ -103,7 +103,7 @@ const ruler=()=>{const W=ru.clientWidth,span=W<600?300:600,m0=Math.floor((S.x-sp
 // ---------- charts: speed, and battery voltage ----------
 const prep=c=>{const dpr=Math.min(devicePixelRatio,2),W=c.clientWidth,H=c.clientHeight;
  if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
- const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.font='12px Inter,sans-serif';return[x,W,H]};
+ const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.font='13px Barlow,sans-serif';return[x,W,H]};
 const ch=el('ch'),bch=el('bch');
 const drawChart=()=>{
  if(!ch.clientWidth)return;
@@ -169,7 +169,9 @@ const marks=[];for(let i=0;i<7;i++){
  const st=new T.Mesh(new T.PlaneGeometry(0.5,24).rotateX(-Math.PI/2),stripeM);st.position.y=0.03;sc.add(st);
  marks.push({cvs,tx,sp,st,v:null})}
 const drawMark=(m,v)=>{const c=m.cvs.getContext('2d');c.clearRect(0,0,256,96);c.fillStyle='#0a090ccc';c.fillRect(0,0,256,96);c.fillStyle='#f3ede2';c.fillRect(0,0,256,6);
- c.font='700 56px "Space Grotesk",Inter,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(v+' m',128,54);m.tx.needsUpdate=true;m.v=v};
+ c.font='600 64px "Barlow Condensed",Barlow,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(v+' m',128,54);m.tx.needsUpdate=true;m.v=v};
+// signs and charts are drawn on canvases, so draw them again once the web fonts have loaded
+if(document.fonts&&document.fonts.load)Promise.all([document.fonts.load('600 64px "Barlow Condensed"'),document.fonts.load('13px Barlow')]).then(()=>{marks.forEach(m=>{m.v=null});drawChart()}).catch(()=>{});
 const postM=new T.MeshStandardMaterial({color:0xff7a52,emissive:0x802a14,emissiveIntensity:.6});
 const posts=[];for(let i=0;i<16;i++){const p=new T.Mesh(new T.CylinderGeometry(0.15,0.15,6,10),postM);p.position.y=3;sc.add(p);posts.push(p)}
 
@@ -236,16 +238,21 @@ const plM=new T.MeshBasicMaterial({color:0xd8f2ff,transparent:true,opacity:0,ble
 const plume=new T.Mesh(new T.ConeGeometry(30,320,32,1,true).rotateZ(Math.PI/2),plM);plume.position.x=700;plume.userData.fx=true;body.add(plume);
 const shock=new T.Mesh(new T.ConeGeometry(12,110,24,1,true).rotateZ(Math.PI/2),plM);shock.position.x=595;shock.userData.fx=true;body.add(shock);
 
-// dust carried by the air, drawn as streaks along the airflow past the drone: shows speed and wind
-const NM=90,mp=new Float32Array(NM*3),mg=new T.BufferGeometry(),mv=new Float32Array(NM*6);
-for(let i=0;i<NM;i++){mp[i*3]=(Math.random()-.5)*36;mp[i*3+1]=(Math.random()-.5)*9;mp[i*3+2]=(Math.random()-.5)*12-1}
+// dust carried by the air, drawn as streaks along the airflow: shows speed and wind.
+// The cloud fills the whole view: its box is centred on what the camera frames (airC) and grows with the camera distance (airD),
+// so in the Race view the air streams past all three drones, not only the Dart.
+const NM=340,mp=new Float32Array(NM*3),mg=new T.BufferGeometry(),mv=new Float32Array(NM*6);
+for(let i=0;i<NM*3;i++)mp[i]=Math.random()-.5;
+let airD=5;const airC=[0,0];
 mg.setAttribute('position',new T.BufferAttribute(mv,3));
 const motes=new T.LineSegments(mg,new T.LineBasicMaterial({color:0xbfd6ff,transparent:true,opacity:.5}));motes.frustumCulled=false;sc.add(motes);
-const moveMotes=dt=>{const rx=S.dead?0:S.w-S.vx,ry=S.dead?0:-S.vy,k=reduce?0.004:0.02; // air velocity relative to the drone
- for(let i=0;i<NM;i++){let x=mp[i*3]+rx*dt*ts,y=mp[i*3+1]+ry*dt*ts;
-  if(x<-18)x+=36;else if(x>18)x-=36;if(y<-4.5)y+=9;else if(y>4.5)y-=9;mp[i*3]=x;mp[i*3+1]=y;
-  const wx=S.x+x,wy=Math.max(0.05,S.y+y),wz=mp[i*3+2];
+const moveMotes=dt=>{const rx=S.dead?0:S.w-S.vx,ry=S.dead?0:-S.vy; // air velocity relative to the Dart
+ const BX=Math.max(36,airD*2.8),BY=Math.max(9,airD*0.85),BZ=Math.max(12,airD*1.3),n=Math.min(NM,Math.round(90+airD*5));
+ const k=(reduce?0.004:0.02)*Math.max(1,airD/13); // longer streaks when the camera is far, so they stay visible
+ for(let i=0;i<n;i++){let u=mp[i*3]+rx*dt*ts/BX,v=mp[i*3+1]+ry*dt*ts/BY;u-=Math.round(u);v-=Math.round(v);mp[i*3]=u;mp[i*3+1]=v;
+  const wx=airC[0]+u*BX,wy=Math.max(0.05,airC[1]+v*BY),wz=mp[i*3+2]*BZ-1.3;
   mv[i*6]=wx;mv[i*6+1]=wy;mv[i*6+2]=wz;mv[i*6+3]=wx-rx*k;mv[i*6+4]=wy-ry*k;mv[i*6+5]=wz}
+ mg.setDrawRange(0,n*2);
  mg.attributes.position.needsUpdate=true};
 
 // rivals: copies of the airframe without the air system, in their own lanes
@@ -341,13 +348,13 @@ render3d=(dt)=>{
   let x0=S.x,x1=S.x,ys=S.y;for(const r of RIV){x0=Math.min(x0,r.s.x);x1=Math.max(x1,r.s.x);ys+=r.s.y}
   const asp=view.clientWidth/view.clientHeight,want=Math.max(5,(x1-x0)*1.35/(0.728*asp)+3.5);
   camD+=(want-camD)*Math.min(1,dt*(first?99:2.5));first=false;
-  const cxm=(x0+x1)/2,cym=ys/3;cam.position.set(cxm-0.15*camD,Math.max(0.3,cym+0.42*camD),0.9*camD-1.3);cam.lookAt(cxm,cym,-1.3)}
+  const cxm=(x0+x1)/2,cym=ys/3;cam.position.set(cxm-0.15*camD,Math.max(0.3,cym+0.42*camD),0.9*camD-1.3);cam.lookAt(cxm,cym,-1.3);airC[0]=cxm;airC[1]=cym;airD=camD}
  else{const off=OFF[camMode];if(!S.launched&&camMode==='chase')tgt.set(-1.4,0.4,1.1);else tgt.copy(off);
   if(first){camPos.copy(tgt);first=false}
   camPos.lerp(tgt,Math.min(1,dt*3));
   cam.position.copy(att.position).add(camPos);cam.position.y=Math.max(0.15,cam.position.y);
   cam.lookAt(att.position.x+(camMode==='chase'?0.4:0),att.position.y,0)}
- farCam=cam.position.distanceTo(att.position)>11;
+ {const dd=cam.position.distanceTo(att.position);farCam=dd>11;if(camMode!=='race'){airC[0]=S.x;airC[1]=S.y;airD=dd}}
  moveMotes(dt);arrows();rivals(dt);
  lastP.copy(att.position);
  R.render(sc,cam)};

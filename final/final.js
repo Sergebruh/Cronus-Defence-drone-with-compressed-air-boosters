@@ -25,9 +25,9 @@ const newRivals=()=>{for(const r of RIV){r.s=Ph.init({age,kind:r.kind});r.peak=0
 let showRiv=true;
 
 const goB=el('go'),fireB=el('fire');
-const reset=()=>{S=Ph.init({age});newRivals();acc=0;hist=[];peak=0;boostSpan=null;lastH=-1;goB.disabled=false;fireB.disabled=false;fireB.textContent='Fire boost';setLab(true);drawChart();if(window.onReset)onReset()};
-goB.addEventListener('click',()=>{if(!S.launched){S.launched=true;for(const r of RIV)r.s.launched=true;goB.disabled=true;setLab(false)}});
-fireB.addEventListener('click',()=>{if(S.fired||S.dead)return;S.fired=true;S.tFire=S.t;for(const r of RIV){r.s.fired=true;r.s.launched=true}fireB.disabled=true;fireB.textContent='Boost fired';goB.disabled=true;setLab(false)});
+const reset=()=>{S=Ph.init({age});newRivals();acc=0;hist=[];peak=0;boostSpan=null;lastH=-1;goB.disabled=false;fireB.disabled=false;fireB.textContent='Fire boost';drawChart();if(window.onReset)onReset()};
+goB.addEventListener('click',()=>{if(!S.launched){S.launched=true;for(const r of RIV)r.s.launched=true;goB.disabled=true}});
+fireB.addEventListener('click',()=>{if(S.fired||S.dead)return;S.fired=true;S.tFire=S.t;for(const r of RIV){r.s.fired=true;r.s.launched=true}fireB.disabled=true;fireB.textContent='Boost fired';goB.disabled=true});
 el('rs').addEventListener('click',reset);
 document.querySelectorAll('[data-ts]').forEach(b=>b.addEventListener('click',()=>{ts=+b.dataset.ts;document.querySelectorAll('[data-ts]').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
 // wind: slider in km/h, negative is a headwind
@@ -38,11 +38,6 @@ windI.addEventListener('input',setWind);
 gustB.addEventListener('click',()=>{env.gust=!env.gust;gustB.setAttribute('aria-pressed',env.gust)});
 // battery wear restarts the flight with that pack
 document.querySelectorAll('[data-age]').forEach(b=>b.addEventListener('click',()=>{age=+b.dataset.age;document.querySelectorAll('[data-age]').forEach(x=>x.setAttribute('aria-pressed',x===b));reset()}));
-
-// ---------- labels toggle ----------
-let showLab=true;const labB=el('lab');
-const setLab=v=>{showLab=v;labB.setAttribute('aria-pressed',v);el('lb').classList.toggle('off',!v);el('ov').classList.toggle('off',!v)};
-labB.addEventListener('click',()=>setLab(!showLab));
 
 // ---------- live readouts ----------
 const fl=[el('f1'),el('f2'),el('f3')];let dash=0;
@@ -308,27 +303,7 @@ let ghost=true;const shB=el('sh');
 const setSh=v=>{ghost=v;shB.setAttribute('aria-pressed',v);mat.shell.opacity=v?.24:1;mat.shell.transparent=v;mat.shell.depthWrite=!v;mat.shell.needsUpdate=true};
 shB.addEventListener('click',()=>setSh(!ghost));
 
-// labels
-const P=Object.fromEntries(DART_PARTS.map(r=>[r[0],r]));
-const AN=[['E4',8,0,0],['E1',50,17,0],['P4',115,20,0],['A3',168,67,67],['P1',165,100,-100],['P2',150,-100,-100],
-['A1',300,47,0],['B1',250,0,44],['AIR',300,0,0],['A4',309,0,150],['B2',416,16,0],['B3',437,10,0],['B6',454,-9,0],['B7',455,31,0],['B8',536,0,0],['A5',585,60,60]];
-const ov=el('ov'),lb=el('lb'),NS='http://www.w3.org/2000/svg';
-const labels=AN.map(([id,x,y,z])=>{const o=new T.Object3D();o.position.set(x,y,z);body.add(o);
- const r=P[id],b=document.createElement('button');b.type='button';b.innerHTML=r[1]+`<em>$${r[5]}</em>`;if(id==='AIR')b.className='air';
- b.addEventListener('click',()=>{el('info').innerHTML=`<b>${r[1]}, about $${r[5]}.</b> ${r[2]}. Qty ${r[3]}, ${r[4]}.`});lb.appendChild(b);
- const gg=document.createElementNS(NS,'g');if(id==='AIR')gg.setAttribute('class','air');const ln=document.createElementNS(NS,'line'),c=document.createElementNS(NS,'circle');c.setAttribute('r',3);gg.append(ln,c);ov.appendChild(gg);
- return{id,o,b,ln,c,gg,w:0}});
 const v3=new T.Vector3();
-const layout=()=>{if(!showLab)return;const W=view.clientWidth,H=view.clientHeight;
- att.getWorldPosition(v3);v3.project(cam);const cy=(1-v3.y)/2*H;const bands=[[],[]];
- for(const l of labels){l.o.getWorldPosition(v3);v3.project(cam);l.sx=(v3.x+1)/2*W;l.sy=(1-v3.y)/2*H;
-  const vis=v3.z<1&&v3.z>-1;l.b.style.display=l.gg.style.display=vis?'':'none';if(!vis)continue;
-  if(!l.w)l.w=l.b.offsetWidth;bands[0].push(l)}
- {const all=bands[0].sort((a,b)=>a.sy-b.sy);bands[0]=all.filter((l,i)=>i%2===0);bands[1]=all.filter((l,i)=>i%2===1)}
- bands.forEach((bd,t)=>{const n=bd.length,top=Math.max(110,cy-n*15),gap=30;
-  bd.forEach((l,k)=>{const y=Math.min(H-30,top+k*gap),x=t===0?12:W-l.w-12;l.b.style.transform=`translate(${x}px,${y}px)`;
-   l.ln.setAttribute('x1',l.sx);l.ln.setAttribute('y1',l.sy);l.ln.setAttribute('x2',t===0?x+l.w:x);l.ln.setAttribute('y2',y+11);
-   l.c.setAttribute('cx',l.sx);l.c.setAttribute('cy',l.sy)})})};
 
 // cameras
 let camMode='race',camD=5,farCam=false;const camPos=new T.Vector3(),tgt=new T.Vector3(),lastP=new T.Vector3();
@@ -337,7 +312,7 @@ document.querySelectorAll('[data-cam]').forEach(b=>b.addEventListener('click',()
  document.querySelectorAll('[data-cam]').forEach(x=>x.setAttribute('aria-pressed',x===b));
  if(camMode==='free'){ctl.target.copy(att.position);}}));
 
-const size=()=>{const w=view.clientWidth,h=view.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();for(const l of labels)l.w=0};
+const size=()=>{const w=view.clientWidth,h=view.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();};
 const roV=new ResizeObserver(size);roV.observe(view);size();
 
 let first=true,flick=1;
@@ -372,7 +347,7 @@ render3d=(dt)=>{
  farCam=cam.position.distanceTo(att.position)>11;
  moveMotes(dt);arrows();rivals(dt);
  lastP.copy(att.position);
- R.render(sc,cam);layout()};
+ R.render(sc,cam)};
 window.onReset=()=>{first=true};
 setSh(true);
 }

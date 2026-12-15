@@ -27,13 +27,6 @@ h3{font:600 17px/1.2 "Space Grotesk",sans-serif;margin:14px 0 4px}
 #hl{left:16px;top:14px}
 #hl #spd{color:var(--ink);margin:0;font:600 clamp(40px,6vw,64px)/1 "Space Grotesk",sans-serif}#spd small{font-size:.38em;color:var(--mut);margin-left:6px}
 #hl div{color:var(--mut);font-size:14px;margin-top:4px}#hl b{color:var(--ink);font-weight:600}
-#ov{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
-#ov line{stroke:#ffffff90;stroke-width:1}#ov circle{fill:#fff}#ov .air line{stroke:var(--air)}#ov .air circle{fill:var(--air)}
-#lb{position:absolute;inset:0;pointer-events:none}
-#lb button{position:absolute;left:0;top:0;pointer-events:auto;font:600 12px/1 Inter,sans-serif;color:#0c1220;background:#e9edf5;border:0;border-radius:3px;padding:5px 7px;min-height:0;white-space:nowrap;cursor:pointer}
-#lb button em{font-style:normal;color:#b02a14;margin-left:6px}
-#lb button.air{background:var(--air)}#lb button.air em{color:#03455c}
-#lb.off,#ov.off{display:none}
 .seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.seg>span{font-size:14px;color:var(--mut);margin-right:2px}
 button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 13px;border:1px solid #ffffff55;background:transparent;color:var(--ink);border-radius:4px;cursor:pointer}
 button[aria-pressed=true]{background:var(--ink);color:#0c1220}
@@ -42,7 +35,6 @@ button:disabled{opacity:.45;cursor:default}
 #fire,#bfire{background:var(--hot);border-color:var(--hot);color:#fff;font-size:17px;padding:0 22px;min-height:52px}
 #go{background:var(--ink);color:#0c1220;min-height:52px;font-size:17px}
 #tip{font-size:14px;color:var(--mut);margin:8px 0 0}
-#info{font-size:14px;color:var(--mut);margin:6px 0 0;min-height:22px}#info b{color:var(--ink)}
 .grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;margin-top:18px}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 .pan{background:var(--pan);border-radius:8px;padding:18px}
@@ -77,7 +69,7 @@ button:disabled{opacity:.45;cursor:default}
 .meter i{display:block;height:8px;border-radius:4px;background:#ffffff22;margin-top:4px;overflow:hidden}.meter i b{display:block;height:100%;width:100%;background:var(--air);border-radius:4px}
 #batb{background:var(--bat)}
 .ctl{padding:12px 16px 0}.lc{min-width:0}
-.flight #tip,.flight #info{padding:0 16px}.flight #info{padding-bottom:12px}
+.flight #tip{padding:0 16px 12px}
 .row{display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center}
 .opts{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.opts button{min-height:40px;font-size:14px}
 input[type=range]{accent-color:var(--air);height:40px;width:min(200px,50vw)}
@@ -124,7 +116,7 @@ input[type=range]{accent-color:var(--air);height:40px;width:min(200px,50vw)}
 <div class="fl">
 <div class="lc">
 <div id="view" role="img" aria-label="3D view of Dart flying over a dark field, with force arrows and live speed.">
-<canvas id="cv"></canvas><svg id="ov"></svg><div id="lb"></div><div id="fl"></div><div id="ruler" aria-hidden="true"><i id="rk"></i></div>
+<canvas id="cv"></canvas><div id="fl"></div><div id="ruler" aria-hidden="true"><i id="rk"></i></div>
 <div class="hud" id="hl"><div id="spd">0<small>km/h</small></div>
 <div>Altitude <b id="alt">0 m</b> · Distance <b id="dist">0 m</b></div>
 <div>Time <b id="tim">0.0 s</b> · Load <b id="gl">1.0 g</b></div>
@@ -147,11 +139,10 @@ input[type=range]{accent-color:var(--air);height:40px;width:min(200px,50vw)}
 </div>
 <div class="row opts">
 <div class="seg" role="group" aria-label="Camera"><span>Camera</span><button data-cam="race" aria-pressed="true">Race</button><button data-cam="chase">Chase</button><button data-cam="side">Side</button><button data-cam="free">Free</button></div>
-<div class="seg"><span>Show</span><button id="rv" aria-pressed="true">Rivals</button><button id="fa" aria-pressed="true">Force arrows</button><button id="sh" aria-pressed="true">See-through</button><button id="lab" aria-pressed="true">Labels</button></div>
+<div class="seg"><span>Show</span><button id="rv" aria-pressed="true">Rivals</button><button id="fa" aria-pressed="true">Force arrows</button><button id="sh" aria-pressed="true">See-through</button></div>
 </div>
 </div>
 <p id="tip">All three launch together. Press Fire once the speed stops climbing, about 10 s in: the Dart opens its air valve and the solid-motor rival lights its rocket at the same moment. The packs only last about 45 s flat out. The Race camera keeps all three in view; Chase and Side follow the Dart up close.</p>
-<p id="info"></p>
 </div>
 <aside class="side">
 <span id="phase">On the stand</span>
@@ -272,33 +263,10 @@ input[type=range]{accent-color:var(--air);height:40px;width:min(200px,50vw)}
 <p><b>The air booster.</b> The tank empties along a polytropic curve (pressure and temperature both drop), the regulator caps line pressure at 40 bar, and flow and jet speed come from standard choked-nozzle equations. Mass falls as air leaves, from 1.89 kg to 1.62 kg. In the deep dive, Mach number, pressure and temperature along the nozzle come from the ideal area-ratio relations.</p>
 <p><b>Guesses.</b> Prop thrust 27 N per motor <span class="g">guess</span>, drag area 0.0055 m² nose-on <span class="g">guess</span> and 0.06 m² broadside <span class="g">guess</span>, pack resistance 23 mΩ <span class="g">guess</span>, drive efficiency 60% <span class="g">guess</span>, wear figures of 90% capacity after 100 flights and 75% after 300 <span class="g">guess</span>, nozzle efficiency 92% <span class="g">guess</span>, blowdown exponent 1.25 <span class="g">guess</span>, regulator really passing 90 g/s <span class="g">guess</span>, valve opening in 0.1 s <span class="g">guess</span>, pitch rate 115°/s <span class="g">guess</span>.</p>
 <p><b>The deep-dive drawing.</b> Not to scale: the pipe, valve and nozzle are drawn much larger against the tank, and the nozzle cone is stretched, so you can see inside. The regulator shows the usual hollow-piston layout of paintball air-tank regulators, not one specific product <span class="g">guess</span>. Dot counts and speeds are scaled to be watchable, but they keep the real ordering: dense and slow in the tank, thin and fast in the jet.</p>
-<p><b>Not modelled.</b> Crosswind, turns, roll, battery heating, props dragging when pushed past their pitch speed, the regulator icing up or cooling the air, and wind changing with height. Real top speed could be 10 to 20% lower. Costs on the labels are rough US street prices; total about $1,120.</p>
+<p><b>Not modelled.</b> Crosswind, turns, roll, battery heating, props dragging when pushed past their pitch speed, the regulator icing up or cooling the air, and wind changing with height. Real top speed could be 10 to 20% lower.</p>
 </div></section>
 </div>
 </main>
-<script>
-window.DART_PARTS=[
-['E4','Camera + video unit','Digital FPV camera and air unit at the nose','1','30 g',150],
-['E1','Flight stack','F7 or H7 flight controller on a 4-in-1 ESC (6S, 60 A+ per motor), plus ExpressLRS receiver','1 set','30 g',155],
-['E3','GPS','M10 module, for speed logging and GPS rescue','1','10 g',20],
-['P4','Battery','6S 1300 to 1500 mAh LiPo, 120C class, XT90; peak draw about 180 A <span class="g">guess</span>','1','240 g',56],
-['A2','Bulkheads','2 mm carbon plate discs','3','40 g',15],
-['A3','Motor plate','4 mm carbon X plate, motor centres on a 284 mm circle','1','45 g',40],
-['P1','Motors','2808 to 2812 class, 1300 to 1450 KV, 6S; about 27 N each <span class="g">guess</span>','4','200 g',120],
-['P2','Props','7 in, 7 to 8 in pitch, 2-blade','4','40 g',15],
-['A1','Shell','Printed carbon-nylon or PETG, 95 mm wide, 540 mm long','1 set','130 g',25],
-['B1','Air tank','0.8 L carbon-wrapped HPA tank, 310 bar (4500 psi) <span class="g">guess</span>','1','600 g',170],
-['AIR','Compressed air','About 0.27 kg of dry air at 310 bar; about 3 s of boost, 135 N·s','1 fill','273 g',5],
-['A4','Stub wing','1.5 mm carbon sheet, 324 × 108 mm (350 cm²)','1','40 g',20],
-['B2','Regulator','Set to 40 bar, high flow (about 0.09 kg/s) <span class="g">guess</span>','1','in tank',120],
-['B3','On/off valve','Paintball-style on/off with bleed; the manual safe/arm valve','1','25 g',35],
-['B5','Air line','316 stainless tube 8 × 1 mm, about 80 mm','1 set','40 g',40],
-['B6','Ball valve','1/4 in full-port, 69 bar or more; the boost trigger','1','45 g',20],
-['B7','Valve servo','Metal gear, 20 kg·cm or more <span class="g">guess</span>','1','50 g',40],
-['B8','Nozzle','Turned aluminium, throat 3.5 mm, exit 7.4 mm','1','15 g',30],
-['A5','Tail legs','5 mm carbon rods with TPU feet; it stands on these','4','15 g',8]
-];
-</script>
 <script src="phys.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>

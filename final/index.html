@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500..700&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* Black lacquer and champagne gold for the chrome; light blue stays reserved for the compressed air. Controls sit on one aligned grid. */
-:root{color-scheme:dark;--bg:#0a090c;--pan:#131117;--line:#2b2731;--edge:#4a4233;--ink:#f3ede2;--mut:#a69f94;--gold:#dcbf85;--gold2:#b8935a;--air:#7fe3ff;--hot:#ff7a52;--bat:#ffd166}
+/* Deep jewel tones on near-black, nothing pale: bronze chrome, sapphire air, ruby boost, emerald thrust. Controls sit on one aligned grid. */
+:root{color-scheme:dark;--bg:#070608;--pan:#0f0d12;--line:#231e29;--edge:#3b3022;--ink:#b5ab9b;--mut:#867e73;--gold:#a67c33;--gold2:#7a5a22;--air:#1f86d9;--hot:#d14a2a;--bat:#c08a1e}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Jost,system-ui,sans-serif;overflow-x:clip}
 main{max-width:1320px;margin:0 auto;padding:clamp(16px,3vw,32px) max(3vw,16px) 40px}
@@ -31,12 +31,12 @@ h3{font:600 17px/1.2 Jost,sans-serif;margin:14px 0 4px}
 .seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.seg>span{font-size:15px;color:var(--mut);margin-right:2px}
 button{font:600 15px Jost,sans-serif;min-height:40px;padding:0 14px;border:1px solid var(--edge);background:transparent;color:var(--ink);border-radius:8px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
 button:hover:not(:disabled){border-color:var(--gold2)}
-button[aria-pressed=true]{background:#dcbf8524;border-color:var(--gold2);color:var(--gold)}
+button[aria-pressed=true]{background:#a67c3326;border-color:var(--gold2);color:var(--gold)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
-#go,#fire,#bfire{border:0;min-height:46px;padding:0 24px;font-size:16px;letter-spacing:.01em;box-shadow:inset 0 1px 0 #ffffff40,0 1px 2px #0008}
-#go{background:linear-gradient(180deg,#efd9a8,#c6a162);color:#1b1407}
-#fire,#bfire{background:linear-gradient(180deg,#d9583c,#9c2c19);color:#fff6ec}
+#go,#fire,#bfire{border:0;min-height:46px;padding:0 24px;font-size:16px;letter-spacing:.01em;box-shadow:inset 0 1px 0 #ffffff1c,0 1px 2px #000a}
+#go{background:linear-gradient(180deg,#a67c33,#735220);color:#0d0903}
+#fire,#bfire{background:linear-gradient(180deg,#a82a1e,#6b150f);color:#e2d8c8}
 #tip{font-size:14px;line-height:1.5;color:var(--mut);margin:0;max-width:78ch}
 /* flight controls: a label column and a control column, so every row starts on the same edge */
 .f{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;gap:10px}
@@ -64,15 +64,15 @@ button:disabled{opacity:.45;cursor:default}
 @media(max-width:860px){.bi{grid-template-columns:minmax(0,1fr)}}
 .key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:6px}.key i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
 .big{display:flex;flex-wrap:wrap;gap:8px 28px;margin:2px 0 10px}.big div{font-size:14px;color:var(--mut)}.big b{display:block;font:500 27px/1.1 Jost,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}.big b.a{color:var(--air)}
-.g{display:inline-block;font-size:12px;font-weight:600;line-height:1;padding:3px 6px;border:1px solid var(--hot);color:#ffc3b3;border-radius:3px;margin-left:4px;white-space:nowrap}
+.g{display:inline-block;font-size:12px;font-weight:600;line-height:1;padding:3px 6px;border:1px solid var(--hot);color:var(--hot);border-radius:3px;margin-left:4px;white-space:nowrap}
 .notes{max-width:68ch;font-size:16px;color:var(--mut);margin-top:8px}.notes p{margin:0 0 10px;break-inside:avoid}.notes b{color:var(--ink)}
 .flight{padding:0;overflow:hidden}
 .fl{display:grid;grid-template-columns:minmax(0,1fr) 290px}
 @media(max-width:900px){.fl{grid-template-columns:minmax(0,1fr)}}
 .side{padding:16px 18px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 @media(max-width:900px){.side{border-left:0;border-top:1px solid var(--line)}}
-#phase{align-self:flex-start;font:600 15px/1.2 Jost,sans-serif;padding:8px 11px;border-radius:4px;background:#ffffff1c}
-#phase.boost{background:var(--hot);color:#fff}#phase.low{background:var(--bat);color:#221a00}
+#phase{align-self:flex-start;font:600 15px/1.2 Jost,sans-serif;padding:8px 11px;border-radius:4px;background:#ffffff12}
+#phase.boost{background:var(--hot);color:#0d0603}#phase.low{background:var(--bat);color:#120c00}
 .fr{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:3px 8px;align-items:center;font-size:15px;color:var(--mut);margin:5px 0}
 .fr i{width:12px;height:12px;border-radius:2px}.fr b{color:var(--ink);font-variant-numeric:tabular-nums}
 .fr s{grid-column:1/-1;display:block;height:5px;background:#ffffff14;border-radius:3px;overflow:hidden}.fr s span{display:block;height:100%;width:0;border-radius:3px}
@@ -86,11 +86,17 @@ button:disabled{opacity:.45;cursor:default}
 .act{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.act .f{grid-template-columns:auto auto;margin-left:auto}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:8px 28px;padding-top:12px;border-top:1px solid var(--line)}
 input[type=range]{accent-color:var(--gold);height:36px;width:min(200px,50vw)}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#3a3340}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;border:0;background:var(--gold)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#3a3340}
+input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--gold2)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;border:0;background:var(--gold)}
 .seg output{font-size:15px;font-weight:600;min-width:13ch}
-#fl{position:absolute;inset:0;pointer-events:none}#fl span{position:absolute;left:0;top:0;font:600 13px/1 Jost,sans-serif;padding:4px 6px;border-radius:3px;background:#0a090cd0;white-space:nowrap;border-left:3px solid}
-#ruler{position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(#0a090c00,#0a090ce0);pointer-events:none;overflow:hidden}
-#ruler span{position:absolute;bottom:0;left:0;height:34px;border-left:2px solid #f3ede2;padding-left:5px;font:600 14px/1 Jost,sans-serif;color:#f3ede2;padding-top:6px}
-#ruler span.h{height:12px;border-left-color:#a69f94;padding:0}
+#fl{position:absolute;inset:0;pointer-events:none}#fl span{position:absolute;left:0;top:0;font:600 13px/1 Jost,sans-serif;padding:4px 6px;border-radius:3px;background:#070608d0;white-space:nowrap;border-left:3px solid}
+#ruler{position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(#07060800,#070608e0);pointer-events:none;overflow:hidden}
+#ruler span{position:absolute;bottom:0;left:0;height:34px;border-left:2px solid var(--ink);padding-left:5px;font:600 14px/1 Jost,sans-serif;color:var(--ink);padding-top:6px}
+#ruler span.h{height:12px;border-left-color:#867e73;padding:0}
 #rk{position:absolute;left:50%;bottom:0;width:0;height:0;border:7px solid transparent;border-bottom:10px solid var(--air);transform:translateX(-7px)}
 /* live gap tracks: one rail per drone, the leader's marker at the right end, the others as far back as they are behind */
 .race{display:grid;gap:4px;padding:12px 16px 8px;border-block:1px solid var(--line)}
@@ -145,8 +151,8 @@ input[type=range]{accent-color:var(--gold);height:36px;width:min(200px,50vw)}
 </div>
 <div class="race" id="race" role="group" aria-label="Gap between the drones">
 <div class="rr" style="--c:var(--air)"><span>Dart</span><div class="rail"><u id="rf0"></u><i id="rt0"></i></div><em id="rc0g">Air boost, 1.89 kg</em><b id="rc0v">0 km/h</b></div>
-<div class="rr" style="--c:#aab3c2"><span>Props only</span><div class="rail"><u id="rf1"></u><i id="rt1"></i></div><em id="rc1g">No booster, 1.89 kg</em><b id="rc1v">0 km/h</b></div>
-<div class="rr" style="--c:#ff7a52"><span>Solid motor</span><div class="rail"><u id="rf2"></u><i id="rt2"></i></div><em id="rc2g">Rocket motor, 1.89 kg</em><b id="rc2v">0 km/h</b></div>
+<div class="rr" style="--c:#6f7d95"><span>Props only</span><div class="rail"><u id="rf1"></u><i id="rt1"></i></div><em id="rc1g">No booster, 1.89 kg</em><b id="rc1v">0 km/h</b></div>
+<div class="rr" style="--c:#d14a2a"><span>Solid motor</span><div class="rail"><u id="rf2"></u><i id="rt2"></i></div><em id="rc2g">Rocket motor, 1.89 kg</em><b id="rc2v">0 km/h</b></div>
 <div class="rr sc"><span></span><div class="rsc"><span id="rsl">50 m back</span><span>Leader</span></div></div>
 </div>
 <div class="ctl">
@@ -167,12 +173,12 @@ input[type=range]{accent-color:var(--gold);height:36px;width:min(200px,50vw)}
 <aside class="side">
 <span id="phase">On the stand</span>
 <h3>Forces on the drone</h3>
-<div class="fr" id="r-g"><i style="background:#ff5d73"></i>Gravity (weight)<b id="v-g">0 N</b><s><span></span></s></div>
-<div class="fr" id="r-d"><i style="background:#ffb347"></i>Drag (wind resistance)<b id="v-d">0 N</b><s><span></span></s></div>
+<div class="fr" id="r-g"><i style="background:#cf3a5a"></i>Gravity (weight)<b id="v-g">0 N</b><s><span></span></s></div>
+<div class="fr" id="r-d"><i style="background:#c9781e"></i>Drag (wind resistance)<b id="v-d">0 N</b><s><span></span></s></div>
 <div class="fr sub"><i></i>of that, added by the wind<b id="v-w">0 N</b></div>
-<div class="fr" id="r-l"><i style="background:#b59cff"></i>Wing lift<b id="v-l">0 N</b><s><span></span></s></div>
-<div class="fr" id="r-t"><i style="background:#f3ede2"></i>Prop thrust<b id="v-t">0 N</b><s><span></span></s></div>
-<div class="fr" id="r-b"><i style="background:#7fe3ff"></i>Air boost<b id="v-b">0 N</b><s><span></span></s></div>
+<div class="fr" id="r-l"><i style="background:#8a62e0"></i>Wing lift<b id="v-l">0 N</b><s><span></span></s></div>
+<div class="fr" id="r-t"><i style="background:#1f9d74"></i>Prop thrust<b id="v-t">0 N</b><s><span></span></s></div>
+<div class="fr" id="r-b"><i style="background:#1f86d9"></i>Air boost<b id="v-b">0 N</b><s><span></span></s></div>
 <div class="kv"><div>Mass<b id="v-m">1.89 kg</b></div><div>Forward accel<b id="v-a">0 m/s²</b></div></div>
 <div class="meter">Air tank <b id="tankv">310 bar</b><i><b id="tankb"></b></i></div>
 <h3>Battery, 6S 1400 mAh</h3>
@@ -186,14 +192,14 @@ input[type=range]{accent-color:var(--gold);height:36px;width:min(200px,50vw)}
 <div class="grid">
 <section class="pan">
 <h2>Top speed</h2>
-<div class="big"><div>Dart, air boost<b id="pk" class="a">0 km/h</b></div><div>Props only<b id="pk2" style="color:#aab3c2">0 km/h</b></div><div>Solid motor<b id="pk3" style="color:#ff7a52">0 km/h</b></div></div>
+<div class="big"><div>Dart, air boost<b id="pk" class="a">0 km/h</b></div><div>Props only<b id="pk2" style="color:#6f7d95">0 km/h</b></div><div>Solid motor<b id="pk3" style="color:#d14a2a">0 km/h</b></div></div>
 <canvas id="ch" aria-label="Speed over time chart"></canvas>
-<div class="key"><span><i style="background:var(--air)"></i>Dart</span><span><i style="background:#aab3c2"></i>Props only</span><span><i style="background:#ff7a52"></i>Solid motor</span><span><i style="background:#ff7a5266;height:10px"></i>Boost on</span></div>
+<div class="key"><span><i style="background:var(--air)"></i>Dart</span><span><i style="background:#6f7d95"></i>Props only</span><span><i style="background:#d14a2a"></i>Solid motor</span><span><i style="background:#d14a2a66;height:10px"></i>Boost on</span></div>
 </section>
 <section class="pan">
 <h2>Battery</h2>
 <canvas id="bch" aria-label="Battery voltage over time chart"></canvas>
-<div class="key"><span><i style="background:var(--bat)"></i>Pack voltage under load</span><span><i style="background:#ff5d73"></i>18 V: power gets limited</span></div>
+<div class="key"><span><i style="background:var(--bat)"></i>Pack voltage under load</span><span><i style="background:#cf3a5a"></i>18 V: power gets limited</span></div>
 </section>
 </div>
 
@@ -202,20 +208,20 @@ input[type=range]{accent-color:var(--gold);height:36px;width:min(200px,50vw)}
 <div class="bi">
 <svg id="sch" viewBox="0 0 640 190" role="img" aria-label="Air path: tank, regulator, valve, nozzle, jet">
 <defs><clipPath id="tc"><rect x="14" y="58" width="196" height="84" rx="40"/></clipPath></defs>
-<rect x="14" y="58" width="196" height="84" rx="40" fill="#0a090c" stroke="#5b6578" stroke-width="2"/>
-<rect id="tfill" x="14" y="58" width="196" height="84" fill="#7fe3ff" opacity=".85" clip-path="url(#tc)"/>
-<text x="112" y="40" text-anchor="middle">1 Tank, 0.8 L</text><text id="tlab" x="112" y="106" text-anchor="middle" style="fill:#0c1220">310 bar</text>
-<path d="M210 100H286" stroke="#5b6578" stroke-width="9"/><path class="flow" id="f1" d="M210 100H286"/>
-<rect x="286" y="78" width="58" height="44" rx="6" fill="#2a3140" stroke="#8d97a8" stroke-width="2"/>
-<circle cx="315" cy="66" r="14" fill="#f3ede2"/><line id="needle" x1="315" y1="66" x2="315" y2="56" stroke="#b02a14" stroke-width="2.5"/>
+<rect x="14" y="58" width="196" height="84" rx="40" fill="#070608" stroke="#3d4352" stroke-width="2"/>
+<rect id="tfill" x="14" y="58" width="196" height="84" fill="#1f86d9" opacity=".85" clip-path="url(#tc)"/>
+<text x="112" y="40" text-anchor="middle">1 Tank, 0.8 L</text><text id="tlab" x="112" y="106" text-anchor="middle" style="fill:#05080f">310 bar</text>
+<path d="M210 100H286" stroke="#3d4352" stroke-width="9"/><path class="flow" id="f1" d="M210 100H286"/>
+<rect x="286" y="78" width="58" height="44" rx="6" fill="#1c212c" stroke="#4d5568" stroke-width="2"/>
+<circle cx="315" cy="66" r="14" fill="#3a3f4c"/><line id="needle" x1="315" y1="66" x2="315" y2="56" stroke="#b02a14" stroke-width="2.5"/>
 <text x="315" y="40" text-anchor="middle">2 Regulator</text>
-<path d="M344 100H408" stroke="#5b6578" stroke-width="9"/><path class="flow" id="f2" d="M344 100H408"/>
-<circle cx="426" cy="100" r="18" fill="#c9a24a"/><line id="vh" x1="426" y1="84" x2="426" y2="116" stroke="#0a090c" stroke-width="5" stroke-linecap="round"/>
+<path d="M344 100H408" stroke="#3d4352" stroke-width="9"/><path class="flow" id="f2" d="M344 100H408"/>
+<circle cx="426" cy="100" r="18" fill="#a8842f"/><line id="vh" x1="426" y1="84" x2="426" y2="116" stroke="#070608" stroke-width="5" stroke-linecap="round"/>
 <text x="426" y="40" text-anchor="middle">3 Valve</text>
-<path d="M444 100H498" stroke="#5b6578" stroke-width="9"/><path class="flow" id="f3" d="M444 100H498"/>
-<path d="M498 86L524 96V104L498 114Z M524 96L556 84V116L524 104Z" fill="#cbd1dc"/>
+<path d="M444 100H498" stroke="#3d4352" stroke-width="9"/><path class="flow" id="f3" d="M444 100H498"/>
+<path d="M498 86L524 96V104L498 114Z M524 96L556 84V116L524 104Z" fill="#4b5364"/>
 <text x="527" y="40" text-anchor="middle">4 Nozzle</text>
-<path id="jet" d="M556 86L638 70V130L556 114Z" fill="#d8f2ff" opacity="0"/>
+<path id="jet" d="M556 86L638 70V130L556 114Z" fill="#1f86d9" opacity="0"/>
 <text x="600" y="164" text-anchor="middle" class="m">5 Jet</text>
 <text x="112" y="164" text-anchor="middle" class="m" id="tgas">273 g of air</text>
 <text x="315" y="150" text-anchor="middle" class="m">set to 40 bar</text>
@@ -265,7 +271,7 @@ input[type=range]{accent-color:var(--gold);height:36px;width:min(200px,50vw)}
 <div data-c="jet" hidden><h3>5 Jet</h3><p><b>Thrust = air flow × jet speed</b> = <b id="c-f">0 kg/s × 0 m/s = 0 N</b>. About 135 N·s over the whole tank.</p></div>
 </div>
 <div class="g3">
-<div><h3>Pressure, bar</h3><canvas id="g1"></canvas><div class="key"><span><i style="background:var(--air)"></i>Tank</span><span><i style="background:#f3ede2"></i>After regulator</span></div></div>
+<div><h3>Pressure, bar</h3><canvas id="g1"></canvas><div class="key"><span><i style="background:var(--air)"></i>Tank</span><span><i style="background:var(--ink)"></i>After regulator</span></div></div>
 <div><h3>Thrust, N</h3><canvas id="g2"></canvas></div>
 <div><h3>Tank air, °C</h3><canvas id="g3"></canvas></div>
 </div>

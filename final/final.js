@@ -20,7 +20,7 @@ window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 const env={w:0,gust:false};let age=0;
 let S=Ph.init({age}),ts=1,acc=0,hist=[],peak=0,boostSpan=null,lastH=-1;
 // the two rivals fly the same physics, battery, wind and controller as the Dart
-const RIV=[{kind:'none',name:'Props only',col:'#aab3c2',z:-1.3},{kind:'solid',name:'Solid motor',col:'#ff7a52',z:-2.6}];
+const RIV=[{kind:'none',name:'Props only',col:'#6f7d95',z:-1.3},{kind:'solid',name:'Solid motor',col:'#d14a2a',z:-2.6}];
 // match: rivals carry ballast up to the Dart's take-off weight, so only the booster differs
 let match=true;
 const newRivals=()=>{for(const r of RIV){r.s=Ph.init({age,kind:r.kind,match});r.peak=0}};newRivals();
@@ -75,7 +75,7 @@ const ui=dt=>{
  if(windy){el('asp').textContent=fmt(Va)+' km/h';el('wnd').textContent=windTxt(S.w*3.6)}
  const p=phase(),ph=el('phase');ph.textContent=p;ph.classList.toggle('boost',p==='Boost on');ph.classList.toggle('low',S.dead||p.startsWith('Battery low'));
  el('tankv').textContent=fmt(bar)+' bar';el('tankb').style.width=(fr*100).toFixed(1)+'%';
- const FV={g:S.m*9.81,d:S.D,l:S.L,t:S.Tp,b:S.Fb},FC={g:'#ff5d73',d:'#ffb347',l:'#b59cff',t:'#f3ede2',b:'#7fe3ff'};
+ const FV={g:S.m*9.81,d:S.D,l:S.L,t:S.Tp,b:S.Fb},FC={g:'#cf3a5a',d:'#c9781e',l:'#8a62e0',t:'#1f9d74',b:'#1f86d9'};
  for(const k in FV){el('v-'+k).textContent=fmt(FV[k],1)+' N';const sp=el('r-'+k).querySelector('span');sp.style.width=Math.min(100,FV[k]/110*100)+'%';sp.style.background=FC[k]}
  el('v-w').textContent=(S.Dw>0.05?'+':'')+fmt(Math.abs(S.Dw)<0.05?0:S.Dw,1)+' N';
  el('v-m').textContent=fmt(S.m,2)+' kg';el('v-a').textContent=fmt(S.launched?S.ax:0,1)+' m/s²';
@@ -112,20 +112,20 @@ const drawChart=()=>{
  const L=44,B=24,T=8,Rr=10;
  {const[cx,W,H]=prep(ch),vMax=450;
   const X=t=>L+(W-L-Rr)*t/tMax,Y=v=>T+(H-T-B)*(1-v/vMax);
-  cx.fillStyle='#a69f94';cx.strokeStyle='#2b2731';cx.lineWidth=1;
+  cx.fillStyle='#867e73';cx.strokeStyle='#231e29';cx.lineWidth=1;
   for(let v=0;v<=400;v+=100){cx.beginPath();cx.moveTo(L,Y(v));cx.lineTo(W-Rr,Y(v));cx.stroke();cx.fillText(v,6,Y(v)+4)}
   cx.fillText('km/h',6,T+6);
   for(let t=0;t<=tMax;t+=tStep)cx.fillText(t+' s',X(t)-8,H-6);
-  if(boostSpan){cx.fillStyle='#ff7a5233';cx.fillRect(X(boostSpan[0]),T,Math.max(1,X(boostSpan[1])-X(boostSpan[0])),H-T-B)}
+  if(boostSpan){cx.fillStyle='#d14a2a33';cx.fillRect(X(boostSpan[0]),T,Math.max(1,X(boostSpan[1])-X(boostSpan[0])),H-T-B)}
   const line=(pts,j,col,w)=>{cx.strokeStyle=col;cx.lineWidth=w;cx.beginPath();let st=false;for(const p of pts){if(p[0]>tMax)break;const y=Y(Math.max(0,p[j]));st?cx.lineTo(X(p[0]),y):cx.moveTo(X(p[0]),y);st=true}cx.stroke()};
-  if(hist.length){line(hist,3,'#aab3c2',1.8);line(hist,4,'#ff7a52',1.8);line(hist,1,'#7fe3ff',2.5)}}
+  if(hist.length){line(hist,3,'#6f7d95',1.8);line(hist,4,'#d14a2a',1.8);line(hist,1,'#1f86d9',2.5)}}
  {const[cx,W,H]=prep(bch),v0=16,v1=26;
   const X=t=>L+(W-L-Rr)*t/tMax,Y=v=>T+(H-T-B)*(1-(v-v0)/(v1-v0));
-  cx.fillStyle='#a69f94';cx.strokeStyle='#2b2731';cx.lineWidth=1;
+  cx.fillStyle='#867e73';cx.strokeStyle='#231e29';cx.lineWidth=1;
   for(let v=18;v<=26;v+=2){cx.beginPath();cx.moveTo(L,Y(v));cx.lineTo(W-Rr,Y(v));cx.stroke();cx.fillText(v+' V',6,Y(v)+4)}
   for(let t=0;t<=tMax;t+=tStep)cx.fillText(t+' s',X(t)-8,H-6);
-  cx.strokeStyle='#ff5d73';cx.setLineDash([5,4]);cx.beginPath();cx.moveTo(L,Y(18));cx.lineTo(W-Rr,Y(18));cx.stroke();cx.setLineDash([]);
-  if(hist.length){cx.strokeStyle='#ffd166';cx.lineWidth=2.5;cx.beginPath();hist.forEach((p,i)=>{const y=Y(Math.max(v0,p[2]));i?cx.lineTo(X(p[0]),y):cx.moveTo(X(p[0]),y)});cx.stroke()}}
+  cx.strokeStyle='#cf3a5a';cx.setLineDash([5,4]);cx.beginPath();cx.moveTo(L,Y(18));cx.lineTo(W-Rr,Y(18));cx.stroke();cx.setLineDash([]);
+  if(hist.length){cx.strokeStyle='#c08a1e';cx.lineWidth=2.5;cx.beginPath();hist.forEach((p,i)=>{const y=Y(Math.max(v0,p[2]));i?cx.lineTo(X(p[0]),y):cx.moveTo(X(p[0]),y)});cx.stroke()}}
 };
 const roC=new ResizeObserver(drawChart);roC.observe(ch);
 
@@ -153,42 +153,42 @@ R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x0a0d13);
 const sc=new T.Scene();sc.fog=new T.Fog(0x0a0d13,60,420);
 const cam=new T.PerspectiveCamera(40,1,0.02,2000);
 const ctl=new T.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.minDistance=0.5;ctl.maxDistance=30;ctl.enabled=false;
-sc.add(new T.HemisphereLight(0xcfd8ff,0x1a2030,0.75));
+sc.add(new T.HemisphereLight(0x9aa6c8,0x141826,0.7));
 const sun=new T.DirectionalLight(0xffffff,0.9);sun.position.set(-4,8,6);sc.add(sun);
-const rim=new T.DirectionalLight(0x7fe3ff,0.35);rim.position.set(5,-1,-6);sc.add(rim);
+const rim=new T.DirectionalLight(0x3a8fe0,0.45);rim.position.set(5,-1,-6);sc.add(rim);
 
 // ground: dark plane, 5 m grid that follows the drone, distance posts every 50 m
 const ground=new T.Mesh(new T.PlaneGeometry(3000,3000).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x10141c,roughness:1}));sc.add(ground);
 const grid=new T.GridHelper(600,120,0x3a4456,0x222a38);grid.position.y=0.01;sc.add(grid);
-const lane=new T.Mesh(new T.PlaneGeometry(3000,0.25).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x7fe3ff,transparent:true,opacity:.35}));lane.position.y=0.02;sc.add(lane);
-const pad=new T.Mesh(new T.CircleGeometry(0.6,40).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x2a3140}));pad.position.y=0.015;sc.add(pad);
+const lane=new T.Mesh(new T.PlaneGeometry(3000,0.25).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x1f86d9,transparent:true,opacity:.3}));lane.position.y=0.02;sc.add(lane);
+const pad=new T.Mesh(new T.CircleGeometry(0.6,40).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x151a25}));pad.position.y=0.015;sc.add(pad);
 // distance marks every 100 m: a stripe across the ground and an upright sign that faces the camera
-const stripeM=new T.MeshBasicMaterial({color:0xe9edf5,transparent:true,opacity:.5});
+const stripeM=new T.MeshBasicMaterial({color:0xa67c33,transparent:true,opacity:.45});
 const marks=[];for(let i=0;i<7;i++){
  const cvs=document.createElement('canvas');cvs.width=256;cvs.height=96;const tx=new T.CanvasTexture(cvs);
  const sp=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,fog:false}));sp.scale.set(14,5.25,1);sp.position.set(0,3.5,-9);sc.add(sp);
  const st=new T.Mesh(new T.PlaneGeometry(0.5,24).rotateX(-Math.PI/2),stripeM);st.position.y=0.03;sc.add(st);
  marks.push({cvs,tx,sp,st,v:null})}
-const drawMark=(m,v)=>{const c=m.cvs.getContext('2d');c.clearRect(0,0,256,96);c.fillStyle='#0a090ccc';c.fillRect(0,0,256,96);c.fillStyle='#f3ede2';c.fillRect(0,0,256,6);
+const drawMark=(m,v)=>{const c=m.cvs.getContext('2d');c.clearRect(0,0,256,96);c.fillStyle='#070608cc';c.fillRect(0,0,256,96);c.fillStyle='#a67c33';c.fillRect(0,0,256,6);
  c.font='600 54px Jost,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(v+' m',128,54);m.tx.needsUpdate=true;m.v=v};
 // signs and charts are drawn on canvases, so draw them again once the web fonts have loaded
 if(document.fonts&&document.fonts.load)Promise.all([document.fonts.load('600 54px Jost'),document.fonts.load('13px Jost')]).then(()=>{marks.forEach(m=>{m.v=null});drawChart()}).catch(()=>{});
-const postM=new T.MeshStandardMaterial({color:0xff7a52,emissive:0x802a14,emissiveIntensity:.6});
+const postM=new T.MeshStandardMaterial({color:0xb83a22,emissive:0x5a160c,emissiveIntensity:.6});
 const posts=[];for(let i=0;i<16;i++){const p=new T.Mesh(new T.CylinderGeometry(0.15,0.15,6,10),postM);p.position.y=3;sc.add(p);posts.push(p)}
 
 // drone model, in millimetres, nose at x=0, tail at +540 (same geometry as the build plan, parts closed up)
 const M=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.5,metalness:.2},o));
 const mat={
  carbon:M(0x23262d,{roughness:.45,metalness:.35}),
- shell:M(0xdfe5f2,{roughness:.6,transparent:true,opacity:.24,side:T.DoubleSide,depthWrite:false}),
+ shell:M(0x4a5f8a,{roughness:.6,transparent:true,opacity:.24,side:T.DoubleSide,depthWrite:false}),
  tank:M(0x3b414d,{roughness:.35,metalness:.5,transparent:true,opacity:.4,depthWrite:false}),
- air:M(0x7fe3ff,{emissive:0x2bb8e8,emissiveIntensity:.8,roughness:.3,transparent:true,opacity:.65}),
- band:M(0xd93a20),alu:M(0xcbd1dc,{roughness:.28,metalness:.85}),brass:M(0xc9a24a,{roughness:.3,metalness:.85}),
- motor:M(0x8d939f,{roughness:.35,metalness:.8}),bell:M(0x1d2333,{roughness:.4,metalness:.6}),
- prop:M(0x101114,{roughness:.6}),disc:new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.08,side:T.DoubleSide,depthWrite:false}),
- batt:M(0xe8b53a,{roughness:.6}),pcb:M(0x1f7a4a,{roughness:.6}),black:M(0x15171c,{roughness:.6}),tpu:M(0xd93a20,{roughness:.8})
+ air:M(0x1f86d9,{emissive:0x1668c0,emissiveIntensity:.8,roughness:.3,transparent:true,opacity:.65}),
+ band:M(0xd93a20),alu:M(0x5a6272,{roughness:.28,metalness:.85}),brass:M(0xa8842f,{roughness:.3,metalness:.85}),
+ motor:M(0x4a505c,{roughness:.35,metalness:.8}),bell:M(0x1d2333,{roughness:.4,metalness:.6}),
+ prop:M(0x101114,{roughness:.6}),disc:new T.MeshBasicMaterial({color:0x6f86b8,transparent:true,opacity:.1,side:T.DoubleSide,depthWrite:false}),
+ batt:M(0xb8891f,{roughness:.6}),pcb:M(0x1f7a4a,{roughness:.6}),black:M(0x15171c,{roughness:.6}),tpu:M(0xd93a20,{roughness:.8})
 };
-const glow=M(0x7fe3ff,{emissive:0x2bb8e8,emissiveIntensity:1,roughness:.3});
+const glow=M(0x1f86d9,{emissive:0x1668c0,emissiveIntensity:1,roughness:.3});
 const att=new T.Group();sc.add(att);              // world position + pitch
 const piv=new T.Group();piv.scale.setScalar(0.001);piv.rotation.y=Math.PI;att.add(piv);
 const body=new T.Group();body.position.x=-260;piv.add(body); // CG 260 mm behind the nose
@@ -233,9 +233,9 @@ for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
  rod(new T.Vector3(495,33*c,33*s),new T.Vector3(585,84*c,84*s),2.5,mat.carbon,'A5');
  add(new T.SphereGeometry(6,16,12),mat.tpu,'A5',588,86*c,86*s)}
 // flow particles along the air path and the jet
-const pM=new T.MeshBasicMaterial({color:0xbff3ff});
+const pM=new T.MeshBasicMaterial({color:0x3fa0f0});
 const parts=[];for(let i=0;i<26;i++){const p=new T.Mesh(new T.SphereGeometry(3.2,8,6),pM);p.visible=false;p.userData.fx=true;body.add(p);parts.push({o:p,u:i/26})}
-const plM=new T.MeshBasicMaterial({color:0xd8f2ff,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false});
+const plM=new T.MeshBasicMaterial({color:0x2f8fe6,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false});
 const plume=new T.Mesh(new T.ConeGeometry(30,320,32,1,true).rotateZ(Math.PI/2),plM);plume.position.x=700;plume.userData.fx=true;body.add(plume);
 const shock=new T.Mesh(new T.ConeGeometry(12,110,24,1,true).rotateZ(Math.PI/2),plM);shock.position.x=595;shock.userData.fx=true;body.add(shock);
 
@@ -246,7 +246,7 @@ const NM=340,mp=new Float32Array(NM*3),mg=new T.BufferGeometry(),mv=new Float32A
 for(let i=0;i<NM*3;i++)mp[i]=Math.random()-.5;
 let airD=5;const airC=[0,0];
 mg.setAttribute('position',new T.BufferAttribute(mv,3));
-const motes=new T.LineSegments(mg,new T.LineBasicMaterial({color:0xbfd6ff,transparent:true,opacity:.5}));motes.frustumCulled=false;sc.add(motes);
+const motes=new T.LineSegments(mg,new T.LineBasicMaterial({color:0x3f86d0,transparent:true,opacity:.5}));motes.frustumCulled=false;sc.add(motes);
 const moveMotes=dt=>{const rx=S.dead?0:S.w-S.vx,ry=S.dead?0:-S.vy; // air velocity relative to the Dart
  const BX=Math.max(36,airD*2.8),BY=Math.max(9,airD*0.85),BZ=Math.max(12,airD*1.3),n=Math.min(NM,Math.round(90+airD*5));
  const k=(reduce?0.004:0.02)*Math.max(1,airD/13); // longer streaks when the camera is far, so they stay visible
@@ -258,9 +258,9 @@ const moveMotes=dt=>{const rx=S.dead?0:S.w-S.vx,ry=S.dead?0:-S.vy; // air veloci
 
 // rivals: copies of the airframe without the air system, in their own lanes
 const AIRIDS=['AIR','B1','A6','B2','B3','B5','B6','B7','B8'];
-const flM=new T.MeshBasicMaterial({color:0xffa24a,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false});
+const flM=new T.MeshBasicMaterial({color:0xd1601f,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false});
 for(const r of RIV){const g=att.clone(true);sc.add(g);r.g=g;r.pr=[];
- const shM=M(new T.Color(r.col).getHex(),{roughness:.55});
+ const shM=M(new T.Color(r.col).multiplyScalar(0.6).getHex(),{roughness:.5,metalness:.3});
  g.traverse(o=>{if(o.userData.fx||AIRIDS.includes(o.userData.id))o.visible=false;if(o.userData.id==='A1')o.material=shM;if(o.userData.prop)r.pr.push(o)});
  if(r.kind==='solid'){const bd=g.children[0].children[0];
   const mo=new T.Mesh(cylX(14.5,80),M(0x7a1f14,{roughness:.6}));mo.position.x=505;bd.add(mo);
@@ -271,7 +271,7 @@ for(const r of RIV){const g=att.clone(true);sc.add(g);r.g=g;r.pr=[];
 const ringTex=c=>{const cv2=document.createElement('canvas');cv2.width=cv2.height=64;const g=cv2.getContext('2d');g.strokeStyle=c;g.lineWidth=6;g.beginPath();g.arc(32,32,26,0,6.3);g.stroke();return new T.CanvasTexture(cv2)};
 const mkRing=c=>{const sp=new T.Sprite(new T.SpriteMaterial({map:ringTex(c),transparent:true,depthTest:false,sizeAttenuation:false,fog:false}));sp.scale.set(0.035,0.035,1);sp.renderOrder=20;sc.add(sp);return sp};
 for(const r of RIV)r.ring=mkRing(r.col);
-const dartRing=mkRing('#7fe3ff'),dartTag=document.createElement('span');dartTag.style.borderColor=dartTag.style.color='#7fe3ff';el('fl').appendChild(dartTag);
+const dartRing=mkRing('#1f86d9'),dartTag=document.createElement('span');dartTag.style.borderColor=dartTag.style.color='#1f86d9';el('fl').appendChild(dartTag);
 const placeTag=(tag,x,y,z,txt,on)=>{tip.set(x,y+0.32,z).project(cam);const ok=on&&tip.z<1&&Math.abs(tip.x)<1&&Math.abs(tip.y)<1;tag.style.display=ok?'':'none';if(!ok)return;
  const W=view.clientWidth,H=view.clientHeight;tag.textContent=txt;const lw=tag.offsetWidth;
  tag.style.transform=`translate(${Math.max(4,Math.min(W-lw-4,(tip.x+1)/2*W-lw/2))}px,${Math.max(4,Math.min(H-60,(1-tip.y)/2*H-30))}px)`};
@@ -287,10 +287,10 @@ const rivals=dt=>{for(const r of RIV){const q=r.s;r.g.visible=showRiv;r.g.positi
 // force arrows (world frame, from the centre of mass)
 const AR={};const mkA=(k,c)=>{const a=new T.ArrowHelper(new T.Vector3(0,1,0),new T.Vector3(),1,c,0.08,0.05);
  a.line.material.depthTest=false;a.cone.material.depthTest=false;a.line.material.transparent=a.cone.material.transparent=true;a.renderOrder=10;a.line.renderOrder=a.cone.renderOrder=10;sc.add(a);AR[k]=a};
-mkA('g',0xff5d73);mkA('d',0xffb347);mkA('l',0xb59cff);mkA('t',0xe9edf5);mkA('b',0x7fe3ff);
+mkA('g',0xcf3a5a);mkA('d',0xc9781e);mkA('l',0x8a62e0);mkA('t',0x1f9d74);mkA('b',0x1f86d9);
 let showF=true;const faB=el('fa');faB.addEventListener('click',()=>{showF=!showF;faB.setAttribute('aria-pressed',showF)});
 const dv=new T.Vector3();
-const FN={g:['Gravity','#ff5d73'],d:['Drag','#ffb347'],l:['Lift','#b59cff'],t:['Prop thrust','#f3ede2'],b:['Air boost','#7fe3ff']};
+const FN={g:['Gravity','#cf3a5a'],d:['Drag','#c9781e'],l:['Lift','#8a62e0'],t:['Prop thrust','#1f9d74'],b:['Air boost','#1f86d9']};
 const flD=el('fl'),FL={};for(const k in FN){const sp=document.createElement('span');sp.style.borderColor=FN[k][1];sp.style.color=FN[k][1];flD.appendChild(sp);FL[k]=sp}
 const tip=new T.Vector3();
 const setA=(k,F,dx,dy,oz)=>{const a=AR[k],lab=FL[k];const vis=showF&&F>0.3&&Math.hypot(dx,dy)>1e-6;a.visible=vis;lab.style.display=vis&&!farCam?'':'none';if(!vis)return;

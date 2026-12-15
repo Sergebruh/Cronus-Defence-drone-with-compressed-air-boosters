@@ -19,25 +19,23 @@ window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 // ---------- simulation state ----------
 const env={w:0,gust:false};let age=0;
 let S=Ph.init({age}),ts=1,acc=0,hist=[],peak=0,boostSpan=null,lastH=-1;
-// props-only reference run with the same wind and battery
-let ref=[],refTop=0;
-const calcRef=()=>{ref=[];refTop=0;const r=Ph.init({age});r.launched=true;
- for(let i=0;i<=70000&&!r.dead;i++){if(i%50===0){const v=r.vx*3.6;ref.push([r.tl,v]);if(v>refTop)refTop=v}Ph.step(r,0.001,env)}
- el('po').textContent=Math.round(refTop)+' km/h'};
-let refT=0;const refSoon=()=>{clearTimeout(refT);refT=setTimeout(()=>{calcRef();drawChart()},150)};
+// the two rivals fly the same physics, battery, wind and controller as the Dart
+const RIV=[{kind:'none',name:'Props only',col:'#aab3c2',z:-1.3},{kind:'solid',name:'Solid motor',col:'#ff7a52',z:-2.6}];
+const newRivals=()=>{for(const r of RIV){r.s=Ph.init({age,kind:r.kind});r.peak=0}};newRivals();
+let showRiv=true;
 
 const goB=el('go'),fireB=el('fire');
-const reset=()=>{S=Ph.init({age});acc=0;hist=[];peak=0;boostSpan=null;lastH=-1;goB.disabled=false;fireB.disabled=false;fireB.textContent='Fire air boost';setLab(true);calcRef();drawChart();if(window.onReset)onReset()};
-goB.addEventListener('click',()=>{if(!S.launched){S.launched=true;goB.disabled=true;setLab(false)}});
-fireB.addEventListener('click',()=>{if(S.fired||S.dead)return;S.fired=true;S.tFire=S.t;fireB.disabled=true;fireB.textContent='Boost fired';goB.disabled=true;setLab(false)});
+const reset=()=>{S=Ph.init({age});newRivals();acc=0;hist=[];peak=0;boostSpan=null;lastH=-1;goB.disabled=false;fireB.disabled=false;fireB.textContent='Fire boost';setLab(true);drawChart();if(window.onReset)onReset()};
+goB.addEventListener('click',()=>{if(!S.launched){S.launched=true;for(const r of RIV)r.s.launched=true;goB.disabled=true;setLab(false)}});
+fireB.addEventListener('click',()=>{if(S.fired||S.dead)return;S.fired=true;S.tFire=S.t;for(const r of RIV){r.s.fired=true;r.s.launched=true}fireB.disabled=true;fireB.textContent='Boost fired';goB.disabled=true;setLab(false)});
 el('rs').addEventListener('click',reset);
 document.querySelectorAll('[data-ts]').forEach(b=>b.addEventListener('click',()=>{ts=+b.dataset.ts;document.querySelectorAll('[data-ts]').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
 // wind: slider in km/h, negative is a headwind
 const windI=el('wind'),windO=el('windo'),gustB=el('gust');
 const windTxt=k=>{const a=Math.abs(Math.round(k));return a<1?'Calm':a+' km/h '+(k<0?'headwind':'tailwind')};
-const setWind=()=>{const k=+windI.value;env.w=k/3.6;windO.textContent=windTxt(k);refSoon()};
+const setWind=()=>{const k=+windI.value;env.w=k/3.6;windO.textContent=windTxt(k)};
 windI.addEventListener('input',setWind);
-gustB.addEventListener('click',()=>{env.gust=!env.gust;gustB.setAttribute('aria-pressed',env.gust);refSoon()});
+gustB.addEventListener('click',()=>{env.gust=!env.gust;gustB.setAttribute('aria-pressed',env.gust)});
 // battery wear restarts the flight with that pack
 document.querySelectorAll('[data-age]').forEach(b=>b.addEventListener('click',()=>{age=+b.dataset.age;document.querySelectorAll('[data-age]').forEach(x=>x.setAttribute('aria-pressed',x===b));reset()}));
 
@@ -88,13 +86,19 @@ const ui=dt=>{
  el('b-v').textContent=fmt(S.Vb,1)+' V';el('b-c').textContent=fmt(S.Vb/Ph.P.cells,2)+' V per cell';
  el('b-i').textContent=fmt(S.I)+' A';el('b-p').textContent=fmt(S.Pel/1000,1)+' kW';
  el('b-s').textContent=fmt(Math.max(0,S.ocv-S.Vb),1)+' V';el('b-t').textContent=fmt(Math.min(1,S.cut)*100)+'%';
- el('pk').textContent=fmt(peak)+' km/h';
- el('gn').textContent=S.fired&&S.launched?(peak>refTop+0.5?'+'+fmt(peak-refTop)+' km/h':'building'):'none yet';
+ el('pk').textContent=fmt(peak)+' km/h';el('pk2').textContent=fmt(RIV[0].peak)+' km/h';el('pk3').textContent=fmt(RIV[1].peak)+' km/h';
+ // race strip: speed of each drone and the gap to the Dart
+ const ahead=RIV.filter(r=>r.s.x>S.x+0.5).length;
+ el('rc0v').textContent=fmt(Math.hypot(S.vx,S.vy)*3.6)+' km/h';el('rc0g').textContent=S.launched?['In the lead','2nd of 3','3rd of 3'][ahead]:'Air boost, 1.89 kg';
+ RIV.forEach((r,i)=>{const d=r.s.x-S.x;el('rc'+(i+1)+'v').textContent=fmt(Math.hypot(r.s.vx,r.s.vy)*3.6)+' km/h';
+  el('rc'+(i+1)+'g').textContent=!r.s.launched?(i?'F-class rocket motor, 1.11 kg':'No booster, 1.02 kg'):r.s.dead?'Battery empty':Math.abs(d)<0.5?'Level with the Dart':fmt(Math.abs(d))+' m '+(d>0?'ahead of':'behind')+' the Dart'});
 };
 
 // ---------- distance ruler along the bottom of the view ----------
 const ru=el('ruler'),rt=[];for(let i=0;i<16;i++){const sp=document.createElement('span');ru.appendChild(sp);rt.push(sp)}
+const rm=RIV.map(r=>{const i=document.createElement('i');i.className='rv';i.style.borderBottomColor=r.col;ru.appendChild(i);return i});
 const ruler=()=>{const W=ru.clientWidth,span=W<600?300:600,m0=Math.floor((S.x-span/2)/50)*50;
+ RIV.forEach((r,i)=>{const px=W/2+(r.s.x-S.x)*W/span;rm[i].style.display=px>0&&px<W?'':'none';rm[i].style.transform=`translateX(${(px-6).toFixed(1)}px)`});
  rt.forEach((sp,i)=>{const v=m0+i*50;const px=W/2+(v-S.x)*W/span;const on=v>=0&&px>-2&&px<W;sp.style.display=on?'':'none';if(!on)return;
   const major=v%100===0;sp.className=major?'':'h';sp.textContent=major?v+' m':'';sp.style.transform=`translateX(${px.toFixed(1)}px)`})};
 
@@ -115,7 +119,7 @@ const drawChart=()=>{
   for(let t=0;t<=tMax;t+=tStep)cx.fillText(t+' s',X(t)-8,H-6);
   if(boostSpan){cx.fillStyle='#ff7a5233';cx.fillRect(X(boostSpan[0]),T,Math.max(1,X(boostSpan[1])-X(boostSpan[0])),H-T-B)}
   const line=(pts,j,col,w)=>{cx.strokeStyle=col;cx.lineWidth=w;cx.beginPath();let st=false;for(const p of pts){if(p[0]>tMax)break;const y=Y(Math.max(0,p[j]));st?cx.lineTo(X(p[0]),y):cx.moveTo(X(p[0]),y);st=true}cx.stroke()};
-  line(ref,1,'#7d8799',1.5);if(hist.length)line(hist,1,'#7fe3ff',2.5)}
+  if(hist.length){line(hist,3,'#aab3c2',1.8);line(hist,4,'#ff7a52',1.8);line(hist,1,'#7fe3ff',2.5)}}
  {const[cx,W,H]=prep(bch),v0=16,v1=26;
   const X=t=>L+(W-L-Rr)*t/tMax,Y=v=>T+(H-T-B)*(1-(v-v0)/(v1-v0));
   cx.fillStyle='#9aa5b8';cx.strokeStyle='#262d3a';cx.lineWidth=1;
@@ -132,7 +136,8 @@ const tick=dt=>{
  while(acc>=0.001){Ph.step(S,0.001,env);acc-=0.001;
   if(S.launched&&!S.dead){const V=Math.hypot(S.vx,S.vy)*3.6;if(V>peak)peak=V;
    if(S.Fb>0.5){if(!boostSpan)boostSpan=[S.tl,S.tl];boostSpan[1]=S.tl}
-   if(S.tl-lastH>=0.05){hist.push([S.tl,S.vx*3.6,S.Vb]);lastH=S.tl}}}
+   if(S.tl-lastH>=0.05){hist.push([S.tl,S.vx*3.6,S.Vb,RIV[0].s.vx*3.6,RIV[1].s.vx*3.6]);lastH=S.tl}}
+  if(!S.dead)for(const r of RIV){Ph.step(r.s,0.001,env);const v=Math.hypot(r.s.vx,r.s.vy)*3.6;if(v>r.peak)r.peak=v}}
  if(S.launched)goB.disabled=true;
  if(S.dead)fireB.disabled=true;
 };
@@ -142,7 +147,7 @@ const view=el('view'),cv=el('cv');
 let R=null;
 if(window.THREE&&THREE.OrbitControls){try{R=new THREE.WebGLRenderer({canvas:cv,antialias:true})}catch(e){R=null}}
 let render3d=()=>{};
-if(!R){el('nogl').hidden=false;cv.style.display='none';document.querySelectorAll('[data-cam],#sh,#lab,#fa').forEach(b=>b.disabled=true)}
+if(!R){el('nogl').hidden=false;cv.style.display='none';document.querySelectorAll('[data-cam],#sh,#lab,#fa,#rv').forEach(b=>b.disabled=true)}
 else{
 const T=THREE,D2=Math.PI/180;
 R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x0a0d13);
@@ -203,7 +208,7 @@ const props=[];
 for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
  const arm=add(new T.BoxGeometry(4,95,22),mat.carbon,'A3',168,94.5*c,94.5*s);arm.rotation.x=a;
  add(cylX(14,12),mat.motor,'P1',170,142*c,142*s);add(cylX(14.5,10),mat.bell,'P1',159,142*c,142*s);add(cylX(2.5,14),mat.alu,'P1',150,142*c,142*s);
- const pg=new T.Group();pg.position.set(150,142*c,142*s);body.add(pg);
+ const pg=new T.Group();pg.position.set(150,142*c,142*s);pg.userData.prop=k%2?1:-1;body.add(pg);
  pg.add(new T.Mesh(new T.BoxGeometry(3,178,13),mat.prop));const d=new T.Mesh(new T.CircleGeometry(89,48).rotateY(Math.PI/2),mat.disc);pg.add(d);
  props.push({g:pg,d:k%2?1:-1,disc:d})}
 const tk=[];for(let i=0;i<=10;i++){const t=i/10*Math.PI/2;tk.push([44.5*Math.sin(t),219.5-44.5*Math.cos(t)])}
@@ -228,10 +233,10 @@ for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
  add(new T.SphereGeometry(6,16,12),mat.tpu,'A5',588,86*c,86*s)}
 // flow particles along the air path and the jet
 const pM=new T.MeshBasicMaterial({color:0xbff3ff});
-const parts=[];for(let i=0;i<26;i++){const p=new T.Mesh(new T.SphereGeometry(3.2,8,6),pM);p.visible=false;body.add(p);parts.push({o:p,u:i/26})}
+const parts=[];for(let i=0;i<26;i++){const p=new T.Mesh(new T.SphereGeometry(3.2,8,6),pM);p.visible=false;p.userData.fx=true;body.add(p);parts.push({o:p,u:i/26})}
 const plM=new T.MeshBasicMaterial({color:0xd8f2ff,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false});
-const plume=new T.Mesh(new T.ConeGeometry(30,320,32,1,true).rotateZ(Math.PI/2),plM);plume.position.x=700;body.add(plume);
-const shock=new T.Mesh(new T.ConeGeometry(12,110,24,1,true).rotateZ(Math.PI/2),plM);shock.position.x=595;body.add(shock);
+const plume=new T.Mesh(new T.ConeGeometry(30,320,32,1,true).rotateZ(Math.PI/2),plM);plume.position.x=700;plume.userData.fx=true;body.add(plume);
+const shock=new T.Mesh(new T.ConeGeometry(12,110,24,1,true).rotateZ(Math.PI/2),plM);shock.position.x=595;shock.userData.fx=true;body.add(shock);
 
 // dust carried by the air, drawn as streaks along the airflow past the drone: shows speed and wind
 const NM=90,mp=new Float32Array(NM*3),mg=new T.BufferGeometry(),mv=new Float32Array(NM*6);
@@ -245,6 +250,34 @@ const moveMotes=dt=>{const rx=S.dead?0:S.w-S.vx,ry=S.dead?0:-S.vy,k=reduce?0.004
   mv[i*6]=wx;mv[i*6+1]=wy;mv[i*6+2]=wz;mv[i*6+3]=wx-rx*k;mv[i*6+4]=wy-ry*k;mv[i*6+5]=wz}
  mg.attributes.position.needsUpdate=true};
 
+// rivals: copies of the airframe without the air system, in their own lanes
+const AIRIDS=['AIR','B1','A6','B2','B3','B5','B6','B7','B8'];
+const flM=new T.MeshBasicMaterial({color:0xffa24a,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false});
+for(const r of RIV){const g=att.clone(true);sc.add(g);r.g=g;r.pr=[];
+ const shM=M(new T.Color(r.col).getHex(),{roughness:.55});
+ g.traverse(o=>{if(o.userData.fx||AIRIDS.includes(o.userData.id))o.visible=false;if(o.userData.id==='A1')o.material=shM;if(o.userData.prop)r.pr.push(o)});
+ if(r.kind==='solid'){const bd=g.children[0].children[0];
+  const mo=new T.Mesh(cylX(14.5,80),M(0x7a1f14,{roughness:.6}));mo.position.x=505;bd.add(mo);
+  r.fl=new T.Mesh(new T.ConeGeometry(26,260,24,1,true).rotateZ(Math.PI/2),flM);r.fl.position.x=545+130;bd.add(r.fl)}
+ const pd=new T.Mesh(new T.CircleGeometry(0.45,32).rotateX(-Math.PI/2),pad.material);pd.position.set(0,0.015,r.z);sc.add(pd);
+ r.tag=document.createElement('span');r.tag.style.borderColor=r.col;r.tag.style.color=r.col;el('fl').appendChild(r.tag)}
+// when the camera is far away, a ring in each drone's colour keeps it findable
+const ringTex=c=>{const cv2=document.createElement('canvas');cv2.width=cv2.height=64;const g=cv2.getContext('2d');g.strokeStyle=c;g.lineWidth=6;g.beginPath();g.arc(32,32,26,0,6.3);g.stroke();return new T.CanvasTexture(cv2)};
+const mkRing=c=>{const sp=new T.Sprite(new T.SpriteMaterial({map:ringTex(c),transparent:true,depthTest:false,sizeAttenuation:false,fog:false}));sp.scale.set(0.035,0.035,1);sp.renderOrder=20;sc.add(sp);return sp};
+for(const r of RIV)r.ring=mkRing(r.col);
+const dartRing=mkRing('#7fe3ff'),dartTag=document.createElement('span');dartTag.style.borderColor=dartTag.style.color='#7fe3ff';el('fl').appendChild(dartTag);
+const placeTag=(tag,x,y,z,txt,on)=>{tip.set(x,y+0.32,z).project(cam);const ok=on&&tip.z<1&&Math.abs(tip.x)<1&&Math.abs(tip.y)<1;tag.style.display=ok?'':'none';if(!ok)return;
+ const W=view.clientWidth,H=view.clientHeight;tag.textContent=txt;const lw=tag.offsetWidth;
+ tag.style.transform=`translate(${Math.max(4,Math.min(W-lw-4,(tip.x+1)/2*W-lw/2))}px,${Math.max(4,Math.min(H-60,(1-tip.y)/2*H-30))}px)`};
+const rvB=el('rv');rvB.addEventListener('click',()=>{showRiv=!showRiv;rvB.setAttribute('aria-pressed',showRiv)});
+const rivals=dt=>{for(const r of RIV){const q=r.s;r.g.visible=showRiv;r.g.position.set(q.x,q.y,r.z);r.g.rotation.z=Math.PI/2-q.th;
+  const spin=q.launched&&!q.dead&&!S.dead;for(const p of r.pr){if(spin)p.rotation.x+=p.userData.prop*dt*(reduce?4:38);p.children[1].visible=spin&&!reduce}
+  if(r.fl){const k=q.Fb>1?1:0;flM.opacity=k*(reduce?.7:.55+.3*Math.random());r.fl.visible=k>0}
+  const far=cam.position.distanceTo(r.g.position),ro=Math.max(0,Math.min(1,(far-9)/8));r.ring.visible=showRiv&&ro>0;r.ring.material.opacity=ro;r.ring.position.set(q.x,q.y,r.z);
+  placeTag(r.tag,q.x,q.y,r.z,r.name+' '+fmt(Math.hypot(q.vx,q.vy)*3.6)+' km/h',showRiv)}
+ const fo=Math.max(0,Math.min(1,(cam.position.distanceTo(att.position)-9)/8));dartRing.visible=fo>0;dartRing.material.opacity=fo;dartRing.position.copy(att.position);
+ placeTag(dartTag,S.x,S.y,0,'Dart '+fmt(Math.hypot(S.vx,S.vy)*3.6)+' km/h',farCam)};
+
 // force arrows (world frame, from the centre of mass)
 const AR={};const mkA=(k,c)=>{const a=new T.ArrowHelper(new T.Vector3(0,1,0),new T.Vector3(),1,c,0.08,0.05);
  a.line.material.depthTest=false;a.cone.material.depthTest=false;a.line.material.transparent=a.cone.material.transparent=true;a.renderOrder=10;a.line.renderOrder=a.cone.renderOrder=10;sc.add(a);AR[k]=a};
@@ -254,10 +287,10 @@ const dv=new T.Vector3();
 const FN={g:['Gravity','#ff5d73'],d:['Drag','#ffb347'],l:['Lift','#b59cff'],t:['Prop thrust','#e9edf5'],b:['Air boost','#7fe3ff']};
 const flD=el('fl'),FL={};for(const k in FN){const sp=document.createElement('span');sp.style.borderColor=FN[k][1];sp.style.color=FN[k][1];flD.appendChild(sp);FL[k]=sp}
 const tip=new T.Vector3();
-const setA=(k,F,dx,dy,oz)=>{const a=AR[k],lab=FL[k];const vis=showF&&F>0.3&&Math.hypot(dx,dy)>1e-6;a.visible=vis;lab.style.display=vis?'':'none';if(!vis)return;
+const setA=(k,F,dx,dy,oz)=>{const a=AR[k],lab=FL[k];const vis=showF&&F>0.3&&Math.hypot(dx,dy)>1e-6;a.visible=vis;lab.style.display=vis&&!farCam?'':'none';if(!vis)return;
  dv.set(dx,dy,0).normalize();a.setDirection(dv);a.position.set(S.x,S.y,oz);const L=0.12*Math.sqrt(F);a.setLength(L,Math.min(0.08,L*.4),Math.min(0.05,L*.25));
  tip.copy(a.position).addScaledVector(dv,L+0.04).project(cam);
- if(tip.z>1){lab.style.display='none';return}
+ if(tip.z>1||farCam){lab.style.display='none';return}
  const W=view.clientWidth,H=view.clientHeight;
  lab.textContent=FN[k][0]+' '+F.toFixed(F<10?1:0)+' N';
  const px=(tip.x+1)/2*W,py=(1-tip.y)/2*H,lw=lab.offsetWidth;
@@ -298,7 +331,7 @@ const layout=()=>{if(!showLab)return;const W=view.clientWidth,H=view.clientHeigh
    l.c.setAttribute('cx',l.sx);l.c.setAttribute('cy',l.sy)})})};
 
 // cameras
-let camMode='chase';const camPos=new T.Vector3(),tgt=new T.Vector3(),lastP=new T.Vector3();
+let camMode='race',camD=5,farCam=false;const camPos=new T.Vector3(),tgt=new T.Vector3(),lastP=new T.Vector3();
 const OFF={chase:new T.Vector3(-1.5,0.45,0.95),side:new T.Vector3(0.2,0.7,2.6)};
 document.querySelectorAll('[data-cam]').forEach(b=>b.addEventListener('click',()=>{camMode=b.dataset.cam;ctl.enabled=camMode==='free';
  document.querySelectorAll('[data-cam]').forEach(x=>x.setAttribute('aria-pressed',x===b));
@@ -326,12 +359,18 @@ render3d=(dt)=>{
  for(const p of parts){p.o.visible=on;if(on){p.u=(p.u+dt*S.md*6*(ts))%1;const x=380+p.u*200;p.o.position.set(x,0,0);p.o.scale.setScalar(x>540?1+(x-540)/12:1)}}
  // camera
  if(camMode==='free'){cam.position.add(v3.copy(att.position).sub(lastP));ctl.target.add(v3);ctl.update()}
+ else if(camMode==='race'){ // wide view that keeps all three drones in frame
+  let x0=S.x,x1=S.x,ys=S.y;for(const r of RIV){x0=Math.min(x0,r.s.x);x1=Math.max(x1,r.s.x);ys+=r.s.y}
+  const asp=view.clientWidth/view.clientHeight,want=Math.max(5,(x1-x0)*1.35/(0.728*asp)+3.5);
+  camD+=(want-camD)*Math.min(1,dt*(first?99:2.5));first=false;
+  const cxm=(x0+x1)/2,cym=ys/3;cam.position.set(cxm-0.15*camD,Math.max(0.3,cym+0.42*camD),0.9*camD-1.3);cam.lookAt(cxm,cym,-1.3)}
  else{const off=OFF[camMode];if(!S.launched&&camMode==='chase')tgt.set(-1.4,0.4,1.1);else tgt.copy(off);
   if(first){camPos.copy(tgt);first=false}
   camPos.lerp(tgt,Math.min(1,dt*3));
   cam.position.copy(att.position).add(camPos);cam.position.y=Math.max(0.15,cam.position.y);
   cam.lookAt(att.position.x+(camMode==='chase'?0.4:0),att.position.y,0)}
- moveMotes(dt);arrows();
+ farCam=cam.position.distanceTo(att.position)>11;
+ moveMotes(dt);arrows();rivals(dt);
  lastP.copy(att.position);
  R.render(sc,cam);layout()};
 window.onReset=()=>{first=true};
@@ -343,6 +382,6 @@ let last=performance.now(),chT=0;
 const loop=now=>{const dt=Math.min(0.05,(now-last)/1000);last=now;
  if(tab==='flight'){tick(dt);ui(dt);ruler();render3d(dt);chT+=dt;if(chT>0.1){chT=0;drawChart()}}
  requestAnimationFrame(loop)};
-calcRef();show(location.hash.slice(1));
+show(location.hash.slice(1));
 requestAnimationFrame(loop);
 }

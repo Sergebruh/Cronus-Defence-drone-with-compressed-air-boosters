@@ -61,6 +61,11 @@ const ui=dt=>{
  el('gn').textContent=S.fired&&S.launched?(peak>refTop+0.5?'+'+fmt(peak-refTop)+' km/h':'building'):'none yet';
 };
 
+// ---------- distance ruler along the bottom of the view ----------
+const ru=el('ruler'),rt=[];for(let i=0;i<16;i++){const sp=document.createElement('span');ru.appendChild(sp);rt.push(sp)}
+const ruler=()=>{const W=ru.clientWidth,span=W<600?300:600,m0=Math.floor((S.x-span/2)/50)*50;
+ rt.forEach((sp,i)=>{const v=m0+i*50;const px=W/2+(v-S.x)*W/span;const on=v>=0&&px>-2&&px<W;sp.style.display=on?'':'none';if(!on)return;
+  const major=v%100===0;sp.className=major?'':'h';sp.textContent=major?v+' m':'';sp.style.transform=`translateX(${px.toFixed(1)}px)`})};
 // ---------- speed chart ----------
 const ch=el('ch'),cx=ch.getContext('2d');
 const drawChart=()=>{
@@ -111,6 +116,15 @@ const ground=new T.Mesh(new T.PlaneGeometry(3000,3000).rotateX(-Math.PI/2),new T
 const grid=new T.GridHelper(600,120,0x3a4456,0x222a38);grid.position.y=0.01;sc.add(grid);
 const lane=new T.Mesh(new T.PlaneGeometry(3000,0.25).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x7fe3ff,transparent:true,opacity:.35}));lane.position.y=0.02;sc.add(lane);
 const pad=new T.Mesh(new T.CircleGeometry(0.6,40).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x2a3140}));pad.position.y=0.015;sc.add(pad);
+// distance marks every 100 m: a stripe across the ground and an upright sign that faces the camera
+const stripeM=new T.MeshBasicMaterial({color:0xe9edf5,transparent:true,opacity:.5});
+const marks=[];for(let i=0;i<7;i++){
+ const cvs=document.createElement('canvas');cvs.width=256;cvs.height=96;const tx=new T.CanvasTexture(cvs);
+ const sp=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,fog:false}));sp.scale.set(14,5.25,1);sp.position.set(0,3.5,-9);sc.add(sp);
+ const st=new T.Mesh(new T.PlaneGeometry(0.5,24).rotateX(-Math.PI/2),stripeM);st.position.y=0.03;sc.add(st);
+ marks.push({cvs,tx,sp,st,v:null})}
+const drawMark=(m,v)=>{const c=m.cvs.getContext('2d');c.clearRect(0,0,256,96);c.fillStyle='#0c0f15cc';c.fillRect(0,0,256,96);c.fillStyle='#e9edf5';c.fillRect(0,0,256,6);
+ c.font='700 56px "Space Grotesk",Inter,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(v+' m',128,54);m.tx.needsUpdate=true;m.v=v};
 const postM=new T.MeshStandardMaterial({color:0xff7a52,emissive:0x802a14,emissiveIntensity:.6});
 const posts=[];for(let i=0;i<16;i++){const p=new T.Mesh(new T.CylinderGeometry(0.15,0.15,6,10),postM);p.position.y=3;sc.add(p);posts.push(p)}
 
@@ -183,8 +197,17 @@ const AR={};const mkA=(k,c)=>{const a=new T.ArrowHelper(new T.Vector3(0,1,0),new
 mkA('g',0xff5d73);mkA('d',0xffb347);mkA('l',0xb59cff);mkA('t',0xe9edf5);mkA('b',0x7fe3ff);
 let showF=true;const faB=el('fa');faB.addEventListener('click',()=>{showF=!showF;faB.setAttribute('aria-pressed',showF)});
 const dv=new T.Vector3();
-const setA=(k,F,dx,dy,oz)=>{const a=AR[k];const vis=showF&&F>0.3&&Math.hypot(dx,dy)>1e-6;a.visible=vis;if(!vis)return;
- dv.set(dx,dy,0).normalize();a.setDirection(dv);a.position.set(S.x,S.y,oz);const L=0.12*Math.sqrt(F);a.setLength(L,Math.min(0.08,L*.4),Math.min(0.05,L*.25))};
+const FN={g:['Gravity','#ff5d73'],d:['Drag','#ffb347'],l:['Lift','#b59cff'],t:['Prop thrust','#e9edf5'],b:['Air boost','#7fe3ff']};
+const flD=el('fl'),FL={};for(const k in FN){const sp=document.createElement('span');sp.style.borderColor=FN[k][1];sp.style.color=FN[k][1];flD.appendChild(sp);FL[k]=sp}
+const tip=new T.Vector3();
+const setA=(k,F,dx,dy,oz)=>{const a=AR[k],lab=FL[k];const vis=showF&&F>0.3&&Math.hypot(dx,dy)>1e-6;a.visible=vis;lab.style.display=vis?'':'none';if(!vis)return;
+ dv.set(dx,dy,0).normalize();a.setDirection(dv);a.position.set(S.x,S.y,oz);const L=0.12*Math.sqrt(F);a.setLength(L,Math.min(0.08,L*.4),Math.min(0.05,L*.25));
+ tip.copy(a.position).addScaledVector(dv,L+0.04).project(cam);
+ if(tip.z>1){lab.style.display='none';return}
+ const W=view.clientWidth,H=view.clientHeight;
+ lab.textContent=FN[k][0]+' '+F.toFixed(F<10?1:0)+' N';
+ const px=(tip.x+1)/2*W,py=(1-tip.y)/2*H,lw=lab.offsetWidth;
+ lab.style.transform=`translate(${Math.max(4,Math.min(W-lw-4,px-lw/2))}px,${Math.max(4,Math.min(H-24,py-10+(k==='b'?16:k==='t'?-16:0)))}px)`};
 const arrows=()=>{const V=Math.hypot(S.vx,S.vy),sn=Math.sin(S.th),cs=Math.cos(S.th);
  setA('g',S.m*9.81,0,-1,0);
  setA('d',V>0.5?S.D:0,-S.vx,-S.vy,0);
@@ -234,6 +257,8 @@ render3d=(dt)=>{
  att.position.set(S.x,S.y,0);att.rotation.z=Math.PI/2-S.th;
  // ground helpers follow the drone
  grid.position.x=Math.floor(S.x/5)*5;
+ const m0=Math.floor((S.x-150)/100)*100;marks.forEach((m,i)=>{const v=m0+i*100;const on=v>0;m.sp.visible=m.st.visible=on;if(!on)return;
+  m.sp.position.x=m.st.position.x=v;if(m.v!==v)drawMark(m,v)});
  const b0=Math.floor((S.x-150)/50)*50;posts.forEach((p,i)=>{p.position.x=b0+25+Math.floor(i/2)*50;p.position.z=i%2?-8:8});
  // props
  const spin=S.launched;for(const p of props){if(spin)p.g.rotation.x+=p.d*dt*(reduce?4:38);p.disc.visible=spin&&!reduce}
@@ -260,7 +285,7 @@ setSh(true);
 // ---------- main loop ----------
 let last=performance.now(),chT=0;
 const loop=now=>{const dt=Math.min(0.05,(now-last)/1000);last=now;
- tick(dt);ui(dt);render3d(dt);chT+=dt;if(chT>0.1){chT=0;drawChart()}
+ tick(dt);ui(dt);ruler();render3d(dt);chT+=dt;if(chT>0.1){chT=0;drawChart()}
  requestAnimationFrame(loop)};
 requestAnimationFrame(loop);
 }

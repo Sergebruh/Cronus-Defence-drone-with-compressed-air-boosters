@@ -23,10 +23,7 @@ let S=Ph.init({age}),ts=1,acc=0,hist=[],peak=0,boostSpan=null,lastH=-1;
 const RIV=[{kind:'none',name:'Props only',col:'#aab3c2',z:-1.3},{kind:'solid',name:'Solid motor',col:'#ff7a52',z:-2.6}];
 // match: rivals carry ballast up to the Dart's take-off weight, so only the booster differs
 let match=true;
-// distance between the drones: laneGap is the side-by-side spacing, lead is how far ahead of the Dart the rivals start (negative = behind)
-let laneGap=1.5,lead=0;
-const setLanes=()=>{RIV.forEach((r,i)=>{r.z=-laneGap*(i+1);if(r.pd)r.pd.position.set(lead,0.015,r.z)})};setLanes();
-const newRivals=()=>{for(const r of RIV){r.s=Ph.init({age,kind:r.kind,match});r.s.x=lead;r.peak=0}setLanes()};newRivals();
+const newRivals=()=>{for(const r of RIV){r.s=Ph.init({age,kind:r.kind,match});r.peak=0}};newRivals();
 let showRiv=true;
 
 const goB=el('go'),fireB=el('fire');
@@ -41,9 +38,6 @@ const windTxt=k=>{const a=Math.abs(Math.round(k));return a<1?'Calm':a+' km/h '+(
 const setWind=()=>{const k=+windI.value;env.w=k/3.6;windO.textContent=windTxt(k)};
 windI.addEventListener('input',setWind);
 gustB.addEventListener('click',()=>{env.gust=!env.gust;gustB.setAttribute('aria-pressed',env.gust)});
-const gapI=el('gap'),gapO=el('gapo'),leadI=el('lead'),leadO=el('leado');
-gapI.addEventListener('input',()=>{laneGap=+gapI.value;gapO.textContent=laneGap.toFixed(1)+' m apart';setLanes()});
-leadI.addEventListener('input',()=>{lead=+leadI.value;leadO.textContent=lead?'Rivals '+Math.abs(lead)+' m '+(lead>0?'ahead':'behind'):'Level';reset()}); // a new start line restarts the race
 // battery wear restarts the flight with that pack
 document.querySelectorAll('[data-rw]').forEach(b=>b.addEventListener('click',()=>{match=b.dataset.rw==='1';document.querySelectorAll('[data-rw]').forEach(x=>x.setAttribute('aria-pressed',x===b));reset()}));
 document.querySelectorAll('[data-age]').forEach(b=>b.addEventListener('click',()=>{age=+b.dataset.age;document.querySelectorAll('[data-age]').forEach(x=>x.setAttribute('aria-pressed',x===b));reset()}));
@@ -91,11 +85,12 @@ const ui=dt=>{
  el('b-i').textContent=fmt(S.I)+' A';el('b-p').textContent=fmt(S.Pel/1000,1)+' kW';
  el('b-s').textContent=fmt(Math.max(0,S.ocv-S.Vb),1)+' V';el('b-t').textContent=fmt(Math.min(1,S.cut)*100)+'%';
  el('pk').textContent=fmt(peak)+' km/h';el('pk2').textContent=fmt(RIV[0].peak)+' km/h';el('pk3').textContent=fmt(RIV[1].peak)+' km/h';
- // race strip: speed of each drone and the gap to the Dart
- const ahead=RIV.filter(r=>r.s.x>S.x+0.5).length;
- el('rc0v').textContent=fmt(Math.hypot(S.vx,S.vy)*3.6)+' km/h';el('rc0g').textContent=S.launched?['In the lead','2nd of 3','3rd of 3'][ahead]:'Air boost, 1.89 kg';
- RIV.forEach((r,i)=>{const d=r.s.x-S.x;el('rc'+(i+1)+'v').textContent=fmt(Math.hypot(r.s.vx,r.s.vy)*3.6)+' km/h';
-  el('rc'+(i+1)+'g').textContent=!r.s.launched?(i?'Rocket motor, ':'No booster, ')+r.s.m.toFixed(2)+' kg':r.s.dead?'Battery empty':Math.abs(d)<0.5?'Level with the Dart':fmt(Math.abs(d))+' m '+(d>0?'ahead of':'behind')+' the Dart'});
+ // gap tracks: every drone's distance behind whoever leads, as a marker on a rail and in metres
+ const Q=[S,RIV[0].s,RIV[1].s],lx=Math.max(Q[0].x,Q[1].x,Q[2].x),gaps=Q.map(q=>lx-q.x),mgap=Math.max(...gaps);
+ const scale=[50,100,200,400,800,1600,3200].find(v=>v>=mgap*1.1)||3200;el('rsl').textContent=scale+' m back';
+ Q.forEach((q,i)=>{const f=Math.min(1,gaps[i]/scale)*100;el('rt'+i).style.left=(100-f)+'%';el('rf'+i).style.width=f?`calc(${f}% + 8px)`:'0';
+  el('rc'+i+'v').textContent=fmt(Math.hypot(q.vx,q.vy)*3.6)+' km/h';
+  el('rc'+i+'g').textContent=!q.launched?['Air boost, ','No booster, ','Rocket motor, '][i]+q.m.toFixed(2)+' kg':i&&q.dead?'Battery empty':mgap<0.5?'Level':gaps[i]<0.5?'Leading':fmt(gaps[i])+' m back'});
 };
 
 // ---------- distance ruler along the bottom of the view ----------
@@ -270,7 +265,7 @@ for(const r of RIV){const g=att.clone(true);sc.add(g);r.g=g;r.pr=[];
  if(r.kind==='solid'){const bd=g.children[0].children[0];
   const mo=new T.Mesh(cylX(14.5,80),M(0x7a1f14,{roughness:.6}));mo.position.x=505;bd.add(mo);
   r.fl=new T.Mesh(new T.ConeGeometry(26,260,24,1,true).rotateZ(Math.PI/2),flM);r.fl.position.x=545+130;bd.add(r.fl)}
- const pd=new T.Mesh(new T.CircleGeometry(0.45,32).rotateX(-Math.PI/2),pad.material);pd.position.set(lead,0.015,r.z);sc.add(pd);r.pd=pd;
+ const pd=new T.Mesh(new T.CircleGeometry(0.45,32).rotateX(-Math.PI/2),pad.material);pd.position.set(0,0.015,r.z);sc.add(pd);
  r.tag=document.createElement('span');r.tag.style.borderColor=r.col;r.tag.style.color=r.col;el('fl').appendChild(r.tag)}
 // when the camera is far away, a ring in each drone's colour keeps it findable
 const ringTex=c=>{const cv2=document.createElement('canvas');cv2.width=cv2.height=64;const g=cv2.getContext('2d');g.strokeStyle=c;g.lineWidth=6;g.beginPath();g.arc(32,32,26,0,6.3);g.stroke();return new T.CanvasTexture(cv2)};
@@ -352,9 +347,9 @@ render3d=(dt)=>{
  if(camMode==='free'){cam.position.add(v3.copy(att.position).sub(lastP));ctl.target.add(v3);ctl.update()}
  else if(camMode==='race'){ // wide view that keeps all three drones in frame
   let x0=S.x,x1=S.x,ys=S.y;for(const r of RIV){x0=Math.min(x0,r.s.x);x1=Math.max(x1,r.s.x);ys+=r.s.y}
-  const asp=view.clientWidth/view.clientHeight,want=Math.max(5,(x1-x0)*1.35/(0.728*asp)+3.5,laneGap*2.4+1.5);
+  const asp=view.clientWidth/view.clientHeight,want=Math.max(5,(x1-x0)*1.35/(0.728*asp)+3.5);
   camD+=(want-camD)*Math.min(1,dt*(first?99:2.5));first=false;
-  const cxm=(x0+x1)/2,cym=ys/3;cam.position.set(cxm-0.15*camD,Math.max(0.3,cym+0.42*camD),0.9*camD-laneGap);cam.lookAt(cxm,cym,-laneGap);airC[0]=cxm;airC[1]=cym;airD=camD}
+  const cxm=(x0+x1)/2,cym=ys/3;cam.position.set(cxm-0.15*camD,Math.max(0.3,cym+0.42*camD),0.9*camD-1.3);cam.lookAt(cxm,cym,-1.3);airC[0]=cxm;airC[1]=cym;airD=camD}
  else{const off=OFF[camMode];if(!S.launched&&camMode==='chase')tgt.set(-1.4,0.4,1.1);else tgt.copy(off);
   if(first){camPos.copy(tgt);first=false}
   camPos.lerp(tgt,Math.min(1,dt*3));

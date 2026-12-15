@@ -119,7 +119,7 @@ const hardware=st=>{
 };
 
 // ---------- labels (screen space) ----------
-const pill=(wx,wy,text,dx,dy,col)=>{const ax=SX(wx),ay=SY(wy);cx.font='600 13px Barlow,system-ui,sans-serif';const tw=cx.measureText(text).width+12;
+const pill=(wx,wy,text,dx,dy,col)=>{const ax=SX(wx),ay=SY(wy);cx.font='600 13px Jost,system-ui,sans-serif';const tw=cx.measureText(text).width+12;
  let lx=Math.max(6,Math.min(W-tw-6,ax+dx-tw/2)),ly=Math.max(6,Math.min(Hh-28,ay+dy-11));
  if(dx||dy){cx.strokeStyle='#ffffff80';cx.lineWidth=1;cx.beginPath();cx.moveTo(ax,ay);cx.lineTo(lx+tw/2,ly+11);cx.stroke();cx.fillStyle='#fff';cx.beginPath();cx.arc(ax,ay,2.5,0,6.3);cx.fill()}
  cx.fillStyle='#0a090ce6';rr(lx,ly,tw,22,3);cx.fill();cx.fillStyle=col||C.ink;cx.textBaseline='middle';cx.fillText(text,lx+6,ly+11.5)};
@@ -152,13 +152,13 @@ const labels=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,small=W<640;
  // temperature key
  const kx=10,ky=Hh-22,kw=Math.min(150,W*0.3);const g=cx.createLinearGradient(kx,0,kx+kw,0);TC.forEach((c,i)=>g.addColorStop(1-i/44,c));
  cx.fillStyle='#0a090ccc';cx.fillRect(kx-4,ky-16,kw+8,34);cx.fillStyle=g;cx.fillRect(kx,ky,kw,6);
- cx.fillStyle=C.mut;cx.font='12px Barlow,system-ui,sans-serif';cx.textBaseline='alphabetic';cx.fillText('20 °C',kx,ky-4);const tt='-190 °C';cx.fillText(tt,kx+kw-cx.measureText(tt).width,ky-4)};
+ cx.fillStyle=C.mut;cx.font='12px Jost,system-ui,sans-serif';cx.textBaseline='alphabetic';cx.fillText('20 °C',kx,ky-4);const tt='-190 °C';cx.fillText(tt,kx+kw-cx.measureText(tt).width,ky-4)};
 
 // ---------- small time charts ----------
 const charts=[[el('g1'),[['Pt',1e-5,C.air],['Pc',1e-5,C.ink]],0,320,[0,100,200,300]],[el('g2'),[['Fb',1,C.air]],0,60,[0,20,40,60]],[el('g3'),[['Tt',1,'#ffb347',-273.15]],-180,40,[-150,-100,-50,0]]];
 const drawCharts=()=>{for(const[c,series,y0,y1,ticks]of charts){const w=c.clientWidth,h=c.clientHeight;if(!w)continue;
  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
- const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);g.font='12px Barlow,system-ui,sans-serif';
+ const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);g.font='12px Jost,system-ui,sans-serif';
  const L=34,B=18,T=6,R=8,X=t=>L+(w-L-R)*Math.max(0,t)/TEND,Y=v=>T+(h-T-B)*(1-(v-y0)/(y1-y0));
  g.strokeStyle='#2b2731';g.fillStyle='#a69f94';g.lineWidth=1;
  for(const v of ticks){g.beginPath();g.moveTo(L,Y(v));g.lineTo(w-R,Y(v));g.stroke();g.fillText(v,4,Y(v)+4)}

@@ -103,7 +103,7 @@ const ruler=()=>{const W=ru.clientWidth,span=W<600?300:600,m0=Math.floor((S.x-sp
 // ---------- charts: speed, and battery voltage ----------
 const prep=c=>{const dpr=Math.min(devicePixelRatio,2),W=c.clientWidth,H=c.clientHeight;
  if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
- const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.font='13px Barlow,sans-serif';return[x,W,H]};
+ const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.font='13px Jost,sans-serif';return[x,W,H]};
 const ch=el('ch'),bch=el('bch');
 const drawChart=()=>{
  if(!ch.clientWidth)return;
@@ -169,9 +169,9 @@ const marks=[];for(let i=0;i<7;i++){
  const st=new T.Mesh(new T.PlaneGeometry(0.5,24).rotateX(-Math.PI/2),stripeM);st.position.y=0.03;sc.add(st);
  marks.push({cvs,tx,sp,st,v:null})}
 const drawMark=(m,v)=>{const c=m.cvs.getContext('2d');c.clearRect(0,0,256,96);c.fillStyle='#0a090ccc';c.fillRect(0,0,256,96);c.fillStyle='#f3ede2';c.fillRect(0,0,256,6);
- c.font='600 64px "Barlow Condensed",Barlow,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(v+' m',128,54);m.tx.needsUpdate=true;m.v=v};
+ c.font='600 54px Jost,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(v+' m',128,54);m.tx.needsUpdate=true;m.v=v};
 // signs and charts are drawn on canvases, so draw them again once the web fonts have loaded
-if(document.fonts&&document.fonts.load)Promise.all([document.fonts.load('600 64px "Barlow Condensed"'),document.fonts.load('13px Barlow')]).then(()=>{marks.forEach(m=>{m.v=null});drawChart()}).catch(()=>{});
+if(document.fonts&&document.fonts.load)Promise.all([document.fonts.load('600 54px Jost'),document.fonts.load('13px Jost')]).then(()=>{marks.forEach(m=>{m.v=null});drawChart()}).catch(()=>{});
 const postM=new T.MeshStandardMaterial({color:0xff7a52,emissive:0x802a14,emissiveIntensity:.6});
 const posts=[];for(let i=0;i<16;i++){const p=new T.Mesh(new T.CylinderGeometry(0.15,0.15,6,10),postM);p.position.y=3;sc.add(p);posts.push(p)}
 

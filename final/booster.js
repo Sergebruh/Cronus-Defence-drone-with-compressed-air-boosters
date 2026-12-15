@@ -18,6 +18,11 @@ const DT=0.005,T0=-0.3,H=[];
 const TEND=H[H.length-1].t;
 const at=t=>H[Math.max(0,Math.min(H.length-1,Math.round((t-T0)/DT)))];
 const MD0=H.find(h=>h.valve>=1).md;
+// the same blow-down flown by the flight physics: a 10 s cruise on the props, then the valve opens at t = 0
+const FL=[];let X0=0;{const s=Ph.init({}),env={w:0,gust:false};s.launched=true;
+ for(let k=0;k<Math.round((10+T0)*1000);k++)Ph.step(s,0.001,env);X0=s.x;
+ for(let i=0;i<H.length;i++){if(H[i].t>=0)s.fired=true;for(let k=0;k<5;k++)Ph.step(s,0.001,env);FL.push(Math.hypot(s.vx,s.vy))}}
+const V0=FL[0],vAt=t=>FL[Math.max(0,Math.min(FL.length-1,Math.round((t-T0)/DT)))];
 
 // ---------- flow path: half-height of the passage along x (drawing units) ----------
 const HT=[[282,10],[326,10],[330,28],[346,28],[351,4.5],[431,4.5],[434,30],[439,30],[444,10],[486,10],[487,9],[537,9],[538,10],[600,10],[645,5.5],[651,5.5],[740,12],[1000,34],[1100,40]];
@@ -46,19 +51,23 @@ const fill=()=>{nT=0;nF=0;for(let i=0;i<N0;i++)addTank();
 
 // ---------- playback state ----------
 let tD=T0,playing=false,speed=0.2,stage='all',gap=0,flow=0;
+// fly eases to 1 in the in-flight view; pull is when the camera leaves the drone after the valve opens; goff is metres flown
+let fly=0,pull=0,goff=X0,spin=0;
 const fireB=el('bfire'),tl=el('btl'),timeL=el('btime');
 const setBtn=()=>{fireB.textContent=tD>=TEND?'Refill and fire again':playing?'Pause':tD<=0?'Open the valve':'Resume'};
-const refill=()=>{tD=T0;playing=false;fill();setBtn()};
-fireB.addEventListener('click',()=>{if(tD>=TEND){refill();tD=0;playing=true}else if(playing)playing=false;else{tD=Math.max(tD,0);playing=true}setBtn()});
+const refill=()=>{tD=T0;playing=false;goff=X0;fill();setBtn()};
+fireB.addEventListener('click',()=>{const fresh=!playing&&(tD<=0||tD>=TEND);
+ if(tD>=TEND){refill();tD=0;playing=true}else if(playing)playing=false;else{tD=Math.max(tD,0);playing=true}setBtn();
+ pull=fresh&&stage!=='flight'?performance.now()+(speed>=1?350:900):0});
 el('brst').addEventListener('click',refill);
 tl.addEventListener('input',()=>{tD=T0+(TEND-T0)*tl.value/1000;setBtn()});
 document.querySelectorAll('[data-bs]').forEach(b=>b.addEventListener('click',()=>{speed=+b.dataset.bs;document.querySelectorAll('[data-bs]').forEach(q=>q.setAttribute('aria-pressed',q===b))}));
 const setStage=s=>{stage=s;document.querySelectorAll('[data-st]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.st===s));
  document.querySelectorAll('#bcap [data-c]').forEach(d=>d.hidden=d.dataset.c!==s)};
-document.querySelectorAll('[data-st]').forEach(b=>b.addEventListener('click',()=>setStage(b.dataset.st)));
+document.querySelectorAll('[data-st]').forEach(b=>b.addEventListener('click',()=>{pull=0;setStage(b.dataset.st)}));
 
 // ---------- camera ----------
-const VIEWS={all:[490,-6,1060,170],tank:[150,0,340,150],reg:[386,0,150,112],valve:[512,-16,140,130],nozzle:[672,0,190,84],jet:[850,-4,330,120]};
+const VIEWS={flight:[400,110,2300,1000],all:[490,-6,1060,170],tank:[150,0,340,150],reg:[386,0,150,112],valve:[512,-16,140,130],nozzle:[672,0,190,84],jet:[850,-4,330,120]};
 const cam={x:490,y:-6,s:1};let W=0,Hh=0,dpr=1;
 const size=()=>{W=bv.clientWidth;Hh=bv.clientHeight;dpr=Math.min(devicePixelRatio||1,2);cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr)};
 const ro=new ResizeObserver(size);ro.observe(bv);
@@ -118,12 +127,67 @@ const hardware=st=>{
   cx.beginPath();cx.moveTo(x0,-40);cx.lineTo(x0-L+8,-40);cx.stroke();cx.beginPath();cx.moveTo(x0-L,-40);cx.lineTo(x0-L+12,-47);cx.lineTo(x0-L+12,-33);cx.closePath();cx.fill()}
 };
 
+const f0=v=>v.toFixed(0),f1=v=>v.toFixed(1);
+// ---------- in flight: the open plain behind the drone (screen space) ----------
+// A side-on chase view. The ground is a 5 m grid in perspective; posts stand every 50 m and signs every 100 m, as in the flight sim.
+const STK=[];for(let i=0;i<70;i++)STK.push([Math.random(),Math.random(),0.3+0.7*Math.random()]);
+const plain=(v,sdt)=>{const hz=Hh*0.6,G=Hh-hz,vx=W*0.5,z0=4,kb=Math.max(40,W/14);
+ let g=cx.createLinearGradient(0,0,0,hz);g.addColorStop(0,'#05060a');g.addColorStop(1,'#0e1526');cx.fillStyle=g;cx.fillRect(0,0,W,hz);
+ g=cx.createLinearGradient(0,hz,0,Hh);g.addColorStop(0,'#111829');g.addColorStop(1,'#07080d');cx.fillStyle=g;cx.fillRect(0,hz,W,G);
+ cx.lineWidth=1;
+ for(let k=0;k<14;k++){const y=hz+G*z0/(z0+5*k);cx.strokeStyle=`rgba(74,92,140,${(0.55*(1-k/14)).toFixed(2)})`;cx.beginPath();cx.moveTo(0,y);cx.lineTo(W,y);cx.stroke()}
+ const ph=goff%5;
+ for(let j=-31;j<=31;j++){const d=j*5+ph,a=0.5*(1-Math.abs(d)/160);if(a<=0)continue;const xb=vx+d*kb;
+  cx.strokeStyle=`rgba(74,92,140,${a.toFixed(2)})`;cx.beginPath();cx.moveTo(vx+(xb-vx)*0.07,hz+G*0.07);cx.lineTo(xb,Hh);cx.stroke()}
+ // posts every 50 m, 26 m away
+ let sp=z0/26,by=hz+G*sp,km=kb*sp;cx.fillStyle='#b83a22';
+ for(let m=-6;m<=6;m++){const gp=(Math.floor(goff/50)+m)*50+25,x=vx-(gp-goff)*km;if(x<-4||x>W+4)continue;cx.fillRect(x-1.5,by-3.2*km,3,3.2*km)}
+ // distance signs every 100 m, 40 m away
+ sp=z0/40;by=hz+G*sp;km=kb*sp;cx.font='600 13px Jost,system-ui,sans-serif';cx.textBaseline='middle';
+ for(let m=-4;m<=4;m++){const gp=(Math.floor(goff/100)+m)*100,x=vx-(gp-goff)*km;if(gp<=0||x<-60||x>W+60)continue;
+  const t=gp+' m',tw=cx.measureText(t).width+14;cx.fillStyle='#3d4352';cx.fillRect(x-0.75,by-22,1.5,22);
+  cx.fillStyle='#070608e6';cx.fillRect(x-tw/2,by-44,tw,22);cx.fillStyle='#a67c33';cx.fillRect(x-tw/2,by-44,tw,2);cx.fillText(t,x-tw/2+7,by-32)}
+ // air rushing past
+ if(!reduce){cx.lineWidth=1.2;for(const q of STK){const pps=v*kb*0.35*q[2];q[0]+=pps*sdt/W;if(q[0]>1.15){q[0]-=1.3;q[1]=Math.random()}
+  const L=Math.max(3,Math.min(170,pps*speed*0.07)),x=q[0]*W,y=q[1]*Hh;cx.strokeStyle=`rgba(63,134,208,${(0.55*q[2]).toFixed(2)})`;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x-L,y);cx.stroke()}}};
+
+// ---------- in flight: the outside of the drone, drawn over the cutaway (world units) ----------
+const bodyPath=()=>{cx.beginPath();cx.moveTo(-190,0);cx.bezierCurveTo(-172,-54,-92,-86,-10,-86);cx.lineTo(520,-86);cx.bezierCurveTo(604,-86,662,-50,712,-30);
+ cx.lineTo(712,30);cx.bezierCurveTo(662,50,604,86,520,86);cx.lineTo(-10,86);cx.bezierCurveTo(-92,86,-172,54,-190,0);cx.closePath()};
+const exterior=(st,a)=>{const k=Math.min(1,st.Fb/52);cx.globalAlpha=a;
+ // long plume behind the tail
+ if(k>0.01){const g=cx.createLinearGradient(740,0,1750,0);g.addColorStop(0,`rgba(47,143,230,${(0.6*k).toFixed(3)})`);g.addColorStop(1,'rgba(47,143,230,0)');
+  cx.fillStyle=g;cx.beginPath();cx.moveTo(740,-13);cx.lineTo(1750,-96);cx.lineTo(1750,96);cx.lineTo(740,13);cx.closePath();cx.fill()}
+ // tail legs with their feet
+ cx.lineCap='round';cx.strokeStyle='#1c212b';cx.lineWidth=9;
+ for(const q of[-1,1]){cx.beginPath();cx.moveTo(585,q*52);cx.lineTo(800,q*118);cx.stroke()}
+ cx.fillStyle='#b83a22';for(const q of[-1,1]){cx.beginPath();cx.arc(803,q*119,11,0,6.3);cx.fill()}
+ // motor arms, motors and spinning props at the front
+ for(const q of[-1,1]){cx.strokeStyle='#1c212b';cx.lineWidth=13;cx.beginPath();cx.moveTo(88,q*70);cx.lineTo(88,q*170);cx.stroke();
+  box(60,q*170-17,58,34,'#2a303d');box(40,q*170-5,22,10,'#4f586a');
+  cx.fillStyle='rgba(111,134,184,0.15)';cx.strokeStyle='rgba(111,134,184,0.4)';cx.lineWidth=1.5;cx.beginPath();cx.ellipse(34,q*170,11,150,0,0,6.3);cx.fill();cx.stroke();
+  const bl=150*Math.abs(Math.cos(spin+q));cx.strokeStyle='#0c0e14';cx.lineWidth=6;cx.beginPath();cx.moveTo(34,q*170-bl);cx.lineTo(34,q*170+bl);cx.stroke()}
+ cx.lineCap='butt';
+ // body shell
+ const g=cx.createLinearGradient(0,-86,0,86);g.addColorStop(0,'#3d4f78');g.addColorStop(0.45,'#2a3757');g.addColorStop(1,'#151c2e');
+ bodyPath();cx.fillStyle=g;cx.fill();cx.strokeStyle='#52648f';cx.lineWidth=2;cx.stroke();
+ cx.save();bodyPath();cx.clip();box(-74,-90,10,180,'#a82a1e');box(548,-90,10,180,'#a82a1e');cx.restore();
+ box(236,-4,190,8,'#0e1220');box(236,-4,190,1.6,'#52648f');
+ cx.fillStyle='#07080c';cx.strokeStyle='#a67c33';cx.lineWidth=2.5;cx.beginPath();cx.arc(-176,0,9,0,6.3);cx.fill();cx.stroke();
+ cx.globalAlpha=1};
+// speed readout in the corner of the in-flight view
+const hud=(st,v,a)=>{cx.globalAlpha=a;const big=W<640?38:54,y=18+big*0.8;cx.textBaseline='alphabetic';cx.fillStyle=C.ink;
+ cx.font=`600 ${big}px "Bodoni Moda",Didot,Georgia,serif`;const t=f0(v*3.6);cx.fillText(t,16,y);const w=cx.measureText(t).width;
+ cx.font=`500 ${Math.round(big*0.36)}px Jost,system-ui,sans-serif`;cx.fillStyle=C.mut;cx.fillText('km/h',16+w+7,y);
+ const dv=(v-V0)*3.6;cx.font='600 14px Jost,system-ui,sans-serif';cx.fillStyle=C.air;
+ cx.fillText(tD<=0?'Cruising on its props':(dv>=0?'+':'')+f0(dv)+' km/h from the boost',16,y+22);cx.globalAlpha=1;
+ if(st.Fb>1)pill(736,-30,'Thrust '+f0(st.Fb)+' N',0,-34,C.air)};
+
 // ---------- labels (screen space) ----------
 const pill=(wx,wy,text,dx,dy,col)=>{const ax=SX(wx),ay=SY(wy);cx.font='600 13px Jost,system-ui,sans-serif';const tw=cx.measureText(text).width+12;
  let lx=Math.max(6,Math.min(W-tw-6,ax+dx-tw/2)),ly=Math.max(6,Math.min(Hh-28,ay+dy-11));
  if(dx||dy){cx.strokeStyle='#b5ab9b80';cx.lineWidth=1;cx.beginPath();cx.moveTo(ax,ay);cx.lineTo(lx+tw/2,ly+11);cx.stroke();cx.fillStyle='#b5ab9b';cx.beginPath();cx.arc(ax,ay,2.5,0,6.3);cx.fill()}
  cx.fillStyle='#070608e6';rr(lx,ly,tw,22,3);cx.fill();cx.fillStyle=col||C.ink;cx.textBaseline='middle';cx.fillText(text,lx+6,ly+11.5)};
-const f0=v=>v.toFixed(0),f1=v=>v.toFixed(1);
 const labels=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,small=W<640;
  const pe=pc*EXIT.Pr,ps=pc*0.528,us=Math.sqrt(ga*Rg*st.Tt/1.2),te=st.Tt*EXIT.Tr-273.15,on=st.md>0;
  if(stage==='all'){
@@ -149,6 +213,7 @@ const labels=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,small=W<640;
  else if(stage==='jet'){
   pill(800,0,'Shock diamonds',0,-56);pill(900,10,on?'Jet · '+f0(st.ve)+' m/s · '+f0(te)+' °C':'No flow',0,52);
   if(st.Fb>1)pill(800,-52,'Thrust on the drone '+f0(st.Fb)+' N',0,-14,C.air)}
+ if(stage==='flight')return;
  // temperature key
  const kx=10,ky=Hh-22,kw=Math.min(150,W*0.3);const g=cx.createLinearGradient(kx,0,kx+kw,0);TC.forEach((c,i)=>g.addColorStop(1-i/44,c));
  cx.fillStyle='#070608cc';cx.fillRect(kx-4,ky-16,kw+8,34);cx.fillStyle=g;cx.fillRect(kx,ky,kw,6);
@@ -176,6 +241,7 @@ const readouts=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,on=st.md>0;
  text('c-tt',f0(st.Tt-273.15)+' °C');text('c-gap',gap<0.15?'closed':f0(gap/7*100)+'% open');
  text('c-md',f0((on?st.md:MD0)*1000)+' g/s');text('c-p0',f0(pc));text('c-pe',f1(pc*EXIT.Pr));text('c-te',f0(st.Tt*EXIT.Tr-273.15)+' °C');
  text('c-f',(st.md).toFixed(3)+' kg/s × '+f0(st.ve)+' m/s = '+f0(st.Fb)+' N');
+ const vf=vAt(tD),dvf=(vf-V0)*3.6;text('c-v',f0(vf*3.6)+' km/h');text('c-dv',(dvf>=0?'+':'')+f0(dvf)+' km/h');
  text('btime',(tD<0?'Ready':tD.toFixed(2)+' s')+(tD>=TEND?' · empty':''));
  if(document.activeElement!==tl)tl.value=Math.round((tD-T0)/(TEND-T0)*1000)};
 
@@ -184,6 +250,7 @@ let last=performance.now(),frame=0;
 const loop=now=>{requestAnimationFrame(loop);
  const wdt=Math.min(0.05,(now-last)/1000);last=now;
  if(window.DART_TAB!=='booster'||!W)return;
+ if(pull&&now>=pull){pull=0;if(playing)setStage('flight')}
  if(playing){tD+=wdt*speed;if(tD>=TEND){tD=TEND;playing=false;setBtn()}}
  const st=at(tD),dts=playing?wdt*speed:0;
  // regulator opening and flow factor
@@ -214,10 +281,15 @@ const loop=now=>{requestAnimationFrame(loop);
   if(x>1060){nF--;fx[i]=fx[nF];fe[i]=fe[nF]}else fx[i]=x}
 
  // camera
- const V=VIEWS[stage],ts=Math.min(W/V[2],Hh/V[3]),kc=reduce?1:Math.min(1,wdt*5);
- cam.x+=(V[0]-cam.x)*kc;cam.y+=(V[1]-cam.y)*kc;cam.s+=(ts-cam.s)*kc;
+ // the camera eases in log scale; it moves slower on the way out of the drone and back in
+ const inF=stage==='flight';fly+=((inF?1:0)-fly)*(reduce?1:Math.min(1,wdt*2.6));if(fly<0.002&&!inF)fly=0;
+ const V=VIEWS[stage],ts=Math.min(W/V[2],Hh/V[3]),kc=reduce?1:Math.min(1,wdt*(inF||fly>0.05?2.6:5));
+ cam.x+=(V[0]-cam.x)*kc;cam.y+=(V[1]-cam.y)*kc;cam.s*=Math.pow(ts/cam.s,kc);
+ const vF=vAt(tD),sdt=wdt*speed*(reduce?0.15:1),fa=fly*fly*(3-2*fly);
+ if(fly>0){goff+=vF*sdt;spin+=wdt*(reduce?3:34)}
  // draw
  cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#0a0d13';cx.fillRect(0,0,W,Hh);
+ if(fa>0){cx.globalAlpha=fa;plain(vF,sdt);cx.globalAlpha=1}
  cx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(W/2-cam.x*cam.s),dpr*(Hh/2-cam.y*cam.s));
  hardware(st);
  cx.setTransform(dpr,0,0,dpr,0,0);
@@ -235,7 +307,9 @@ const loop=now=>{requestAnimationFrame(loop);
   const len=Math.min(70,u*fdt*cam.s);
   if(len>ps*1.5)cx.fillRect(sx-len,SY(y)-hp,len,ps);else cx.fillRect(sx-hp,SY(y)-hp,ps,ps);
   if(al<1)cx.globalAlpha=1}
+ if(fa>0){cx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(W/2-cam.x*cam.s),dpr*(Hh/2-cam.y*cam.s));exterior(st,0.9*fa);cx.setTransform(dpr,0,0,dpr,0,0)}
  labels(st);
+ if(inF&&fly>0.5)hud(st,vF,(fly-0.5)*2);
  if(frame++%3===0){readouts(st);drawCharts()}
 };
 setStage('all');fill();setBtn();

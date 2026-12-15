@@ -246,12 +246,12 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bor
 <p>Each dot is a bundle of air. Colour shows temperature.</p>
 </div>
 <div class="stages" role="group" aria-label="Zoom to a part">
-<button data-st="all" aria-pressed="true">Whole system</button><button data-st="tank">1 Tank</button><button data-st="reg">2 Regulator</button><button data-st="valve">3 Valve</button><button data-st="nozzle">4 Nozzle</button><button data-st="jet">5 Jet</button>
+<button data-st="all" aria-pressed="true">Whole system</button><button data-st="tank">1 Tank</button><button data-st="reg">2 Regulator</button><button data-st="valve">3 Valve</button><button data-st="nozzle">4 Nozzle</button><button data-st="jet">5 Jet</button><button data-st="flight">6 In flight</button>
 </div>
 <div id="bv"><canvas id="bc" role="img" aria-label="Animated cutaway of the tank, regulator, ball valve, nozzle and jet."></canvas></div>
 <div class="play">
 <button id="bfire">Open the valve</button><button id="brst">Refill</button>
-<div class="seg" role="group" aria-label="Playback speed"><span>Slow motion</span><button data-bs="0.2" aria-pressed="true">⅕×</button><button data-bs="0.05">1/20×</button><button data-bs="0.01">1/100×</button></div>
+<div class="seg" role="group" aria-label="Playback speed"><span>Speed</span><button data-bs="1">1×</button><button data-bs="0.2" aria-pressed="true">⅕×</button><button data-bs="0.05">1/20×</button><button data-bs="0.01">1/100×</button></div>
 <input type="range" id="btl" min="0" max="1000" value="0" aria-label="Time in the blow-down"><span id="btime">0.00 s</span>
 </div>
 <div class="stg" id="bstg">
@@ -269,6 +269,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bor
 <div data-c="valve" hidden><h3>3 Ball valve</h3><p>A servo turns the ball a quarter turn in about 0.1 s. Its hole is as wide as the pipe, so the nozzle throat alone sets the flow.</p></div>
 <div data-c="nozzle" hidden><h3>4 Nozzle</h3><p>The 3.5 mm throat chokes the flow at <b id="c-md">0 g/s</b>. The cone then drops the pressure from <b id="c-p0">40</b> bar to <b id="c-pe">1.0</b> bar and pushes the air to about Mach 3, at about <b id="c-te">-170 °C</b>.</p></div>
 <div data-c="jet" hidden><h3>5 Jet</h3><p><b>Thrust = air flow × jet speed</b> = <b id="c-f">0 kg/s × 0 m/s = 0 N</b>. About 135 N·s over the whole tank.</p></div>
+<div data-c="flight" hidden><h3>6 In flight</h3><p>The same blow-down in the air, fired from a 275 km/h cruise. Cronus is now at <b id="c-v">275 km/h</b>, <b id="c-dv">+0 km/h</b> from the boost.</p></div>
 </div>
 <div class="g3">
 <div><h3>Pressure, bar</h3><canvas id="g1"></canvas><div class="key"><span><i style="background:var(--air)"></i>Tank</span><span><i style="background:var(--ink)"></i>After regulator</span></div></div>

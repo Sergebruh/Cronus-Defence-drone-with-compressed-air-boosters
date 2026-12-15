@@ -7,7 +7,7 @@ A small, fast drone (about 1.9 kg, four 7 in props) with a 0.8 L, 310 bar high-p
 | Folder | What's in it |
 | --- | --- |
 | `concept/` | The original design page: feasibility, the Dart concept and the first speed simulation (`sim.js`). |
-| `data/` | Simulation results: `sim-race.mp4` (race video of props-only vs boosted) and `sim-chart.png` (speed chart). |
+| `data/` | Simulation results: `sim-race.mp4` (race video of props-only vs boosted), `sim-chart.png` (speed chart) and `final-sim-boost-3s.mp4` (a recorded flight in the Final sim, air boost fired 3 s after launch, peaking near 350 km/h). |
 | `production/` | Build plan: an interactive 3D model with a label and rough cost on every part (`m3d.js`). |
 | `final/` | Combined design and physics sim with a boost button. `phys.js` is the flight physics (thrust, drag, gravity, wind, battery sag over the flight, tank blowdown), `final.js` is the 3D scene, air-path diagram and chart, and `booster.js` is the animated deep dive into the compressed-air booster. |
 

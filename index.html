@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dart: compressed-air boosted drone</title>
+<meta name="description" content="Design and physics simulation of a 1.9 kg racing drone with a 310 bar compressed-air boost. Props alone ~280 km/h, boosted ~390 km/h (simulated).">
+<meta property="og:title" content="Dart: compressed-air boosted drone">
+<meta property="og:description" content="Design and physics simulation of a 1.9 kg drone with a 310 bar air boost. Props ~280 km/h, boosted ~390 km/h (simulated).">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sergebruh.github.io/dart-boost-drone/">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://sergebruh.github.io/dart-boost-drone/linkedin-card.png">
+<style>
+  :root { --bg:#0b0e13; --panel:#121720; --line:#1f2733; --text:#e6ebf2; --mute:#8a96a8; --air:#7cc8ff; --hot:#ff8a3d; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:48px 20px 40px; }
+  h1 { font-size:clamp(30px,5vw,46px); letter-spacing:-.02em; line-height:1.1; }
+  h1 span { color:var(--air); }
+  .lede { color:var(--mute); margin-top:12px; max-width:640px; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:10px; overflow:hidden; margin:28px 0; }
+  .stat { background:var(--panel); padding:14px 16px; }
+  .stat b { display:block; font-size:24px; }
+  .stat small { color:var(--mute); }
+  .stat.boost b { color:var(--hot); }
+  video { width:100%; display:block; border:1px solid var(--line); border-radius:10px; background:#000; }
+  .links { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:24px; }
+  .links a { display:block; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; color:var(--text); text-decoration:none; }
+  .links a:hover { border-color:var(--air); }
+  .links a b { color:var(--air); }
+  .links a small { display:block; color:var(--mute); margin-top:4px; }
+  footer { color:var(--mute); font-size:13px; margin-top:28px; }
+  @media (max-width:640px) { .stats { grid-template-columns:repeat(2,1fr); } .links { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dart: a drone with a <span>compressed-air</span> boost</h1>
+  <p class="lede">A 1.9 kg, four-prop racing drone carrying a 0.8 L tank of 310 bar air. A tail nozzle fires the air for a few seconds of extra thrust. Designed and simulated from first principles: thrust, drag, gravity, wind, battery sag and tank blow-down.</p>
+
+  <div class="stats">
+    <div class="stat"><b>~280 km/h</b><small>props only</small></div>
+    <div class="stat boost"><b>~390 km/h</b><small>with air boost</small></div>
+    <div class="stat"><b>~3.5 s</b><small>boost burn</small></div>
+    <div class="stat"><b>1.89 kg</b><small>built mass</small></div>
+  </div>
+
+  <video src="data/sim-race.mp4" autoplay muted loop playsinline controls></video>
+
+  <div class="links">
+    <a href="final/"><b>Interactive sim</b><small>Fly it, fire the boost, tweak wind and battery</small></a>
+    <a href="production/"><b>3D build model</b><small>Every part labelled with a rough cost</small></a>
+    <a href="concept/"><b>Concept and maths</b><small>Feasibility and the first speed model</small></a>
+  </div>
+
+  <footer>Design and simulation only. Not yet built or flown. Speeds are simulated, not measured.</footer>
+</main>
+</body>
+</html>

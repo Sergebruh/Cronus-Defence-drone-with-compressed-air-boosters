@@ -282,7 +282,7 @@ const rivals=dt=>{for(const r of RIV){const q=r.s;r.g.visible=showRiv;r.g.positi
   const far=cam.position.distanceTo(r.g.position),ro=Math.max(0,Math.min(1,(far-9)/8));r.ring.visible=showRiv&&ro>0;r.ring.material.opacity=ro;r.ring.position.set(q.x,q.y,r.z);
   placeTag(r.tag,q.x,q.y,r.z,r.name+' '+fmt(Math.hypot(q.vx,q.vy)*3.6)+' km/h',showRiv)}
  const fo=Math.max(0,Math.min(1,(cam.position.distanceTo(att.position)-9)/8));dartRing.visible=fo>0;dartRing.material.opacity=fo;dartRing.position.copy(att.position);
- placeTag(dartTag,S.x,S.y,0,'Dart '+fmt(Math.hypot(S.vx,S.vy)*3.6)+' km/h',farCam)};
+ placeTag(dartTag,S.x,S.y,0,'Cronus '+fmt(Math.hypot(S.vx,S.vy)*3.6)+' km/h',farCam)};
 
 // force arrows (world frame, from the centre of mass)
 const AR={};const mkA=(k,c)=>{const a=new T.ArrowHelper(new T.Vector3(0,1,0),new T.Vector3(),1,c,0.08,0.05);

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boost drone design and simulation</title>
+<meta name="claude:search" content="An engineering datasheet for a fast quadcopter with a compressed-air or solid-motor boost pod, plus an interactive physics simulation. Sliders set mass, prop thrust, drag, tank pressure and nozzle size, and a chart shows speed over time with and without boost. Includes a labelled side and top drawing, a propulsion comparison and a mass budget.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0b10,#e9ecf6);--mut:light-dark(#555b6e,#9aa3bd);--pale:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dbef,#262e48);--co:#1240e0;--hot:light-dark(#e2452b,#ff6a4d);--sol:light-dark(#8a5a00,#f0b23c);--base:light-dark(#7a8199,#7d86a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,5vw,48px)}h2{font-size:clamp(22px,3vw,30px);margin-bottom:12px}h3{font-size:18px;margin-bottom:6px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--co);color:#fff;padding:28px 0 24px}
+header p{max-width:70ch;margin:12px 0 0;color:#dfe6ff;font-size:17px}
+section{padding:36px 0;border-bottom:1px solid var(--line)}
+.pale{background:var(--pale)}
+p{max-width:70ch}
+.sim{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.sim{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:16px}
+#chart{width:100%;height:340px;display:block}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:14px}
+.stats div{background:var(--bg);padding:10px 12px}.stats b{display:block;font:600 26px/1.1 "Space Grotesk",sans-serif}.stats span{font-size:13px;color:var(--mut)}
+.stats .hot b{color:var(--hot)}
+label{display:block;font-size:14px;margin:10px 0 2px}label output{float:right;font-weight:600}
+input[type=range]{width:100%;height:28px;accent-color:var(--co)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--co);background:transparent;color:var(--ink);border-radius:4px;cursor:pointer}
+button[aria-pressed=true],button.pri{background:var(--co);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.track{position:relative;height:56px;margin-top:14px;background:linear-gradient(var(--line),var(--line)) 0 50%/100% 2px no-repeat}
+#dart{position:absolute;top:8px;left:0;width:84px;height:40px;transform:translateX(-50%)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;margin-top:6px}.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.bars div.row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:12px;align-items:center;margin:8px 0}
+.bar{height:22px;background:var(--co);border-radius:2px;color:#fff;font-size:13px;padding:0 6px;line-height:22px;white-space:nowrap}
+.bar.hot{background:var(--hot)}
+@media(max-width:600px){.bars div.row{grid-template-columns:minmax(0,1fr)}}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600}
+td.n{text-align:right;white-space:nowrap}
+svg text{font:13px Inter,sans-serif;fill:var(--ink)}
+.small{font-size:13px;color:var(--mut)}
+ul{padding-left:20px;max-width:72ch}li{margin:4px 0}
+a{color:var(--co)}:root[data-theme=dark] a{color:#8fa7ff}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><div class="wrap">
+<h1>A compressed-air boost adds about 110 km/h, for about three seconds</h1>
+<p>"Dart" is a 1.5 kg racing-style quad built around a 0.8 L carbon air tank and a tail nozzle. The props cruise it at about 280 km/h. Firing the tank at top speed pushes it to about 390 km/h. Drag then pulls it back once the air runs out.</p>
+</div></header>
+
+<section><div class="wrap sim">
+<div class="panel">
+<h2>Simulation: a straight, level dash</h2>
+<canvas id="chart" aria-label="Speed over time chart"></canvas>
+<div class="legend"><span><i style="background:var(--base)"></i>Props only</span><span><i style="background:var(--hot)"></i>Compressed air</span><span><i style="background:var(--sol)"></i>Solid motor</span><span class="small">Shaded band: boost firing</span></div>
+<div class="track" aria-hidden="true"><svg id="dart" viewBox="0 0 84 40"><polygon id="plume" points="0,20 18,14 18,26" fill="var(--hot)" opacity="0"/><rect x="18" y="16" width="56" height="8" rx="4" fill="var(--co)"/><polygon points="74,16 84,20 74,24" fill="var(--co)"/><rect x="28" y="6" width="8" height="28" rx="2" fill="var(--mut)"/><rect x="56" y="6" width="8" height="28" rx="2" fill="var(--mut)"/></svg></div>
+<div class="stats" id="stats"></div>
+</div>
+<div class="panel">
+<h3>Boost type</h3>
+<div class="seg" id="mode"><button data-m="none">None</button><button data-m="air" aria-pressed="true">Compressed air</button><button data-m="solid">Solid motor</button></div>
+<button class="pri" id="play">Replay</button> <button id="reset">Reset values</button>
+<div id="sliders"></div>
+<p class="small">Model: point mass, sea-level air, constant altitude. Prop thrust falls linearly to zero at pitch speed. The tank empties with partial cooling (polytropic n = 1.25), through a regulator to a converging-diverging nozzle at 92% efficiency. Stub-wing lift takes over from the props as speed rises.</p>
+</div>
+</div></section>
+
+<section class="pale"><div class="wrap">
+<h2>What's possible: props win on endurance, rockets win on punch, air sits in between</h2>
+<p>Specific impulse is how much push you get per kilogram of stuff you throw out the back. Compressed air is clean, reusable and safe to refill, but it's the weakest "propellant" there is, so a tank you can lift only gives a short shove.</p>
+<div class="bars" id="isp"></div>
+<p class="small">Typical values. Cold gas assumes room-temperature gas from a regulated tank. Props are counted per kilogram of battery, so they don't compare directly, but it shows why props carry the drone and boost only sprints.</p>
+<div class="cols" style="margin-top:20px">
+<div><h3>Realistic</h3><p>A props-only speed quad: the current record is around 657 km/h (<a href="https://militarnyi.com/en/news/fastest-quadcopter-peregreen-v4-sets-world-record">Peregreen V4</a>), using huge power and a very slick body. A cold-gas sprint pod adds about 100 km/h for a few seconds.</p></div>
+<div><h3>Possible with care</h3><p>Hobby solid rocket motors give more push per gram than air. Most places need a certification and a sanctioned launch site to fly them, and on a drone they're one-shot.</p></div>
+<div><h3>Not practical</h3><p>Flying on air alone. A 0.8 L tank at 310 bar holds about 0.27 kg of air, which lasts roughly 3 seconds at full thrust. It can't hover a drone for long.</p></div>
+</div>
+</div></section>
+
+<section><div class="wrap">
+<h2>The design: a long, slim body with props as close in as they'll go</h2>
+<svg id="draw" viewBox="0 0 900 330" style="width:100%;height:auto" role="img" aria-label="Top and side drawings of the Dart drone">
+<g stroke="var(--ink)" stroke-width="2" fill="none">
+ <!-- top view -->
+ <text x="20" y="24" stroke="none">Top view</text>
+ <rect x="120" y="92" width="380" height="36" rx="18" fill="var(--pale)"/>
+ <path d="M500 92 Q560 110 500 128" fill="var(--pale)"/>
+ <rect x="170" y="100" width="250" height="20" rx="10" fill="var(--co)" stroke="none"/>
+ <path d="M120 110 L92 100 L92 120 Z" fill="var(--hot)" stroke="none"/>
+ <line x1="200" y1="92" x2="170" y2="50"/><line x1="200" y1="128" x2="170" y2="170"/>
+ <line x1="420" y1="92" x2="450" y2="50"/><line x1="420" y1="128" x2="450" y2="170"/>
+ <circle cx="170" cy="50" r="38" stroke-dasharray="4 4"/><circle cx="170" cy="170" r="38" stroke-dasharray="4 4"/>
+ <circle cx="450" cy="50" r="38" stroke-dasharray="4 4"/><circle cx="450" cy="170" r="38" stroke-dasharray="4 4"/>
+ <path d="M300 92 L330 70 L370 70 L360 92 M300 128 L330 150 L370 150 L360 128" fill="var(--pale)"/>
+ <!-- side view -->
+ <text x="20" y="226" stroke="none">Side view (cruise tilt about 15°)</text>
+ <g transform="rotate(-15 320 280)">
+  <rect x="120" y="266" width="380" height="28" rx="14" fill="var(--pale)"/>
+  <rect x="170" y="272" width="250" height="16" rx="8" fill="var(--co)" stroke="none"/>
+  <path d="M120 280 L92 272 L92 288 Z" fill="var(--hot)" stroke="none"/>
+  <line x1="140" y1="262" x2="210" y2="262" stroke-width="4"/><line x1="410" y1="262" x2="480" y2="262" stroke-width="4"/>
+ </g>
+</g>
+<g font-size="13">
+ <text x="600" y="56">Front props: 7 in, high pitch</text><line x1="595" y1="52" x2="488" y2="52" stroke="var(--mut)"/>
+ <text x="600" y="104">Air tank: 0.8 L carbon, 310 bar</text><line x1="595" y1="100" x2="420" y2="108" stroke="var(--mut)"/>
+ <text x="600" y="152">Stub wing: 350 cm², lifts at speed</text><line x1="595" y1="148" x2="370" y2="148" stroke="var(--mut)"/>
+ <text x="20" y="160">Tail nozzle, 3.5 mm throat</text><line x1="100" y1="150" x2="100" y2="118" stroke="var(--mut)"/>
+ <text x="600" y="200">Nose: battery + flight controller</text><line x1="595" y1="196" x2="520" y2="118" stroke="var(--mut)"/>
+</g>
+</svg>
+<div class="cols" style="margin-top:18px">
+<div><h3>Parts and mass</h3><table><thead><tr><th>Part</th><th>Choice</th><th>Mass</th></tr></thead><tbody id="mass"></tbody></table></div>
+<div><h3>Why it's shaped like this</h3><ul>
+<li>Speed is limited by drag and by pitch speed. A narrow body that's mostly tank, with props tucked along its sides, has far less frontal area than an X frame.</li>
+<li>The tank sits on the centre of gravity, so the balance barely changes as the air drains.</li>
+<li>The nozzle points straight back along the flight path, so all of its push goes into speed instead of fighting the tilt.</li>
+<li>A small stub wing carries the weight above about 150 km/h. That frees the props to push forward instead of holding the drone up.</li>
+<li>Fire the boost at top speed, not from a standstill. The props are weakest near their limit, which is exactly where extra push helps most: about 390 km/h versus about 350 km/h when fired from a standstill.</li>
+</ul></div>
+</div>
+</div></section>
+
+<section class="pale"><div class="wrap cols">
+<div><h3>Safety and rules</h3><ul>
+<li>Only use certified HPA tanks (paintball or airgun) within their date stamps, with a burst disc. At 310 bar a cracked tank is dangerous.</li>
+<li>The valve gets very cold during a long blowdown and can freeze. Use a solenoid rated for HPA, and test on a bench thrust stand first.</li>
+<li>Fly only in an approved field, well away from people. Above 250 g, most countries need registration and limit speed and height.</li>
+</ul></div>
+<div><h3>Next steps</h3><ul>
+<li>Measure real static thrust and pitch speed on a stand, then put those numbers in the sliders.</li>
+<li>Measure nozzle thrust against tank pressure to check the 92% efficiency figure.</li>
+<li>Add a 3D-printed body and test the drag value with a coast-down run.</li>
+</ul></div>
+</div></section>
+<script>{
+function simulate(p){
+  const g=9.81,rho=1.2,R=287,ga=1.4,pa=101325;
+  const Gam=Math.sqrt(ga)*Math.pow(2/(ga+1),(ga+1)/(2*(ga-1)));
+  let t=0,dt=0.002,V=p.v0||0,x=0;
+  // gas state
+  const Vt=p.tankL/1000; let Pt=p.tankBar*1e5, Tt=293;
+  let mair = Pt*Vt/(R*Tt)/1.08; // ~real-gas compressibility at 300 bar
+  const mair0=mair; const n=1.25; // polytropic blowdown
+  const At=Math.PI*Math.pow(p.throatMm/2000,2);
+  let solidLeft=p.boost==='solid'?p.solidBurn:0, solidProp=p.boost==='solid'?p.solidProp:0;
+  const out=[]; let boostOn=false, used=0, imp=0;
+  const mDry=p.mDry+(p.boost==='air'?p.tankKg:0)+(p.boost==='solid'?p.solidCase:0);
+  for(let i=0;t<=p.tEnd;i++){
+    const m=mDry+(p.boost==='air'?mair:0)+solidProp;
+    boostOn = t>=p.tBoost;
+    let Fb=0;
+    if(boostOn&&p.boost==='air'&&mair>0.0005){
+      Pt = (mair/mair0)**n * p.tankBar*1e5; Tt=293*(mair/mair0)**(n-1);
+      let Pc=Math.min(Pt,p.regBar*1e5);
+      if(Pc>2*pa){
+        const cstar=Math.sqrt(R*Tt)/Gam; const md=Pc*At/cstar;
+        const ve=Math.sqrt(2*ga/(ga-1)*R*Tt*(1-Math.pow(pa/Pc,(ga-1)/ga)))*0.92;
+        Fb=md*ve; mair-=md*dt; used+=md*dt;
+      }
+    }
+    if(boostOn&&p.boost==='solid'&&solidLeft>0){ Fb=p.solidThrust; const md=p.solidProp/p.solidBurn; solidProp=Math.max(0,solidProp-md*dt); solidLeft-=dt; }
+    imp+=Fb*dt;
+    const W=m*g, q=0.5*rho*V*V;
+    const L=Math.min(W,q*p.wingS*p.CL);
+    const Tp=Math.max(0,p.T0*(1-V/p.Vp));
+    const need=W-L; // vertical prop component needed
+    let Th = Tp>need? Math.sqrt(Tp*Tp-need*need):0;
+    const D=q*p.CdA + (L>0? (L*L)/(q*Math.PI*p.AR*0.8*p.wingS+1e-9):0);
+    const a=(Th+Fb-D)/m;
+    if(i%25===0) out.push({t,V,x,a:a/g,Fb,m,tilt:Math.atan2(Th,Math.max(need,0))*180/Math.PI});
+    V=Math.max(0,V+a*dt); x+=V*dt; t+=dt;
+  }
+  return {out,mair0,imp,vmax:Math.max(...out.map(o=>o.V))};
+}
+const D={mDry:0.85,T0:110,Vp:95,CdA:0.0055,wingS:0.035,CL:0.5,AR:3,tEnd:12,tBoost:3,tankL:0.8,tankBar:310,tankKg:0.62,regBar:40,throatMm:3.5,solidThrust:40,solidBurn:2.0,solidProp:0.045,solidCase:0.04,boost:'air'};
+const S=[['mDry','Drone mass without boost (kg)',0.4,2,0.05],['T0','Total static prop thrust (N)',40,200,5],['Vp','Prop pitch speed (m/s)',50,160,5],['CdA','Drag area CdA (m²)',0.002,0.015,0.0005],['tBoost','Fire boost at (s)',0,8,0.5],['tankL','Tank volume (L)',0.2,1.5,0.05],['tankBar','Tank pressure (bar)',100,310,10],['regBar','Regulator pressure (bar)',10,80,5],['throatMm','Nozzle throat (mm)',1.5,6,0.1],['solidThrust','Solid motor thrust (N)',10,80,5],['solidBurn','Solid burn time (s)',0.5,4,0.1]];
+let P={...D};
+const fmt=v=>+(+v).toFixed(4);
+const sl=document.getElementById('sliders');
+sl.innerHTML=S.map(([k,l,a,b,s])=>`<label for="s_${k}">${l}<output id="o_${k}">${fmt(P[k])}</output></label><input type="range" id="s_${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}">`).join('');
+for(const [k] of S){document.getElementById('s_'+k).addEventListener('input',e=>{P[k]=+e.target.value;document.getElementById('o_'+k).textContent=fmt(P[k]);run()})}
+document.querySelectorAll('#mode button').forEach(b=>b.addEventListener('click',()=>{P.boost=b.dataset.m;document.querySelectorAll('#mode button').forEach(x=>x.setAttribute('aria-pressed',x===b));run()}));
+document.getElementById('reset').addEventListener('click',()=>{const m=P.boost;P={...D,boost:m};for(const [k] of S){document.getElementById('s_'+k).value=P[k];document.getElementById('o_'+k).textContent=fmt(P[k])}run()});
+const cv=document.getElementById('chart');let R={},head=-1;
+const col=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function css(v){const d=document.createElement('i');d.style.color=v;document.body.appendChild(d);const c=getComputedStyle(d).color;d.remove();return c}
+function draw(){
+ const w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;cv.width=w*dpr;cv.height=h*dpr;const c=cv.getContext('2d');c.scale(dpr,dpr);c.clearRect(0,0,w,h);
+ const L=44,B=28,T=10,Rr=10,vmax=Math.ceil(Math.max(...['none','air','solid'].map(k=>R[k].vmax))*3.6/100)*100+50;
+ const X=t=>L+(w-L-Rr)*t/P.tEnd,Y=v=>T+(h-T-B)*(1-v*3.6/vmax);
+ const ink=css('var(--mut)'),line=css('var(--line)');c.font='12px Inter,sans-serif';c.fillStyle=ink;c.strokeStyle=line;c.lineWidth=1;
+ for(let v=0;v<=vmax;v+=100){c.beginPath();c.moveTo(L,Y(v/3.6));c.lineTo(w-Rr,Y(v/3.6));c.stroke();c.fillText(v,4,Y(v/3.6)+4)}
+ for(let t=0;t<=P.tEnd;t+=2){c.fillText(t+' s',X(t)-8,h-8)}
+ c.save();c.translate(12,T+40);c.restore();
+ const r=R[P.boost];const on=r.out.filter(o=>o.Fb>0);if(on.length){c.fillStyle=css(P.boost==='air'?'var(--hot)':'var(--sol)');c.globalAlpha=.12;c.fillRect(X(on[0].t),T,X(on[on.length-1].t)-X(on[0].t),h-T-B);c.globalAlpha=1}
+ for(const [k,v,wd] of [['none','var(--base)',2],['solid','var(--sol)',P.boost==='solid'?3:1.5],['air','var(--hot)',P.boost==='air'?3:1.5]]){
+  c.strokeStyle=css(v);c.lineWidth=wd;c.globalAlpha=(P.boost===k||k==='none')?1:.35;c.beginPath();R[k].out.forEach((o,i)=>i?c.lineTo(X(o.t),Y(o.V)):c.moveTo(X(o.t),Y(o.V)));c.stroke()}
+ c.globalAlpha=1;c.fillStyle=ink;c.fillText('km/h',L+4,T+12);
+ if(head>=0){const o=r.out[Math.min(head,r.out.length-1)];c.strokeStyle=css('var(--ink)');c.lineWidth=1;c.beginPath();c.moveTo(X(o.t),T);c.lineTo(X(o.t),h-B);c.stroke()}
+}
+const ro=new ResizeObserver(draw);ro.observe(cv);
+function stats(){const r=R[P.boost],b=R.none,last=r.out[r.out.length-1];
+ const s=[[Math.round(r.vmax*3.6)+' km/h','Top speed',1],['+'+Math.round((r.vmax-b.vmax)*3.6)+' km/h','Gained over props only',1],[r.imp.toFixed(0)+' N·s','Boost impulse'],[Math.max(...r.out.filter(o=>o.t>=P.tBoost).map(o=>o.a)).toFixed(1)+' g','Peak acceleration after firing'],[(r.out[0].m).toFixed(2)+' kg','Takeoff mass'],[Math.round(last.x)+' m','Distance in '+P.tEnd+' s']];
+ document.getElementById('stats').innerHTML=s.map(([v,l,h])=>`<div class="${h?'hot':''}"><b>${v}</b><span>${l}</span></div>`).join('')}
+function run(){for(const k of ['none','air','solid'])R[k]=simulate({...P,boost:k});stats();draw()}
+let anim;const dart=document.getElementById('dart'),plume=document.getElementById('plume'),tr=dart.parentNode;
+function play(){cancelAnimationFrame(anim);const r=R[P.boost].out,xm=r[r.length-1].x,t0=performance.now();
+ const step=now=>{const i=Math.floor((now-t0)/1000*20*1.2);head=i;const o=r[Math.min(i,r.length-1)];dart.style.left=(42+(tr.clientWidth-84)*o.x/xm)+'px';plume.setAttribute('opacity',o.Fb>0?.9:0);draw();if(i<r.length)anim=requestAnimationFrame(step);else{head=-1;draw()}};anim=requestAnimationFrame(step)}
+document.getElementById('play').addEventListener('click',play);
+document.getElementById('isp').innerHTML=[['Compressed air (cold gas)',55,''],['CO₂ cartridge',60,''],['Hobby solid motor',120,'hot'],['Nitrogen, heated',90,''],['Battery-electric props (per kg battery)',300,'']].map(([n,v,c])=>`<div class="row"><span>${n}</span><div class="bar ${c}" style="width:${v/3}%">${v===300?'300+ s equivalent':'~'+v+' s'}</div></div>`).join('');
+document.getElementById('mass').innerHTML=[['Body + arms','3D-printed shell, carbon spine','170 g'],['Motors ×4','2808 class, 6S','200 g'],['Props ×4','7 in, high pitch','40 g'],['Battery','6S 1300 mAh LiPo','220 g'],['Electronics','FC, 4-in-1 ESC, radio, camera','80 g'],['Stub wing','Carbon sheet, 350 cm²','40 g'],['Boost pod','0.8 L 310 bar tank, regulator, solenoid, nozzle','620 g'],['Air charge','At 310 bar','~270 g'],['Total','With full tank','~1.64 kg']].map(r=>`<tr>${r.map((x,i)=>`<td class="${i==2?'n':''}">${x}</td>`).join('')}</tr>`).join('');
+run();setTimeout(play,400);
+}</script></body></html>

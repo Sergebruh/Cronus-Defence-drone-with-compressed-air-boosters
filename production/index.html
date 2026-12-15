@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dart build plan</title>
+<meta name="claude:search" content="An interactive 3D model of a fast quadcopter with a compressed-air boost nozzle. Every part carries a callout label with its estimated cost, and you can rotate, zoom, pull the parts apart, change pose, spin the props and fire the air boost. It shows where the compressed air is stored and how it flows to the nozzle. Like an exploded-view bill of materials or a 3D parts diagram.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--co:#0a0d18;--deep:#05060c;--mid:#1b2448;--air:#7fe3ff;--hot:#ffb4a5}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--co);color:#fff;font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+
+main{padding:clamp(18px,3vw,36px) max(4vw,16px);max-width:1400px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:14px 32px;align-items:end;justify-content:space-between;margin-bottom:16px}
+h1{font:600 clamp(28px,4vw,46px)/1.05 "Space Grotesk",system-ui,sans-serif;margin:0;max-width:20ch}
+.top p{margin:8px 0 0;color:#dfe6ff;max-width:60ch}
+.facts{display:flex;flex-wrap:wrap;gap:1px;background:#ffffff40;border:1px solid #ffffff40}
+.facts div{background:#111527;padding:8px 14px;flex:1 1 130px}.facts b{display:block;font:600 21px/1.15 "Space Grotesk",sans-serif;white-space:nowrap}.facts span{font-size:13px;color:#dfe6ff}
+.facts .air b{color:var(--air)}
+#view{position:relative;height:clamp(460px,72vh,780px);background:radial-gradient(ellipse at 50% 45%,var(--mid),var(--deep) 80%);border:1px solid #ffffff1a;border-radius:8px;overflow:hidden;touch-action:none;cursor:grab}
+#view canvas{display:block;width:100%;height:100%}
+#nogl{position:absolute;inset:auto 16px 16px;margin:0}
+#ov{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+#ov line{stroke:#ffffffb0;stroke-width:1}#ov circle{fill:#fff}#ov .air line{stroke:var(--air)}#ov .air circle{fill:var(--air)}
+#lb{position:absolute;inset:0;pointer-events:none}
+#lb button{position:absolute;left:0;top:0;pointer-events:auto;font:600 12.5px/1 Inter,sans-serif;color:#0b1d7a;background:#fff;border:0;border-radius:3px;padding:5px 7px;white-space:nowrap;cursor:pointer;box-shadow:0 1px 3px #0004}
+#lb button i{font-style:normal;color:#1240e0;margin-right:5px}#lb button em{font-style:normal;color:#b02a14;margin-left:6px}
+#lb button.air{background:var(--air);color:#032634}#lb button.air i{color:#035a78}#lb button.air em{color:#032634}
+#lb button.on{background:#ff7a52;color:#fff}#lb button.on i,#lb button.on em{color:#fff}
+#lb.off,#ov.off{display:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;align-items:center}
+.seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.seg span,.seg label{font-size:14px;color:#dfe6ff;margin-right:2px}
+.ctl button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 12px;border:1px solid #ffffffa0;background:transparent;color:#fff;border-radius:4px;cursor:pointer}
+.ctl button[aria-pressed=true]{background:#fff;color:#0a0d18}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#fire{border-color:var(--hot);color:#ffd9d0}#fire:disabled{opacity:.5}
+#ex{width:150px;height:44px;accent-color:#fff}
+.foot{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px 32px;margin-top:14px}
+@media(max-width:800px){.foot{grid-template-columns:minmax(0,1fr)}}
+#info{min-height:66px;border-left:3px solid #fff;padding:4px 0 4px 12px}#info b{display:block;font:600 19px "Space Grotesk",sans-serif}#info span{color:#dfe6ff;font-size:15px}
+.g{display:inline-block;font-size:12px;font-weight:600;line-height:1;padding:3px 6px;border:1px solid var(--hot);color:#ffd9d0;border-radius:3px;margin-left:4px;white-space:nowrap}
+.airk{border-left:3px solid var(--air);padding:4px 0 4px 12px;font-size:15px;color:#dfe6ff}.airk b{color:var(--air);font-family:"Space Grotesk",sans-serif;font-size:17px;display:block}
+.small{font-size:13px;color:#c5d0ff;margin:12px 0 0}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+<div>
+<h1>Dart, part by part</h1>
+<p>Tap a label or a part for its spec. Costs are rough street prices in US dollars.</p>
+</div>
+<div class="facts">
+<div><b>~$1,120</b><span>Parts total</span></div>
+<div><b>1.89 kg</b><span>Takeoff, full tank</span></div>
+<div class="air"><b>0.27 kg</b><span>Air at 310 bar, in the tank</span></div>
+<div><b>~390 km/h</b><span>With boost (sim)</span></div>
+</div>
+</div>
+
+<div id="view" role="img" aria-label="Interactive 3D model of Dart with a cost label on every part. Drag to rotate, scroll or pinch to zoom, tap a part for its details.">
+<canvas id="cv"></canvas><svg id="ov"></svg><div id="lb"></div>
+<p id="nogl" hidden>The 3D model needs WebGL, which this browser has turned off.</p>
+</div>
+
+<div class="ctl">
+<div class="seg" role="group" aria-label="Shell"><span>Shell</span><button data-sh="solid">Solid</button><button data-sh="ghost" aria-pressed="true">See-through</button><button data-sh="off">Off</button></div>
+<div class="seg" role="group" aria-label="Pose"><span>Pose</span><button data-at="0">Takeoff</button><button data-at="1">Pitch over</button><button data-at="2" aria-pressed="true">Dash</button></div>
+<div class="seg"><label for="ex">Pull apart</label><input type="range" id="ex" min="0" max="1" step="0.01" value="0"></div>
+<div class="seg"><button id="lab" aria-pressed="true">Labels</button><button id="spin" aria-pressed="true">Spin props</button><button id="fire">Fire boost</button><button id="home">Reset view</button></div>
+</div>
+
+<div class="foot">
+<div id="info" aria-live="polite"><b id="iname">Tap any part</b><span id="ispec">Drag to turn it, scroll or pinch to zoom.</span></div>
+<div class="airk"><b>Where the air is</b>The compressed air (light blue) fills the carbon tank in the middle of the body. When you fire, it runs back through the regulator, on/off valve, steel line and ball valve, and out of the nozzle at the tail.</div>
+</div>
+<p class="small">Total leaves out the radio, FPV goggles, charger and fill station. Prices vary a lot by shop and country; items marked <span class="g">guess</span> in the details are the least certain.</p>
+</main>
+<script>
+window.DART_PARTS=[
+['E4','Camera + video unit','Digital FPV camera and air unit, camera at the nose looking along the body','1','30 g',150],
+['E1','Flight stack','F7 or H7 flight controller on a 4-in-1 ESC (6S, 60 A+ per motor), plus ExpressLRS receiver and buzzer','1 set','30 g',155],
+['E3','GPS','M10 module, for speed logging and GPS rescue','1','10 g',20],
+['P4','Battery + lead','6S 1300 to 1500 mAh LiPo, high discharge (120C class), 12 AWG lead with XT90, 1000 µF capacitor. Peak draw about 180 A <span class="g">guess</span>','1','240 g',56],
+['A2','Bulkheads','2 mm carbon plate discs: nose, motor plate joint, tail','3','40 g',15],
+['A3','Motor plate','4 mm carbon X plate, 22 mm arms, motor centres on a 284 mm circle','1','45 g',40],
+['P1','Motors','2808 to 2812 class, 1300 to 1450 KV, rated for 6S; about 27 N each on the prop <span class="g">guess</span>','4','200 g',120],
+['P2','Props','7 in, 7 to 8 in pitch, 2-blade; two clockwise, two counter-clockwise, plus spares','4','40 g',15],
+['A1','Shell','3D-printed carbon-nylon or PETG, 95 mm wide, 540 mm long, in 3 pieces','1 set','130 g',25],
+['B1','Air tank','0.8 L (48 cu in) carbon-wrapped HPA tank, 310 bar (4500 psi), burst disc, in date, with standard regulator <span class="g">guess</span>','1','600 g',170],
+['AIR','Compressed air','About 0.27 kg of dry air at 310 bar, from a paintball or scuba fill station. Lasts about 3.6 s of boost (135 N·s)','1 fill','273 g',5],
+['A6','Tank saddles','Printed TPU saddles plus Kevlar or hook-and-loop straps','2','10 g',10],
+['A4','Stub wing','1.5 mm carbon sheet with a printed profile, 324 × 108 mm (350 cm²), +2° to the body','1','40 g',20],
+['B2','Regulator','Adjustable output, set to 40 bar (580 psi), high flow (about 0.09 kg/s), with gauge and fill nipple <span class="g">guess</span>','1','in B1',120],
+['B3','On/off valve','Paintball-style on/off ASA with bleed; the manual safe/arm valve','1','25 g',35],
+['B4','Relief valve','Inline, vents above 50 bar if the regulator fails <span class="g">guess</span>','1','20 g',25],
+['B5','Air line','316 stainless tube 8 × 1 mm (6 mm bore), about 80 mm, compression fittings','1 set','40 g',40],
+['B6','Ball valve','1/4 in full-port, rated 69 bar (1000 WOG) or more; this is the boost trigger','1','45 g',20],
+['B7','Valve servo','Metal gear, 20 kg·cm or more, plus a 6 V 3 A BEC <span class="g">guess</span>','1','50 g',40],
+['B8','Nozzle','Turned aluminium or brass, throat 3.5 mm, exit 7.4 mm, 15° divergent cone','1','15 g',30],
+['A5','Tail legs','5 mm carbon rods with TPU feet; it stands on these for takeoff','4','15 g',8]
+];
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="m3d.js"></script>
+</body>
+</html>

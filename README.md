@@ -10,6 +10,7 @@ A small, fast drone (about 1.9 kg, four 7 in props) with a 0.8 L, 310 bar high-p
 | `data/` | Simulation results: `sim-race.mp4` (race video of props-only vs boosted) and `sim-chart.png` (speed chart). |
 | `production/` | Build plan: an interactive 3D model with a label and rough cost on every part (`m3d.js`). |
 | `final/` | Combined design and physics sim with a boost button. `phys.js` is the flight physics (thrust, drag, gravity, wind, battery sag over the flight, tank blowdown), `final.js` is the 3D scene, air-path diagram and chart, and `booster.js` is the animated deep dive into the compressed-air booster. |
+| `guide/` | How to program the drone: ArduPilot tailsitter setup, tuning, failsafes, test order, UK rules, and `dart_boost.lua`, the safety-checked script that fires the boost valve. |
 
 ## Opening the pages
 

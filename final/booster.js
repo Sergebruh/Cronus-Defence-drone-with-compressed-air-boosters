@@ -53,6 +53,23 @@ const fill=()=>{nT=0;nF=0;for(let i=0;i<N0;i++)addTank();
 let tD=T0,playing=false,speed=0.2,stage='all',gap=0,flow=0;
 // fly eases to 1 in the in-flight view; pull is when the camera leaves the drone after the valve opens; goff is metres flown
 let fly=0,pull=0,goff=X0,spin=0;
+// film of the boost for the in-flight view: an AI render that starts from a still of the 3D model. The drawn plain below is the fallback
+const clip=el('bclip'),still=new Image();let clipOK=false,seekT=-1;
+let clipReq=false;
+// fetched whole and played from memory, so it can be scrubbed whatever the host does with range requests; loaded when this tab first opens
+const loadClip=()=>{if(!clip||clipReq||window.DART_TAB!=='booster')return;clipReq=true;still.src='cronus-cruise.jpg';
+ clip.addEventListener('loadeddata',()=>{clipOK=clip.videoWidth>0});clip.addEventListener('error',()=>{clipOK=false});
+ fetch('cronus-boost.mp4').then(r=>r.ok?r.blob():Promise.reject()).then(bl=>{clip.src=URL.createObjectURL(bl)}).catch(()=>{})};
+// keep the film on the simulation clock: let it play at 1x and 1/5x, step it frame by frame when slower, paused or scrubbed
+const syncClip=on=>{if(!clipOK)return;
+ if(!on){if(!clip.paused)clip.pause();seekT=-1;return}
+ const d=clip.duration||4,tt=Math.max(0,Math.min(d-0.04,tD)),live=playing&&speed>=0.0625&&tD>0&&tD<d-0.04;
+ if(live){seekT=-1;if(clip.playbackRate!==speed)clip.playbackRate=speed;
+  if(clip.paused){clip.currentTime=tt;const pr=clip.play();if(pr)pr.catch(()=>{})}
+  else if(Math.abs(clip.currentTime-tt)>0.2)clip.currentTime=tt}
+ else{if(!clip.paused)clip.pause();if(Math.abs(seekT-tt)>0.015&&!clip.seeking){clip.currentTime=tt;seekT=tt}}};
+const film=a=>{const src=tD<=0&&still.complete&&still.naturalWidth?still:clip,sw=src.videoWidth||src.naturalWidth,sh=src.videoHeight||src.naturalHeight;
+ const k=Math.max(W/sw,Hh/sh),dw=sw*k,dh=sh*k;cx.globalAlpha=a;cx.drawImage(src,(W-dw)/2,(Hh-dh)/2,dw,dh);cx.globalAlpha=1};
 const fireB=el('bfire'),tl=el('btl'),timeL=el('btime');
 const setBtn=()=>{fireB.textContent=tD>=TEND?'Refill and fire again':playing?'Pause':tD<=0?'Open the valve':'Resume'};
 const refill=()=>{tD=T0;playing=false;goff=X0;fill();setBtn()};
@@ -176,12 +193,13 @@ const exterior=(st,a)=>{const k=Math.min(1,st.Fb/52);cx.globalAlpha=a;
  cx.fillStyle='#07080c';cx.strokeStyle='#a67c33';cx.lineWidth=2.5;cx.beginPath();cx.arc(-176,0,9,0,6.3);cx.fill();cx.stroke();
  cx.globalAlpha=1};
 // speed readout in the corner of the in-flight view
-const hud=(st,v,a)=>{cx.globalAlpha=a;const big=W<640?38:54,y=18+big*0.8;cx.textBaseline='alphabetic';cx.fillStyle=C.ink;
+const hud=(st,v,a,flm)=>{cx.globalAlpha=a;const big=W<640?38:54,y=18+big*0.8;cx.textBaseline='alphabetic';cx.fillStyle=C.ink;
  cx.font=`600 ${big}px "Bodoni Moda",Didot,Georgia,serif`;const t=f0(v*3.6);cx.fillText(t,16,y);const w=cx.measureText(t).width;
  cx.font=`500 ${Math.round(big*0.36)}px Jost,system-ui,sans-serif`;cx.fillStyle=C.mut;cx.fillText('km/h',16+w+7,y);
  const dv=(v-V0)*3.6;cx.font='600 14px Jost,system-ui,sans-serif';cx.fillStyle=C.air;
- cx.fillText(tD<=0?'Cruising on its props':(dv>=0?'+':'')+f0(dv)+' km/h from the boost',16,y+22);cx.globalAlpha=1;
- if(st.Fb>1)pill(736,-30,'Thrust '+f0(st.Fb)+' N',0,-34,C.air)};
+ cx.fillText(tD<=0?'Cruising on its props':(dv>=0?'+':'')+f0(dv)+' km/h from the boost',16,y+22);
+ if(flm&&st.Fb>1){cx.fillStyle=C.mut;cx.fillText('Thrust '+f0(st.Fb)+' N',16,y+42)}cx.globalAlpha=1;
+ if(!flm&&st.Fb>1)pill(736,-30,'Thrust '+f0(st.Fb)+' N',0,-34,C.air)};
 
 // ---------- labels (screen space) ----------
 const pill=(wx,wy,text,dx,dy,col)=>{const ax=SX(wx),ay=SY(wy);cx.font='600 13px Jost,system-ui,sans-serif';const tw=cx.measureText(text).width+12;
@@ -289,7 +307,8 @@ const loop=now=>{requestAnimationFrame(loop);
  if(fly>0){goff+=vF*sdt;spin+=wdt*(reduce?3:34)}
  // draw
  cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#0a0d13';cx.fillRect(0,0,W,Hh);
- if(fa>0){cx.globalAlpha=fa;plain(vF,sdt);cx.globalAlpha=1}
+ const flm=fa>0&&clipOK;syncClip(flm);
+ if(fa>0&&!flm){cx.globalAlpha=fa;plain(vF,sdt);cx.globalAlpha=1}
  cx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(W/2-cam.x*cam.s),dpr*(Hh/2-cam.y*cam.s));
  hardware(st);
  cx.setTransform(dpr,0,0,dpr,0,0);
@@ -307,12 +326,13 @@ const loop=now=>{requestAnimationFrame(loop);
   const len=Math.min(70,u*fdt*cam.s);
   if(len>ps*1.5)cx.fillRect(sx-len,SY(y)-hp,len,ps);else cx.fillRect(sx-hp,SY(y)-hp,ps,ps);
   if(al<1)cx.globalAlpha=1}
- if(fa>0){cx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(W/2-cam.x*cam.s),dpr*(Hh/2-cam.y*cam.s));exterior(st,0.9*fa);cx.setTransform(dpr,0,0,dpr,0,0)}
+ if(flm)film(fa);
+ else if(fa>0){cx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(W/2-cam.x*cam.s),dpr*(Hh/2-cam.y*cam.s));exterior(st,0.9*fa);cx.setTransform(dpr,0,0,dpr,0,0)}
  labels(st);
- if(inF&&fly>0.5)hud(st,vF,(fly-0.5)*2);
+ if(inF&&fly>0.5)hud(st,vF,(fly-0.5)*2,flm);
  if(frame++%3===0){readouts(st);drawCharts()}
 };
 setStage('all');fill();setBtn();
-window.addEventListener('dart-tab',()=>{size();last=performance.now()});
+window.addEventListener('dart-tab',()=>{size();last=performance.now();loadClip()});loadClip();
 requestAnimationFrame(loop);
 }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Final</title>
-<meta name="claude:search" content="A 3D flight simulator of a small compressed-air boosted racing drone over a dark night field, with wind, a battery that sags and drains, and labelled force arrows. Press Launch, then fire the air boost and watch speed, thrust, battery voltage and tank pressure update live. A second tab is an animated cutaway of the air booster: tank, regulator, ball valve, supersonic nozzle and jet, with a timeline you can scrub. A third tab lists the model's assumptions.">
+<meta name="claude:search" content="A 3D flight simulator of a small compressed-air boosted racing drone over a dark night field, with wind, a battery that sags and drains, and labelled force arrows. Press Launch, then fire the boost and watch it race a props-only drone and a solid-rocket drone, with live speeds and gaps. A second tab is an animated cutaway of the air booster: tank, regulator, ball valve, supersonic nozzle and jet, with a timeline you can scrub. A third tab lists the model's assumptions.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -87,6 +87,11 @@ input[type=range]{accent-color:var(--air);height:40px;width:min(200px,50vw)}
 #ruler span{position:absolute;bottom:0;left:0;height:34px;border-left:2px solid #e9edf5;padding-left:5px;font:600 13px/1 Inter,sans-serif;color:#e9edf5;padding-top:6px}
 #ruler span.h{height:12px;border-left-color:#9aa5b8;padding:0}
 #rk{position:absolute;left:50%;bottom:0;width:0;height:0;border:7px solid transparent;border-bottom:10px solid var(--air);transform:translateX(-7px)}
+.race{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line)}
+.race div{background:var(--pan);padding:9px 14px;border-left:4px solid var(--c);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:baseline}
+.race span{font-weight:600;color:var(--c)}.race b{font:600 20px/1.2 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}.race em{grid-column:1/-1;font-style:normal;font-size:13px;color:var(--mut)}
+@media(max-width:560px){.race{grid-template-columns:minmax(0,1fr)}}
+#ruler i.rv{position:absolute;left:0;bottom:0;width:0;height:0;border:6px solid transparent;border-bottom:9px solid}
 /* booster deep dive */
 .dive{padding:0;overflow:hidden}.dive .hd{padding:18px 18px 4px}.dive .hd p{margin:0;color:var(--mut);font-size:15px;max-width:80ch}
 .stages{display:flex;gap:6px;padding:10px 18px;overflow-x:auto}.stages button{flex:none;min-height:40px;font-size:14px}
@@ -126,9 +131,14 @@ input[type=range]{accent-color:var(--air);height:40px;width:min(200px,50vw)}
 <div id="airl" hidden>Airspeed <b id="asp">0 km/h</b> · <b id="wnd"></b></div></div>
 <p id="nogl" hidden>The 3D view needs WebGL, which this browser has turned off. The forces, battery, air diagram and charts still run.</p>
 </div>
+<div class="race" id="race">
+<div style="--c:var(--air)"><span>Dart</span><b id="rc0v">0 km/h</b><em id="rc0g">Air boost, 1.89 kg</em></div>
+<div style="--c:#aab3c2"><span>Props only</span><b id="rc1v">0 km/h</b><em id="rc1g">No booster, 1.02 kg</em></div>
+<div style="--c:#ff7a52"><span>Solid motor</span><b id="rc2v">0 km/h</b><em id="rc2g">F-class rocket motor, 1.11 kg</em></div>
+</div>
 <div class="ctl">
 <div class="row">
-<div class="seg"><span>Fly</span><button id="go">Launch</button><button id="fire">Fire air boost</button><button id="rs">Reset</button></div>
+<div class="seg"><span>Fly</span><button id="go">Launch</button><button id="fire">Fire boost</button><button id="rs">Reset</button></div>
 <div class="seg" role="group" aria-label="Sim speed"><span>Sim speed</span><button data-ts="1" aria-pressed="true">1×</button><button data-ts="0.5">½×</button><button data-ts="0.2">⅕×</button></div>
 </div>
 <div class="row opts">
@@ -136,11 +146,11 @@ input[type=range]{accent-color:var(--air);height:40px;width:min(200px,50vw)}
 <div class="seg" role="group" aria-label="Battery wear"><span>Battery</span><button data-age="0" aria-pressed="true">New</button><button data-age="1">100 flights</button><button data-age="2">300 flights</button></div>
 </div>
 <div class="row opts">
-<div class="seg" role="group" aria-label="Camera"><span>Camera</span><button data-cam="chase" aria-pressed="true">Chase</button><button data-cam="side">Side</button><button data-cam="free">Free</button></div>
-<div class="seg"><span>Show</span><button id="fa" aria-pressed="true">Force arrows</button><button id="sh" aria-pressed="true">See-through</button><button id="lab" aria-pressed="true">Labels</button></div>
+<div class="seg" role="group" aria-label="Camera"><span>Camera</span><button data-cam="race" aria-pressed="true">Race</button><button data-cam="chase">Chase</button><button data-cam="side">Side</button><button data-cam="free">Free</button></div>
+<div class="seg"><span>Show</span><button id="rv" aria-pressed="true">Rivals</button><button id="fa" aria-pressed="true">Force arrows</button><button id="sh" aria-pressed="true">See-through</button><button id="lab" aria-pressed="true">Labels</button></div>
 </div>
 </div>
-<p id="tip">Launch, then press Fire once the speed stops climbing, about 10 s in. The pack only lasts about 45 s flat out and gets weaker the whole time, so an early boost gains the most. Slide Wind left for a headwind, right for a tailwind.</p>
+<p id="tip">All three launch together. Press Fire once the speed stops climbing, about 10 s in: the Dart opens its air valve and the solid-motor rival lights its rocket at the same moment. The packs only last about 45 s flat out. The Race camera keeps all three in view; Chase and Side follow the Dart up close.</p>
 <p id="info"></p>
 </div>
 <aside class="side">
@@ -164,14 +174,14 @@ input[type=range]{accent-color:var(--air);height:40px;width:min(200px,50vw)}
 
 <div class="grid">
 <section class="pan">
-<h2>Speed against props only</h2>
-<div class="big"><div>Peak this run<b id="pk" class="a">0 km/h</b></div><div>Props only<b id="po">275 km/h</b></div><div>Gain from boost<b id="gn">none yet</b></div></div>
+<h2>Top speed: Dart against the rivals</h2>
+<div class="big"><div>Dart, air boost<b id="pk" class="a">0 km/h</b></div><div>Props only<b id="pk2" style="color:#aab3c2">0 km/h</b></div><div>Solid motor<b id="pk3" style="color:#ff7a52">0 km/h</b></div></div>
 <canvas id="ch" aria-label="Speed over time chart"></canvas>
-<div class="key"><span><i style="background:var(--air)"></i>This run</span><span><i style="background:#7d8799"></i>Props only, same wind and battery</span><span><i style="background:#ff7a5266;height:10px"></i>Boost on</span></div>
+<div class="key"><span><i style="background:var(--air)"></i>Dart</span><span><i style="background:#aab3c2"></i>Props only</span><span><i style="background:#ff7a52"></i>Solid motor</span><span><i style="background:#ff7a5266;height:10px"></i>Boost on</span></div>
 </section>
 <section class="pan">
 <h2>Battery over the flight</h2>
-<p>Voltage dips when the motors pull hard, then drifts down as the pack empties. Less voltage means less prop thrust and a lower top speed, which is why the grey line on the speed chart sags.</p>
+<p>Voltage dips when the motors pull hard, then drifts down as the pack empties. Less voltage means less prop thrust and a lower top speed, which is why every line on the speed chart sags. This is the Dart's pack; the rivals carry the same one.</p>
 <canvas id="bch" aria-label="Battery voltage over time chart"></canvas>
 <div class="key"><span><i style="background:var(--bat)"></i>Pack voltage under load</span><span><i style="background:#ff5d73"></i>18 V: power gets limited</span></div>
 </section>
@@ -256,6 +266,7 @@ input[type=range]{accent-color:var(--air);height:40px;width:min(200px,50vw)}
 <div class="tab" id="model" hidden>
 <section class="pan"><h2>About the model</h2><div class="notes">
 <p><b>Flight.</b> A point-mass model in the vertical plane, stepped every millisecond: weight, prop thrust along the body, drag (½·ρ·v²·CdA, so it grows with the square of airspeed), wing lift with its induced drag, and boost thrust from a choked nozzle. A simple flight controller climbs to 25 m, pitches over, holds height and puts all spare thrust forward.</p>
+<p><b>The rivals.</b> Two copies of the same airframe with the same props, battery, wind and flight controller. <b>Props only</b> has no booster and no tank, so it weighs 1.02 kg against the Dart's 1.89 kg. <b>Solid motor</b> swaps the air system for one hobby F-class rocket motor: 40 N for 2 s, 85 g with its case <span class="g">guess</span>, so 1.11 kg. Both rivals are lighter, so they get away quicker; the Dart has to win it back with the boost. A solid motor is used once per flight; the air tank is refilled.</p>
 <p><b>Wind.</b> Blows along the flight line, headwind or tailwind, the same at every height. Every air force uses speed through the air, not over the ground, so a 30 km/h headwind costs about 30 km/h of ground speed. Gusts swing the wind by up to 50% on two slow waves. On the stand the wind pushes on the side of the body; the legs hold it in this sim, though a real tailsitter could tip in a strong wind.</p>
 <p><b>Battery.</b> A 6S 1400 mAh LiPo with a typical voltage-against-charge curve. Terminal voltage is that minus current times resistance, and resistance climbs as the pack empties. Prop thrust scales with voltage squared and pitch speed with voltage, so a sagging pack flies slower. Current comes from the power the props put into the air divided by 60% efficiency. Below 3.0 V per cell under load the power is cut back, and the run ends at 2% charge. A worn pack has less capacity and more resistance.</p>
 <p><b>The air booster.</b> The tank empties along a polytropic curve (pressure and temperature both drop), the regulator caps line pressure at 40 bar, and flow and jet speed come from standard choked-nozzle equations. Mass falls as air leaves, from 1.89 kg to 1.62 kg. In the deep dive, Mach number, pressure and temperature along the nozzle come from the ideal area-ratio relations.</p>

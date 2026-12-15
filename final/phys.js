@@ -30,7 +30,9 @@ const P={
   Pidle:30,         // flight controller, video and receiver, W (guess)
   Vcut:3.0,         // per-cell voltage under load where power gets limited
   // pack wear: capacity factor and resistance factor (guesses)
-  ages:[[1,1],[0.9,1.4],[0.75,2.0]]
+  ages:[[1,1],[0.9,1.4],[0.75,2.0]],
+  // rival booster: one hobby solid rocket motor, F class (guess)
+  solidThrust:40,solidBurn:2.0,solidProp:0.045,solidCase:0.04
 };
 const At=Math.PI*Math.pow(P.throatMm/2000,2), Vt=P.tankL/1000;
 const mair0=P.tankBar*1e5*Vt/(R*293)/P.Z;
@@ -41,9 +43,12 @@ function packR(s){return s.R0*(1+1.5*Math.pow(1-s.soc,4))}
 // wind along the flight line, m/s: positive is a tailwind, negative a headwind
 function windAt(env,t){if(!env||!env.w)return 0;return env.w*(env.gust?1+0.3*Math.sin(0.9*t)+0.2*Math.sin(2.3*t+1.3):1)}
 
-function init(o){const a=P.ages[(o&&o.age)||0];
-  return{t:0,m:P.mDry+P.tankKg+mair0,x:0,y:P.y0,vx:0,vy:0,vax:0,vay:0,w:0,th:0,launched:false,tl:0,
-  mair:mair0,valve:0,fired:false,tFire:null,Pt:P.tankBar*1e5,Pc:P.regBar*1e5,Tt:293,md:0,ve:0,Fb:0,imp:0,
+// kind: 'air' is the Dart with its air tank, 'none' is the same drone with no booster and no tank,
+// 'solid' swaps the tank for a solid rocket motor
+function massOf(s){return P.mDry+(s.kind==='air'?P.tankKg+s.mair:s.kind==='solid'?P.solidCase+s.sprop:0)}
+function init(o){const a=P.ages[(o&&o.age)||0],kind=(o&&o.kind)||'air';
+  return{kind,sprop:P.solidProp,sburn:P.solidBurn,t:0,m:P.mDry+(kind==='air'?P.tankKg+mair0:kind==='solid'?P.solidCase+P.solidProp:0),x:0,y:P.y0,vx:0,vy:0,vax:0,vay:0,w:0,th:0,launched:false,tl:0,
+  mair:kind==='air'?mair0:0,valve:0,fired:false,tFire:null,Pt:P.tankBar*1e5,Pc:P.regBar*1e5,Tt:293,md:0,ve:0,Fb:0,imp:0,
   Tp:0,L:0,D:0,Dw:0,ax:0,a:1,
   cap:P.capAh*a[0],R0:P.Rpack*a[1],soc:1,I:0,Vb:P.cells*4.2,ocv:P.cells*4.2,Pel:0,lim:1,cut:1,dead:false}}
 
@@ -64,8 +69,10 @@ function air(s,dt){
 
 function step(s,dt,env){
   if(s.dead){return}
-  const m=P.mDry+P.tankKg+s.mair, W=m*g; s.m=m;
-  air(s,dt);
+  const m=massOf(s), W=m*g; s.m=m;
+  if(s.kind==='air')air(s,dt);
+  else{s.md=0;s.ve=0;s.Fb=0;
+    if(s.kind==='solid'&&s.fired&&s.sburn>0){s.Fb=P.solidThrust;s.sprop=Math.max(0,s.sprop-P.solidProp/P.solidBurn*dt);s.sburn-=dt;s.imp+=s.Fb*dt}}
   const w=windAt(env,s.t); s.w=w;
   // battery terminal voltage with the current drawn a moment ago
   s.ocv=P.cells*ocvCell(s.soc);

@@ -82,7 +82,7 @@ Keep a notes file: date, wind, what you changed, what happened. It makes tuning 
 
 ## Coding the boost valve
 
-The boost is one Lua script, `dart_boost.lua`, saved to `APM/scripts` on the FC's SD card. It runs 50 times a second and opens the valve only while **every** check below passes. If any check fails while the valve is open, it shuts at once.
+The boost is one Lua script, `dart_boost.lua` (in [`firmware/scripts/`](../firmware/scripts/dart_boost.lua); the full parameter file is [`firmware/dart.param`](../firmware/dart.param)), saved to `APM/scripts` on the FC's SD card. It runs 50 times a second and opens the valve only while **every** check below passes. If any check fails while the valve is open, it shuts at once.
 
 **Radio setup first.** Put a 2-position *safe/arm* switch on channel 7 (`RC7_OPTION = 300`, Scripting1) and a spring-loaded *fire* button on channel 8 (`RC8_OPTION = 301`, Scripting2). Set `SERVO5_FUNCTION = 94` and `SERVO5_TRIM` to the closed position.
 

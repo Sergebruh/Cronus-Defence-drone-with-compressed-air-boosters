@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Final</title>
+<link rel="icon" type="image/svg+xml" href="cronus-favicon.svg">
 <meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Flight page: a 3D model of the airframe in 30 separate components that explodes into labelled parts when zoomed in, distances between the airframes drawn in the 3D view, a flight simulation against a props-only and a solid-motor airframe with wind, temperature, elevation and battery wear, force vectors, streamlines, surface pressure and a flow section from an analytical potential-flow model. Propulsion page: section view of tank, regulator, ball valve, nozzle and jet from a quasi-one-dimensional gas model, with design values and a rendered film of the boost. Model page: methods, equations, limits and parameters. All values are simulated.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -21,6 +22,7 @@ button,input,output{font:inherit;color:inherit}
 .top{position:relative;z-index:5;display:flex;align-items:center;gap:8px 28px;height:58px;padding:0 var(--pad)}
 .brand{display:flex;align-items:baseline;gap:14px;margin-right:auto;white-space:nowrap}
 .brand h1{font:600 15px/1 var(--font);letter-spacing:.34em}
+.brand{align-items:center}.mark{display:block;height:24px;width:auto}
 .brand span{color:var(--dim);font-size:12.5px;letter-spacing:.01em}
 .nav{position:relative;display:flex;gap:4px}
 .nav button{border:0;background:none;padding:0 14px;height:58px;color:var(--mut);font-weight:500;font-size:13.5px;letter-spacing:.02em;cursor:pointer;transition:color .2s var(--e)}
@@ -194,7 +196,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 </head>
 <body>
 <header class="top">
-<div class="brand"><h1>CRONUS</h1></div>
+<div class="brand"><img class="mark" src="cronus-logo-white.svg" alt="" width="30" height="24"><h1>CRONUS</h1></div>
 <nav class="nav" role="tablist" aria-label="Pages">
 <button role="tab" data-tab="flight" aria-selected="true">Flight</button>
 <button role="tab" data-tab="booster" aria-selected="false">Propulsion</button>

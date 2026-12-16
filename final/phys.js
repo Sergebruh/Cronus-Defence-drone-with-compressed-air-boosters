@@ -71,7 +71,8 @@ function init(o){const a=P.ages[(o&&o.age)||0],kind=(o&&o.kind)||'air';
 function air(s,dt){
   s.Pt=Math.pow(s.mair/mair0,P.n)*P.tankBar*1e5; s.Tt=293*Math.pow(s.mair/mair0,P.n-1);
   s.Pc=Math.min(s.Pt,P.regBar*1e5);
-  if(s.fired)s.valve=Math.min(1,s.valve+dt/P.valveS);
+  // the valve turns open while fired is set and turns back shut when it is cleared (the boost firmware can close it early)
+  if(s.fired)s.valve=Math.min(1,s.valve+dt/P.valveS);else if(s.valve>0)s.valve=Math.max(0,s.valve-dt/P.valveS);
   s.md=0;s.ve=0;s.Fb=0;
   const pa=P.pa;
   if(s.valve>0&&s.Pc>2*pa&&s.mair>1e-4){

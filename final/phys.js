@@ -1,15 +1,18 @@
-// Dart flight physics: point mass in the vertical plane (x forward, y up), 1 ms steps.
+// Cronus flight physics: point mass in the vertical plane (x forward, y up), 1 ms steps.
 // Covers gravity, drag against the moving air (so wind matters), wing lift, prop thrust that
 // depends on battery voltage, a LiPo pack that sags and drains, and the compressed-air booster.
-// Prop, wing and drag numbers match the earlier Dart sim; masses come from the build plan.
+// Prop, wing and drag numbers match the earlier sim; masses come from the build plan.
+// The air around it (density, ambient pressure, speed of sound) follows the outside temperature and the field elevation.
 (function(root){
-const g=9.81,rho=1.2,R=287,ga=1.4,pa=101325;
+const g=9.81,R=287,ga=1.4;
 const Gam=Math.sqrt(ga)*Math.pow(2/(ga+1),(ga+1)/(2*(ga-1)));
 const P={
   mDry:1.02,        // everything except tank and air (build plan total 1.89 kg minus tank 0.60 and air 0.27)
   tankKg:0.60,      // carbon tank + regulator
-  T0:108,           // static prop thrust at Vref, 4 x 27 N (guess)
+  T0:108,           // static prop thrust at Vref in 1.2 kg/m^3 air, 4 x 27 N (guess)
   Vp:95,            // prop pitch speed at Vref, m/s
+  pitchIn:7.5,      // prop pitch, inches (guess): with Vp it fixes the rotor speed
+  Rprop:0.0889,     // prop radius, m
   CdA:0.0055,       // drag area nose-on, m^2 (guess)
   CdAside:0.06,     // drag area broadside to the airflow, m^2 (guess)
   S:0.035,CL:0.5,AR:3, // stub wing
@@ -18,6 +21,7 @@ const P={
   n:1.25,           // polytropic blowdown exponent (guess)
   eta:0.92,         // nozzle velocity efficiency (guess)
   valveS:0.10,      // ball valve opening time, s (guess)
+  tempC:20,elev:0,  // outside air temperature, deg C, and field elevation, m
   hT:25,            // cruise altitude the controller holds, m
   tiltRate:2.0,     // max pitch rate, rad/s (guess)
   y0:0.334,         // CG height when standing on the tail legs, m
@@ -37,9 +41,13 @@ const P={
 // throat area and the mass of air in a full tank follow the design values, and are worked out again when set() changes one
 let At,Vt,mair0;
 // Z rises with fill pressure: about 1.0 up to 100 bar and 1.08 at 310 bar, at room temperature
-function setup(){At=Math.PI*Math.pow(P.throatMm/2000,2);Vt=P.tankL/1000;P.Z=1+0.08*Math.pow(Math.max(0,(P.tankBar-100)/210),1.5);mair0=P.tankBar*1e5*Vt/(R*293)/P.Z}
+function setup(){
+  // standard-atmosphere pressure at the field elevation; density is 1.2 kg/m^3 at 20 C and sea level, as before
+  P.pa=101325*Math.pow(1-2.25577e-5*P.elev,5.25588);P.Ta=273.15+P.tempC;P.rho=1.2*(P.pa/101325)*(293.15/P.Ta);
+  P.aS=Math.sqrt(ga*R*P.Ta);P.mu=1.716e-5*Math.pow(P.Ta/273.15,1.5)*383.55/(P.Ta+110.4); // speed of sound, Sutherland viscosity
+  At=Math.PI*Math.pow(P.throatMm/2000,2);Vt=P.tankL/1000;P.Z=1+0.08*Math.pow(Math.max(0,(P.tankBar-100)/210),1.5);mair0=P.tankBar*1e5*Vt/(R*293)/P.Z}
 setup();
-const BASE={tankBar:P.tankBar,regBar:P.regBar,throatMm:P.throatMm};
+const BASE={tankBar:P.tankBar,regBar:P.regBar,throatMm:P.throatMm},ENV0={tempC:P.tempC,elev:P.elev};
 function set(o){Object.assign(P,o);setup()}
 // typical LiPo open-circuit voltage per cell against state of charge
 const OC=[[0,3.27],[0.05,3.5],[0.1,3.62],[0.2,3.7],[0.3,3.74],[0.4,3.77],[0.5,3.8],[0.6,3.84],[0.7,3.9],[0.8,3.98],[0.9,4.08],[1,4.2]];
@@ -56,7 +64,7 @@ function init(o){const a=P.ages[(o&&o.age)||0],kind=(o&&o.kind)||'air';
   const own=kind==='air'?P.tankKg+mair0:kind==='solid'?P.solidCase+P.solidProp:0,bal=o&&o.match?P.tankKg+mair0-own:0;
   return{kind,bal,sprop:P.solidProp,sburn:P.solidBurn,t:0,m:P.mDry+bal+own,x:0,y:P.y0,vx:0,vy:0,vax:0,vay:0,w:0,th:0,launched:false,tl:0,
   mair:kind==='air'?mair0:0,valve:0,fired:false,tFire:null,Pt:P.tankBar*1e5,Pc:P.regBar*1e5,Tt:293,md:0,ve:0,Fb:0,imp:0,
-  Tp:0,L:0,D:0,Dw:0,ax:0,a:1,
+  Tp:0,L:0,D:0,Dw:0,ax:0,a:1,vi:0,Vinf:0,Tmax:0,
   cap:P.capAh*a[0],R0:P.Rpack*a[1],soc:1,I:0,Vb:P.cells*4.2,ocv:P.cells*4.2,Pel:0,lim:1,cut:1,dead:false}}
 
 // tank, regulator, valve and nozzle. Works on any state that has mair, valve, fired and imp.
@@ -65,6 +73,7 @@ function air(s,dt){
   s.Pc=Math.min(s.Pt,P.regBar*1e5);
   if(s.fired)s.valve=Math.min(1,s.valve+dt/P.valveS);
   s.md=0;s.ve=0;s.Fb=0;
+  const pa=P.pa;
   if(s.valve>0&&s.Pc>2*pa&&s.mair>1e-4){
     const cstar=Math.sqrt(R*s.Tt)/Gam;
     s.md=s.valve*s.Pc*At/cstar;                 // choked flow through the throat
@@ -76,7 +85,7 @@ function air(s,dt){
 
 function step(s,dt,env){
   if(s.dead){return}
-  const m=massOf(s), W=m*g; s.m=m;
+  const m=massOf(s), W=m*g, rho=P.rho; s.m=m;
   if(s.kind==='air')air(s,dt);
   else{s.md=0;s.ve=0;s.Fb=0;
     if(s.kind==='solid'&&s.fired&&s.sburn>0){s.Fb=P.solidThrust;s.sprop=Math.max(0,s.sprop-P.solidProp/P.solidBurn*dt);s.sburn-=dt;s.imp+=s.Fb*dt}}
@@ -88,7 +97,7 @@ function step(s,dt,env){
   s.cut=Math.pow(s.Vb/Math.max(1,P.cells*4.2-s.I*s.R0),2)*s.lim; // thrust left compared with a full pack at the same current
   if(!s.launched){
     // standing on the tail legs: the wind pushes on it, only the boost can move it
-    s.Tp=0;s.L=0;s.D=0.5*rho*w*w*P.CdAside;s.Dw=s.D;s.vax=-w;s.vay=0;
+    s.Tp=0;s.L=0;s.D=0.5*rho*w*w*P.CdAside;s.Dw=s.D;s.vax=-w;s.vay=0;s.vi=0;s.Vinf=0;s.Tmax=0;
     s.Pel=P.Pidle;s.I=P.Pidle/s.Vb;s.soc=Math.max(0,s.soc-s.I*dt/3600/s.cap);
     if(s.Fb-W>0){s.launched=true}else{s.t+=dt;s.ax=0;s.a=1;return}
   }
@@ -100,7 +109,7 @@ function step(s,dt,env){
   const kV=s.Vb/P.Vref;
   const Vinf=Math.max(0,vax*sn+vay*cs);
   if(s.Vb<P.cells*P.Vcut)s.lim=Math.max(0.15,s.lim-1.5*dt);else if(s.Vb>P.cells*P.Vcut+0.6)s.lim=Math.min(1,s.lim+0.2*dt);
-  const Tmax=P.T0*kV*kV*Math.max(0,1-Vinf/(P.Vp*kV))*s.lim;
+  const Tmax=P.T0*(rho/1.2)*kV*kV*Math.max(0,1-Vinf/(P.Vp*kV))*s.lim;
   // aerodynamics, all from airspeed
   const q=0.5*rho*Va*Va;
   const vyT=Math.max(-5,Math.min(6,0.7*(P.hT-s.y)));
@@ -129,12 +138,13 @@ function step(s,dt,env){
   s.ax=ax; s.a=Math.hypot(ax,ay+g)/g; s.Tp=Tc; s.L=L; s.D=D; s.t+=dt;
   // battery drain: momentum-theory prop power over a fixed efficiency
   const vi=-Vinf/2+Math.sqrt(Vinf*Vinf/4+Tc/(2*rho*P.Aprop));
+  s.vi=vi;s.Vinf=Vinf;s.Tmax=Tmax;
   s.Pel=Tc*(Vinf+vi)/P.etaP+P.Pidle;
   s.I+=(s.Pel/s.Vb-s.I)*Math.min(1,dt/0.03);
   s.soc=Math.max(0,s.soc-s.I*dt/3600/s.cap);
   if(s.soc<=0.02)s.dead=true;
 }
-const api={P,BASE,set,init,step,air,windAt,ocvCell};
+const api={P,BASE,ENV0,set,init,step,air,windAt,ocvCell};
 Object.defineProperty(api,'mair0',{get:()=>mair0,enumerable:true});
 if(typeof module!=='undefined')module.exports=api; else root.DartPhys=api;
 })(this);

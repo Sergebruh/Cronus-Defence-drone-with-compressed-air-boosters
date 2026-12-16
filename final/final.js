@@ -1,414 +1,669 @@
-// Flight view: tabs, simulation state, telemetry tables, range ruler, time histories and the 3D range scene.
-// Every number shown here is read from the DartPhys state; nothing is animated independently of it.
+// Flight page: page changes, simulation state, telemetry, time histories and the 3D view (studio-lit component model,
+// dimension lines, exploded view, force vectors and the flow layers). Every number shown is read from the DartPhys state
+// or worked out from it by CronusAero. What is drawn for illustration only is listed on the Model page.
 {
 const el=id=>document.getElementById(id),qa=s=>document.querySelectorAll(s);
-const Ph=window.DartPhys,P=Ph.P;
+const Ph=window.DartPhys,P=Ph.P,Aero=window.CronusAero,Mdl=window.CronusModel;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fmt=(v,d=0)=>{const s=Math.abs(v).toFixed(d);return(v<0&&+s!==0?'−':'')+s};
 const text=(id,v)=>{const e=el(id);if(e.textContent!==v)e.textContent=v};
 const press=(sel,on)=>qa(sel).forEach(x=>x.setAttribute('aria-pressed',x===on));
-const MONO='"IBM Plex Mono",ui-monospace,Menlo,monospace';
-const INK='#f1f5f9',MUT='#93a7bb',DIM='#5f7890',LINE='#143049',LINE2='#1f4667',BLUE='#2e8bff',BLUE2='#8cc2ff',WARN='#f2a33a';
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const FONT='"Hanken Grotesk",system-ui,sans-serif';
+const INK='#f4f7fb',MUT='#a6b6c7',DIM='#6d8298',BLUE='#3d95ff',BLUE2='#a9cfff',WARN='#f2a33a',GREY='#7f93a8',PALE='#d7e2ec';
+let kick=3;                                    // frames the 3D view still has to draw after something changed
+const poke=()=>{kick=3};
 
-// ---------- tabs ----------
-const TABS=['flight','booster','model'];let tab='flight';
-const show=(name,push)=>{if(!TABS.includes(name))name='flight';tab=name;window.DART_TAB=name;
- for(const t of TABS)el(t).hidden=t!==name;
- qa('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));
- if(push){try{history.replaceState(null,'','#'+name)}catch(e){try{location.hash=name}catch(e2){}}}
+// ---------- pages: fade to deep blue, show the page name, then dissolve into the page ----------
+const TABS=['flight','booster','model'],NAMES={flight:'Flight',booster:'Propulsion',model:'Model'};
+let tab=null,want=null,seq=0;
+const veil=el('veil'),veilt=el('veilt'),ind=el('ind');
+const T_IN=reduce?150:250,T_HOLD=reduce?220:290;
+const setInd=()=>{const b=document.querySelector('[data-tab][aria-selected=true]');if(!b||!b.offsetWidth)return;
+ const p=parseFloat(getComputedStyle(b).paddingLeft);ind.style.width=(b.offsetWidth-2*p)+'px';ind.style.transform=`translateX(${b.offsetLeft+p}px)`};
+const apply=name=>{tab=name;window.DART_TAB=name;for(const t of TABS)el(t).hidden=t!==name;
+ qa('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));setInd();window.scrollTo(0,0);poke();
  window.dispatchEvent(new Event('dart-tab'))};
-qa('[data-tab]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab,true)));
-window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+const go=(name,push)=>{if(!TABS.includes(name))name='flight';if(name===want)return;want=name;
+ if(push){try{history.replaceState(null,'','#'+name)}catch(e){}}
+ const k=++seq;veilt.textContent=NAMES[name];
+ if(!veil.classList.contains('in')){veil.classList.add('pre');void veil.offsetWidth;veil.classList.remove('pre');veil.classList.add('in')}
+ setTimeout(()=>{if(k===seq)apply(name)},T_IN);
+ setTimeout(()=>{if(k===seq)veil.classList.remove('in','boot')},T_IN+T_HOLD)};
+qa('[data-tab]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab,true)));
+window.addEventListener('hashchange',()=>go(location.hash.slice(1)));
+window.addEventListener('resize',()=>{setInd();poke()});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(setInd);
 
 // ---------- simulation state ----------
 const env={w:0,gust:false};let age=0;
 let S=Ph.init({age}),ts=1,acc=0,hist=[],peak=0,boostSpan=null,lastH=-1;
 // the two reference airframes fly the same physics, battery, wind and controller as Cronus
-const RIV=[{kind:'none',name:'Props only',col:'#7f93a8',z:-1.3},{kind:'solid',name:'Solid motor',col:'#d7e2ec',z:-2.6}];
+const RIV=[{kind:'none',name:'Props only',col:GREY,shell:0x8292a4,z:-1.3},{kind:'solid',name:'Solid motor',col:PALE,shell:0xdde5ee,z:-2.6}];
 // match: the references carry ballast up to the Cronus take-off mass, so only the booster differs
 let match=true;
 const newRivals=()=>{for(const r of RIV){r.s=Ph.init({age,kind:r.kind,match});r.peak=0}};newRivals();
-let showRiv=true,onReset=()=>{};
+let showRiv=true,onReset=()=>{},onParams=()=>{};
 
 const goB=el('go'),fireB=el('fire');
-const reset=()=>{S=Ph.init({age});newRivals();acc=0;hist=[];peak=0;boostSpan=null;lastH=-1;goB.disabled=false;fireB.disabled=false;fireB.textContent='Fire boost';drawChart();onReset()};
+const reset=()=>{S=Ph.init({age});newRivals();acc=0;hist=[];peak=0;boostSpan=null;lastH=-1;goB.disabled=false;fireB.disabled=false;fireB.textContent='Fire boost';
+ D.q=D.qd=D.M=0;D.thP=0;drawChart();onReset();poke()};
 goB.addEventListener('click',()=>{if(!S.launched){S.launched=true;for(const r of RIV)r.s.launched=true;goB.disabled=true}});
 fireB.addEventListener('click',()=>{if(S.fired||S.dead)return;S.fired=true;S.tFire=S.t;for(const r of RIV){r.s.fired=true;r.s.launched=true}fireB.disabled=true;fireB.textContent='Boost fired';goB.disabled=true});
-el('rs').addEventListener('click',reset);
+el('rs').addEventListener('click',()=>reset());
 qa('[data-ts]').forEach(b=>b.addEventListener('click',()=>{ts=+b.dataset.ts;press('[data-ts]',b)}));
-// wind: slider in km/h, negative is a headwind
-const windI=el('wind'),gustB=el('gust');
+// sliders show how far along they are
+const fill=i=>i.style.setProperty('--p',((i.value-i.min)/(i.max-i.min)*100).toFixed(1)+'%');
+const fillAll=()=>qa('input[type=range]').forEach(fill);
+qa('input[type=range]').forEach(i=>i.addEventListener('input',()=>fill(i)));
+// atmosphere: wind along the flight line (km/h, negative is a headwind) acts at once; temperature and elevation restart the flight
+const windI=el('wind'),gustB=el('gust'),tmpI=el('tmp'),elvI=el('elv'),envB=el('envb');
 const windTxt=k=>{const a=Math.abs(Math.round(k));return a<1?'Calm':a+' km/h '+(k<0?'headwind':'tailwind')};
-windI.addEventListener('input',()=>{const k=+windI.value;env.w=k/3.6;el('windo').textContent=windTxt(k)});
-gustB.addEventListener('click',()=>{env.gust=!env.gust;gustB.setAttribute('aria-pressed',env.gust)});
+let envT=0;
+const envOut=()=>{text('windo',windTxt(+windI.value));text('tmpo',fmt(P.tempC)+' °C');text('elvo',fmt(P.elev)+' m');text('rhoo',fmt(P.rho,3));text('pao',fmt(P.pa/100));
+ envB.disabled=+windI.value===0&&!env.gust&&P.tempC===Ph.ENV0.tempC&&P.elev===Ph.ENV0.elev;
+ text('benv',`Atmosphere, set on the Flight page: ${fmt(P.tempC)} °C, ${fmt(P.pa/100)} hPa, ${fmt(P.rho,3)} kg/m³.`)};
+const envSet=o=>{Ph.set(o);reset();params();envOut();clearTimeout(envT);envT=setTimeout(()=>window.dispatchEvent(new Event('dart-env')),220)};
+windI.addEventListener('input',()=>{env.w=+windI.value/3.6;envOut();poke()});
+gustB.addEventListener('click',()=>{env.gust=!env.gust;gustB.setAttribute('aria-pressed',env.gust);envOut()});
+tmpI.addEventListener('input',()=>envSet({tempC:+tmpI.value}));
+elvI.addEventListener('input',()=>envSet({elev:+elvI.value}));
+envB.addEventListener('click',()=>{windI.value=0;env.w=0;env.gust=false;gustB.setAttribute('aria-pressed','false');tmpI.value=Ph.ENV0.tempC;elvI.value=Ph.ENV0.elev;fillAll();envSet(Ph.ENV0)});
 // reference mass and battery wear restart the flight
-qa('[data-rw]').forEach(b=>b.addEventListener('click',()=>{match=b.dataset.rw==='1';press('[data-rw]',b);reset()}));
+const rwCap=()=>text('rwcap',match?`Both carry ballast up to the Cronus take-off mass of ${fmt(S.m,2)} kg, so only the booster differs.`:`Flown at their own mass: ${fmt(RIV[0].s.m,2)} kg without a booster, ${fmt(RIV[1].s.m,2)} kg with the solid motor.`);
+qa('[data-rw]').forEach(b=>b.addEventListener('click',()=>{match=b.dataset.rw==='1';press('[data-rw]',b);reset();rwCap()}));
 qa('[data-age]').forEach(b=>b.addEventListener('click',()=>{age=+b.dataset.age;press('[data-age]',b);reset()}));
+// telemetry panel: one page at a time
+let ptab='flight',pprev='flight';
+const showP=n=>{if(n!=='part')pprev=n;ptab=n;qa('[data-p]').forEach(b=>b.setAttribute('aria-selected',b.dataset.p===n));
+ for(const b of qa('[data-p]'))el('p-'+b.dataset.p).hidden=b.dataset.p!==n;uiT=1};
+qa('[data-p]').forEach(b=>b.addEventListener('click',()=>showP(b.dataset.p)));
 
-// ---------- model tab: every parameter the simulation uses, with where the value comes from ----------
-const params=()=>{const m0=Ph.mair0,D='Design',B='Build plan',E='Estimate',C='Derived',rows=[
+// ---------- derived quantities: attitude dynamics, mass properties, rotor state and the flow field inputs ----------
+// The flight model has no rotational inertia, so the moment is worked back from the pitch motion it commands.
+const D={q:0,qd:0,M:0,thP:0,split:[0.25,0.25,0.25,0.25],dT:0,m:1.89,cg:260,I:0.0316,lam:0,rpm:0,tipM:0,xtr:-1,cpm:0};
+const AS=Aero.mk();
+const ARMY=0.1004;                              // rotor hubs sit 142 mm out at 45 degrees: 100.4 mm either side of the pitch axis
+const derive=dts=>{
+ if(dts>1e-5){const a=Math.min(1,dts/0.04),qr=(S.th-D.thP)/dts,qn=D.q+(qr-D.q)*a;D.qd+=((qn-D.q)/dts-D.qd)*a;D.q=qn;D.thP=S.th}
+ D.M=D.I*D.qd;
+ // four rotors, two each side of the pitch axis: a thrust difference dT per rotor gives a moment of 4 dT x 0.1004 m
+ const Tp=S.Tp;D.dT=Tp>0.5?clamp(D.M/(4*ARMY),-Tp/4,Tp/4):0;const d=Tp>0.5?D.dT/Tp:0;
+ D.split[0]=D.split[3]=0.25+d;D.split[1]=D.split[2]=0.25-d;
+ Aero.fromFlight(AS,S,P,D.split)};
+const cpScan=()=>{let m=0;if(AS.V<1)return 0;for(let i=1;i<24;i++)for(let j=0;j<4;j++)m=Math.min(m,Aero.cp(AS,Aero.LB*i/24,j*Math.PI/2));return m};
+const slow=()=>{const mp=Mdl.massProps(S.mair);D.m=mp.m;D.cg=mp.cg;D.I=mp.Iyy;
+ // rotor speed from the thrust model: T = T0 (rho/rho0) k^2 (1 - V/(Vp k)), solved for the speed ratio k
+ const T0=P.T0*P.rho/1.2,j=S.Vinf/P.Vp;D.lam=S.Tp>0.2?(j+Math.sqrt(j*j+4*S.Tp/T0))/2:0;
+ const n=D.lam*P.Vp/(P.pitchIn*0.0254);D.rpm=n*60;D.tipM=Math.hypot(2*Math.PI*n*P.Rprop,S.Vinf)/P.aS;
+ D.xtr=AS.V>3?5e5*AS.nu/AS.V:-1;D.cpm=ptab==='aero'?cpScan():D.cpm};
+
+// ---------- model page: every parameter the simulation uses, with where the value comes from ----------
+const params=()=>{const m0=Ph.mair0,De='Design',B='Build plan',E='Estimate',C='Derived',St='Setting',f=Mdl.massProps(m0),e0=Mdl.massProps(0),rows=[
  ['Airframe'],
  ['Take-off mass',fmt(P.mDry+P.tankKg+m0,2),'kg',C],['Airframe, battery and electronics',fmt(P.mDry,2),'kg',B],['Tank and regulator',fmt(P.tankKg,2),'kg',B],
+ ['Centre of gravity from nose, full / empty',fmt(f.cg)+' / '+fmt(e0.cg),'mm',C],['Pitch inertia, full tank',fmt(f.Iyy,4),'kg·m²',C],
+ ['Length, nose to nozzle exit','540','mm',De],['Fuselage diameter','95','mm',De],['Rotor diameter','178','mm',De],
  ['Drag area, nose-on',fmt(P.CdA*1e4),'cm²',E],['Drag area, broadside',fmt(P.CdAside*1e4),'cm²',E],
- ['Wing area',fmt(P.S*1e4),'cm²',D],['Wing aspect ratio',fmt(P.AR),'',D],['Wing lift coefficient',fmt(P.CL,2),'',E],
- ['Cruise altitude held',fmt(P.hT),'m',D],['Pitch rate limit',fmt(P.tiltRate,1),'rad/s',E],
+ ['Wing area',fmt(P.S*1e4),'cm²',De],['Wing aspect ratio',fmt(P.AR),'',De],['Wing lift coefficient',fmt(P.CL,2),'',E],
+ ['Cruise altitude held',fmt(P.hT),'m',De],['Pitch rate limit',fmt(P.tiltRate,1),'rad/s',E],
  ['Propellers and battery'],
- ['Static thrust, 4 × 7 in',fmt(P.T0),'N',E],['Pitch speed',fmt(P.Vp),'m/s',D],['Battery to thrust efficiency',fmt(P.etaP,2),'',E],
- ['Cells in series',fmt(P.cells),'',D],['Capacity',fmt(P.capAh*1000),'mAh',D],['Pack, lead and ESC resistance',fmt(P.Rpack*1000),'mΩ',E],
- ['Power limit, per cell under load',fmt(P.Vcut,1),'V',D],['Avionics load',fmt(P.Pidle),'W',E],
+ ['Static thrust, 4 × 7 in',fmt(P.T0),'N',E],['Pitch speed',fmt(P.Vp),'m/s',De],['Propeller pitch',fmt(P.pitchIn,1),'in',E],['Battery to thrust efficiency',fmt(P.etaP,2),'',E],
+ ['Cells in series',fmt(P.cells),'',De],['Capacity',fmt(P.capAh*1000),'mAh',De],['Pack, lead and ESC resistance',fmt(P.Rpack*1000),'mΩ',E],
+ ['Power limit, per cell under load',fmt(P.Vcut,1),'V',De],['Avionics load',fmt(P.Pidle),'W',E],
  ['Capacity after 100 / 300 flights',fmt(P.ages[1][0]*100)+' / '+fmt(P.ages[2][0]*100),'%',E],['Resistance after 100 / 300 flights',fmt(P.ages[1][1]*100)+' / '+fmt(P.ages[2][1]*100),'%',E],
  ['Air system'],
- ['Tank volume',fmt(P.tankL,1),'L',D],['Tank fill pressure',fmt(P.tankBar),'bar',D],['Regulator set pressure',fmt(P.regBar),'bar',D],['Nozzle throat diameter',fmt(P.throatMm,2),'mm',D],
- ['Air charge',fmt(m0*1000),'g',C],['Compressibility at fill pressure',fmt(P.Z,2),'',C],
+ ['Tank volume',fmt(P.tankL,1),'L',De],['Tank fill pressure',fmt(P.tankBar),'bar',De],['Regulator set pressure',fmt(P.regBar),'bar',De],['Nozzle throat diameter',fmt(P.throatMm,2),'mm',De],
+ ['Nozzle exit diameter',fmt(P.throatMm*Math.sqrt(4.47),2),'mm',C],['Air charge',fmt(m0*1000),'g',C],['Compressibility at fill pressure',fmt(P.Z,2),'',C],
  ['Blow-down exponent',fmt(P.n,2),'',E],['Nozzle velocity efficiency',fmt(P.eta,2),'',E],['Valve opening time',fmt(P.valveS,2),'s',E],
+ ['Atmosphere'],
+ ['Air temperature',fmt(P.tempC),'°C',St],['Field elevation',fmt(P.elev),'m',St],['Ambient pressure',fmt(P.pa/100),'hPa',C],['Air density',fmt(P.rho,3),'kg/m³',C],['Speed of sound',fmt(P.aS),'m/s',C],
  ['Reference solid motor'],
  ['Thrust',fmt(P.solidThrust),'N',E],['Burn time',fmt(P.solidBurn,1),'s',E],['Propellant / case mass',fmt(P.solidProp*1000)+' / '+fmt(P.solidCase*1000),'g',E]];
  el('ptab').tBodies[0].innerHTML=rows.map(r=>r.length<2?`<tr class="grp"><td colspan="4">${r[0]}</td></tr>`:`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td${r[3]===E?' class="est"':''}>${r[3]}</td></tr>`).join('')};
-params();
-// a design value changed on the propulsion tab: the flight starts again with it
-window.addEventListener('dart-params',()=>{reset();params()});
+// a design value changed on the propulsion page: the flight starts again with it
+window.addEventListener('dart-params',()=>{reset();params();fillAll();onParams()});
 
 // ---------- live readouts ----------
-const fl=[el('f1'),el('f2'),el('f3')];let dash=0;
+const flw=[el('f1'),el('f2'),el('f3')];let dash=0;
 const phase=()=>{if(S.dead)return'Battery empty';if(!S.launched)return S.fired?'Valve opening':'On stand';
  if(S.Fb>1)return'Boost';if(S.lim<0.98)return'Power limited';
  if(S.th<0.3&&S.tl<6)return'Climb';if(S.th<1.45)return'Transition';
  return S.fired&&S.mair<0.01?'Tank empty · cruise':'Cruise on props'};
 const FBAR={g:INK,d:INK,l:INK,t:BLUE2,b:BLUE};
 const stg=[...el('stg').children].slice(0,5),fbar={};for(const k in FBAR){fbar[k]=el('r-'+k).querySelector('s span');fbar[k].style.background=FBAR[k]}
-let uiT=0;
+let uiT=1,slowT=1;
 const ui=dt=>{
- // schematic: flow marks move at a rate set by the mass flow; gauge, valve position and jet follow the state
- dash-=dt*(S.md*1000)*(reduce?0.3:1);for(const f of fl){f.style.opacity=S.md>0.001?1:0;f.style.strokeDashoffset=dash}
- const fr=S.mair/Ph.mair0,bar=S.Pt/1e5,pc=S.valve>0?S.Pc/1e5:0,jk=Math.min(1,S.Fb/52);
- el('tfill').setAttribute('opacity',(0.12+0.78*fr).toFixed(2));
- el('needle').setAttribute('transform',`rotate(${-120+240*Math.min(1,pc/60)} 156 31)`);
- el('vh').setAttribute('transform',`rotate(${90*S.valve} 196 50)`);
- el('jet').setAttribute('opacity',(0.75*jk).toFixed(2));
- el('jet').setAttribute('d',`M278 45L${280+16*jk} ${50-9*jk}V${50+9*jk}L278 55Z`);
+ if(ptab==='air'){ // schematic: flow marks move at a rate set by the mass flow; gauge, valve position and jet follow the state
+  dash-=dt*(S.md*1000)*(reduce?0.3:1);for(const f of flw){f.style.opacity=S.md>0.001?1:0;f.style.strokeDashoffset=dash}
+  const jk=Math.min(1,S.Fb/52),pc=S.valve>0?S.Pc/1e5:0;
+  el('tfill').setAttribute('opacity',(0.12+0.78*S.mair/Ph.mair0).toFixed(2));
+  el('needle').setAttribute('transform',`rotate(${-120+240*Math.min(1,pc/60)} 156 31)`);
+  el('vh').setAttribute('transform',`rotate(${90*S.valve} 196 50)`);
+  el('jet').setAttribute('opacity',(0.75*jk).toFixed(2));
+  el('jet').setAttribute('d',`M278 45L${280+16*jk} ${50-9*jk}V${50+9*jk}L278 55Z`)}
+ slowT+=dt;if(slowT>=0.2){slowT=0;slow()}
  uiT+=dt;if(uiT<0.08)return;uiT=0;
- text('tlab',fmt(bar)+' bar');text('tgas',fmt(S.mair*1000)+' g');text('rset',fmt(P.regBar)+' bar');text('nthr','Ø '+fmt(P.throatMm,2)+' mm');
- text('vst',S.valve>=1?'open':S.valve>0?'opening':'closed');
- text('s1',fmt(bar));text('s1b',fmt(S.Tt-273.15));text('s2',fmt(pc));text('s3',fmt(S.md*1000));text('s4',fmt(S.ve));text('s5',fmt(S.Fb,1));text('s5b',fmt(S.imp));
- stg.forEach((d,i)=>d.classList.toggle('on',i?S.md>0.001:S.fired));
+ const fr=S.mair/Ph.mair0,bar=S.Pt/1e5,pc=S.valve>0?S.Pc/1e5:0;
  el('spd').firstChild.textContent=fmt(Math.hypot(S.vx,S.vy)*3.6);
- text('alt',fmt(Math.max(0,S.y-P.y0),1)+' m');text('dist',fmt(S.x)+' m');text('tim',fmt(S.tl,1)+' s');text('gl',fmt(S.launched?S.a:1,1)+' g');
+ text('alt',fmt(S.y,S.y<10?2:1)+' m');text('dist',fmt(S.x)+' m');text('tim',fmt(S.tl,1)+' s');text('gl',fmt(S.launched?S.a:1,1)+' g');
  const windy=Math.abs(S.w)>0.2;el('airl').hidden=!windy;
  if(windy){text('asp',fmt(Math.hypot(S.vax,S.vay)*3.6)+' km/h');text('wnd',windTxt(S.w*3.6))}
  const p=phase(),ph=el('phase');text('phase',p);ph.classList.toggle('boost',p==='Boost');ph.classList.toggle('low',S.dead||p==='Power limited');
- el('tankb').style.width=(fr*100).toFixed(1)+'%';
- const FV={g:S.m*9.81,d:S.D,l:S.L,t:S.Tp,b:S.Fb};
- for(const k in FV){text('v-'+k,fmt(FV[k],1));fbar[k].style.width=Math.min(100,FV[k]/110*100)+'%'}
- text('v-w',(S.Dw>0.05?'+':'')+fmt(Math.abs(S.Dw)<0.05?0:S.Dw,1));text('v-m',fmt(S.m,2));text('v-a',fmt(S.launched?S.ax:0,1));
- text('b-soc',fmt(S.soc*100));el('batb').style.width=(S.soc*100).toFixed(1)+'%';
- text('b-v',fmt(S.Vb,1));text('b-c',fmt(S.Vb/P.cells,2));text('b-i',fmt(S.I));text('b-p',fmt(S.Pel/1000,2));
- text('b-s',fmt(Math.max(0,S.ocv-S.Vb),1));text('b-t',fmt(Math.min(1,S.cut)*100));
  text('pk',fmt(peak));text('pk2',fmt(RIV[0].peak));text('pk3',fmt(RIV[1].peak));
- // gap rails: each airframe's distance behind whichever leads, as a marker on a rail and in metres
- const Q=[S,RIV[0].s,RIV[1].s],lx=Math.max(Q[0].x,Q[1].x,Q[2].x),gaps=Q.map(q=>lx-q.x),mgap=Math.max(...gaps);
- const scale=[50,100,200,400,800,1600,3200].find(v=>v>=mgap*1.1)||3200;text('rsl',scale+' m back');
- Q.forEach((q,i)=>{const f=Math.min(1,gaps[i]/scale)*100;el('rt'+i).style.left=(100-f)+'%';el('rf'+i).style.width=f?`calc(${f}% + 4px)`:'0';
-  text('rc'+i+'v',fmt(Math.hypot(q.vx,q.vy)*3.6)+' km/h');
-  text('rc'+i+'g',!q.launched?['Air boost, ','No booster, ','Solid motor, '][i]+q.m.toFixed(2)+' kg':i&&q.dead?'Battery empty':mgap<0.5?'Level':gaps[i]<0.5?'Leading':fmt(gaps[i])+' m back')});
+ if(ptab==='flight'){
+  const FV={g:S.m*9.81,d:S.D,l:S.L,t:S.Tp,b:S.Fb};
+  for(const k in FV){text('v-'+k,fmt(FV[k],1));fbar[k].style.width=Math.min(100,FV[k]/110*100)+'%'}
+  text('v-w',(S.Dw>0.05?'+':'')+fmt(Math.abs(S.Dw)<0.05?0:S.Dw,1));text('v-m',fmt(S.m,2));text('v-a',fmt(S.launched?S.ax:0,1));
+  text('a-th',fmt(S.th*57.2958,1));text('a-q',fmt(D.q*57.2958));text('a-m',fmt(D.M,2));
+  text('a-t1',fmt(S.Tp*D.split[0],1));text('a-t2',fmt(S.Tp*D.split[1],1));text('a-cg',fmt(D.cg,1));text('a-i',fmt(D.I,4))}
+ else if(ptab==='aero'){const V=AS.V,q=0.5*P.rho*V*V,vi=(AS.vi[0]+AS.vi[1]+AS.vi[2]+AS.vi[3])/4;
+  text('e-v',fmt(V,1));text('e-ma',fmt(V/P.aS,2));text('e-q',fmt(q));text('e-re',fmt(V*Aero.LB/AS.nu/1e6,2));
+  text('e-aoa',V>3?fmt(Math.atan2(Math.abs(AS.Uy),Math.abs(AS.Ua))*57.2958,1):'–');
+  text('e-cpm',V>3?fmt(D.cpm,2):'–');text('e-xtr',D.xtr<0?'–':D.xtr>Aero.LB?'none':fmt(D.xtr*1000));
+  text('e-vi',fmt(vi,1));text('e-vw',fmt(S.Tp>0.2?AS.Vax+2*vi:0,1));text('e-dl',fmt(S.Tp/P.Aprop));text('e-rpm',fmt(Math.round(D.rpm/100)*100));text('e-tm',fmt(D.tipM,2));
+  text('e-cl',q>1?fmt(S.L/(q*P.S),2):'–');text('e-g',fmt(Math.abs(AS.G),2))}
+ else if(ptab==='air'){
+  text('tlab',fmt(bar)+' bar');text('tgas',fmt(S.mair*1000)+' g');text('rset',fmt(P.regBar)+' bar');text('nthr','Ø '+fmt(P.throatMm,2)+' mm');
+  text('vst',S.valve>=1?'open':S.valve>0?'opening':'closed');
+  text('s1',fmt(bar));text('s1b',fmt(S.Tt-273.15));text('s2',fmt(pc));text('s3',fmt(S.md*1000));text('s4',fmt(S.ve));text('s5',fmt(S.Fb,1));text('s5b',fmt(S.imp));
+  stg.forEach((d,i)=>d.classList.toggle('on',i?S.md>0.001:S.fired));el('tankb').style.width=(fr*100).toFixed(1)+'%'}
+ else if(ptab==='power'){
+  text('b-soc',fmt(S.soc*100));el('batb').style.width=(S.soc*100).toFixed(1)+'%';
+  text('b-v',fmt(S.Vb,1));text('b-c',fmt(S.Vb/P.cells,2));text('b-i',fmt(S.I));text('b-p',fmt(S.Pel/1000,2));
+  text('b-s',fmt(Math.max(0,S.ocv-S.Vb),1));text('b-t',fmt(Math.min(1,S.cut)*100));text('b-thr',fmt(S.Tmax>0.5?Math.min(1,S.Tp/S.Tmax)*100:0))}
 };
-
-// ---------- range ruler along the bottom of the view: distance from the stand, Cronus at the centre mark ----------
-const ru=el('ruler'),rt=[];for(let i=0;i<16;i++){const sp=document.createElement('span');ru.appendChild(sp);rt.push(sp)}
-const rm=RIV.map(r=>{const i=document.createElement('i');i.className='rv';i.style.color=r.col;ru.appendChild(i);return i});
-const ruler=()=>{const W=ru.clientWidth,span=W<600?300:600,m0=Math.floor((S.x-span/2)/50)*50;
- RIV.forEach((r,i)=>{const px=W/2+(r.s.x-S.x)*W/span,on=showRiv&&px>0&&px<W;rm[i].style.display=on?'':'none';if(on)rm[i].style.transform=`translateX(${px.toFixed(1)}px)`});
- rt.forEach((sp,i)=>{const v=m0+i*50,px=W/2+(v-S.x)*W/span,on=v>=0&&px>-2&&px<W;sp.style.display=on?'':'none';if(!on)return;
-  const major=v%100===0;sp.className=major?'':'h';sp.textContent=major?v+' m':'';sp.style.transform=`translateX(${px.toFixed(1)}px)`})};
 
 // ---------- time histories: speed of the three airframes, and pack voltage ----------
 const ch=el('ch'),bch=el('bch');
 const prep=c=>{const dpr=Math.min(devicePixelRatio,2),W=c.clientWidth,H=c.clientHeight;
  if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
- const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.font='10px '+MONO;x.lineJoin='round';return[x,W,H]};
-const CL=40,CB=20,CT=20,CR=12;
-// frame: horizontal grid with right-aligned tick labels, time ticks along the bottom
+ const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.font='500 11px '+FONT;x.lineJoin='round';x.lineCap='round';return[x,W,H]};
+const CL=36,CB=22,CT=16,CR=10;
+// frame: faint horizontal rules with right-aligned values, time along the bottom
 const axes=(cx,W,H,X,Y,yt,tMax,tStep,unit)=>{cx.lineWidth=1;cx.textBaseline='middle';
- yt.forEach((v,i)=>{const y=Math.round(Y(v))+.5;cx.strokeStyle=i?LINE:LINE2;cx.beginPath();cx.moveTo(CL,y);cx.lineTo(W-CR,y);cx.stroke();
-  cx.fillStyle=DIM;const s=String(v);cx.fillText(s,CL-6-cx.measureText(s).width,y)});
- cx.textBaseline='alphabetic';cx.fillStyle=DIM;cx.fillText(unit,CL-6-cx.measureText(unit).width,9);
- for(let t=0;t<=tMax;t+=tStep){const x=Math.round(X(t))+.5;cx.fillStyle=LINE2;cx.fillRect(x-.5,H-CB,1,4);cx.fillStyle=DIM;const s=t+(t===tMax?' s':'');cx.fillText(s,x-cx.measureText(s).width/2,H-4)}};
+ yt.forEach((v,i)=>{const y=Math.round(Y(v))+.5;cx.strokeStyle=i?'rgba(255,255,255,.06)':'rgba(255,255,255,.16)';cx.beginPath();cx.moveTo(CL,y);cx.lineTo(W-CR,y);cx.stroke();
+  cx.fillStyle=DIM;const s=String(v);cx.fillText(s,CL-8-cx.measureText(s).width,y)});
+ cx.textBaseline='alphabetic';cx.fillStyle=DIM;cx.fillText(unit,CL-8-cx.measureText(unit).width,8);
+ for(let t=0;t<=tMax;t+=tStep){const x=X(t);cx.fillStyle=DIM;const s=t+(t===tMax?' s':'');cx.fillText(s,x-cx.measureText(s).width/2,H-5)}};
 const drawChart=()=>{if(!ch.clientWidth)return;
  const tEnd=hist.length?hist[hist.length-1][0]:0,tMax=Math.max(20,Math.ceil((tEnd+3)/10)*10),tStep=tMax>30?10:5;
  {const[cx,W,H]=prep(ch),vMax=Math.max(450,Math.ceil((Math.max(peak,RIV[0].peak,RIV[1].peak)+20)/100)*100+50),X=t=>CL+(W-CL-CR)*t/tMax,Y=v=>CT+(H-CT-CB)*(1-v/vMax);
-  if(boostSpan){cx.fillStyle='rgba(46,139,255,.16)';cx.fillRect(X(boostSpan[0]),CT,Math.max(1,X(boostSpan[1])-X(boostSpan[0])),H-CT-CB)}
+  if(boostSpan){cx.fillStyle='rgba(61,149,255,.16)';cx.fillRect(X(boostSpan[0]),CT,Math.max(1,X(boostSpan[1])-X(boostSpan[0])),H-CT-CB)}
   axes(cx,W,H,X,Y,vMax>450?[0,100,200,300,400,500]:[0,100,200,300,400],tMax,tStep,'km/h');
   const line=(j,col,w)=>{cx.strokeStyle=col;cx.lineWidth=w;cx.beginPath();let st=false,lx=0,ly=0;
    for(const p of hist){if(p[0]>tMax)break;lx=X(p[0]);ly=Y(Math.max(0,p[j]));st?cx.lineTo(lx,ly):cx.moveTo(lx,ly);st=true}cx.stroke();
-   if(st){cx.fillStyle='#071827';cx.fillRect(lx-3,ly-3,6,6);cx.lineWidth=1.5;cx.strokeRect(lx-2.5,ly-2.5,5,5)}};
-  if(hist.length){line(3,RIV[0].col,1.5);line(4,RIV[1].col,1.5);line(1,BLUE,2)}}
+   if(st){cx.fillStyle=col;cx.beginPath();cx.arc(lx,ly,3,0,6.283);cx.fill()}};
+  if(hist.length){line(3,GREY,1.5);line(4,PALE,1.5);line(1,BLUE,2)}}
  {const[cx,W,H]=prep(bch),v0=16,v1=26,X=t=>CL+(W-CL-CR)*t/tMax,Y=v=>CT+(H-CT-CB)*(1-(v-v0)/(v1-v0));
   axes(cx,W,H,X,Y,[16,18,20,22,24,26],tMax,tStep,'V');
-  cx.strokeStyle=WARN;cx.lineWidth=1;cx.setLineDash([4,4]);cx.beginPath();cx.moveTo(CL,Math.round(Y(18))+.5);cx.lineTo(W-CR,Math.round(Y(18))+.5);cx.stroke();cx.setLineDash([]);
+  cx.strokeStyle=WARN;cx.lineWidth=1;cx.setLineDash([3,5]);cx.beginPath();cx.moveTo(CL,Math.round(Y(18))+.5);cx.lineTo(W-CR,Math.round(Y(18))+.5);cx.stroke();cx.setLineDash([]);
   if(hist.length){cx.strokeStyle=INK;cx.lineWidth=1.5;cx.beginPath();hist.forEach((p,i)=>{const y=Y(Math.max(v0,p[2]));i?cx.lineTo(X(p[0]),y):cx.moveTo(X(p[0]),y)});cx.stroke()}}};
 new ResizeObserver(drawChart).observe(ch);
 
 // ---------- physics tick ----------
+let simDt=0;
 const tick=dt=>{
- acc+=Math.min(dt,0.05)*ts;
- while(acc>=0.001){Ph.step(S,0.001,env);acc-=0.001;
+ acc+=Math.min(dt,0.05)*ts;simDt=0;
+ while(acc>=0.001){Ph.step(S,0.001,env);acc-=0.001;simDt+=0.001;
   if(S.launched&&!S.dead){const V=Math.hypot(S.vx,S.vy)*3.6;if(V>peak)peak=V;
    if(S.Fb>0.5){if(!boostSpan)boostSpan=[S.tl,S.tl];boostSpan[1]=S.tl}
    if(S.tl-lastH>=0.05){hist.push([S.tl,S.vx*3.6,S.Vb,RIV[0].s.vx*3.6,RIV[1].s.vx*3.6]);lastH=S.tl}}
   if(!S.dead)for(const r of RIV){Ph.step(r.s,0.001,env);const v=Math.hypot(r.s.vx,r.s.vy)*3.6;if(v>r.peak)r.peak=v}}
  if(S.launched)goB.disabled=true;
  if(S.dead)fireB.disabled=true;
+ derive(S.launched&&!S.dead?simDt:0);
 };
 
-// ---------- 3D range scene ----------
-const view=el('view'),cv=el('cv');
-let R=null;
-if(window.THREE&&THREE.OrbitControls){try{R=new THREE.WebGLRenderer({canvas:cv,antialias:true})}catch(e){R=null}}
+// ---------- 3D view ----------
+const view=el('view'),cv=el('cv'),stage=el('stage'),flD=el('fl');
+let R=null,onWheel=()=>{};
+// the wheel is taken here, ahead of the orbit controls, so the zoom can be eased
+cv.addEventListener('wheel',e=>{e.preventDefault();e.stopImmediatePropagation();onWheel(e)},{passive:false});
+if(window.THREE&&THREE.OrbitControls&&Mdl){try{R=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'})}catch(e){R=null}}
 let render3d=()=>{};
-if(!R){el('nogl').hidden=false;cv.style.display='none';qa('[data-cam],#sh,#fa,#rv').forEach(b=>b.disabled=true)}
+if(!R){el('nogl').hidden=false;cv.style.display='none';el('hk').hidden=true;qa('[data-cam],.layers .tg').forEach(b=>b.disabled=true)}
 else{
-const T=THREE,D2=Math.PI/180,HORIZON=0x0d3051,ZENITH=0x030c16,GROUND=0x06192b;
-R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(HORIZON);
-const sc=new T.Scene();sc.fog=new T.Fog(HORIZON,70,900);
-const cam=new T.PerspectiveCamera(40,1,0.02,2400);
-const ctl=new T.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.minDistance=0.5;ctl.maxDistance=30;ctl.enabled=false;
-sc.add(new T.HemisphereLight(0xd3e2f2,0x10263b,1.0));
-const sun=new T.DirectionalLight(0xffffff,0.95);sun.position.set(-4,8,6);sc.add(sun);
-const rim=new T.DirectionalLight(0x6fb0ff,0.35);rim.position.set(5,-1,-6);sc.add(rim);
+const T=THREE,PI=Math.PI,LC=h=>new T.Color(h).convertSRGBToLinear();
+const HORIZON=0x0b2c4c,ZENITH=0x020a14,GROUND=0x04172a;
+const PRMAX=Math.min(devicePixelRatio||1,2);let pr=PRMAX;
+R.setPixelRatio(pr);R.setClearColor(HORIZON);R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.12;
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+const sc=new T.Scene();sc.fog=new T.Fog(HORIZON,60,900);
+const cam=new T.PerspectiveCamera(40,1,0.03,2400);
+const ctl=new T.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.dampingFactor=0.09;ctl.rotateSpeed=0.75;ctl.panSpeed=0.8;ctl.minDistance=0.3;ctl.maxDistance=80;ctl.screenSpacePanning=true;
+
+// studio: an environment of soft boxes for the reflections, a key light that casts the shadows, a cool rim light.
+// There is no screen-space ambient occlusion; a soft shadow straight under each airframe stands in for it.
+{const es=new T.Scene(),bm=(c,k)=>new T.MeshBasicMaterial({color:LC(c).multiplyScalar(k),side:T.DoubleSide});
+ es.add(new T.Mesh(new T.BoxGeometry(24,14,24),new T.MeshBasicMaterial({color:LC(0x0a2038),side:T.BackSide})));
+ const fl=new T.Mesh(new T.PlaneGeometry(24,24),bm(0x030d18,1));fl.rotation.x=-PI/2;fl.position.y=-3;es.add(fl);
+ const sb=(w,h,x,y,z,c,k)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),bm(c,k));m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m)};
+ sb(10,6,0,6.5,1,0xffffff,7);sb(5,7,-9,2.5,5,0xeaf2ff,5);sb(3,8,9,1.5,-6,0x8ec4ff,6);sb(8,1.2,0,0.2,10,0xcfe2ff,2.5);
+ const pm=new T.PMREMGenerator(R);sc.environment=pm.fromScene(es,0.04).texture;pm.dispose()}
+sc.add(new T.HemisphereLight(0xcfe0f5,0x0a1c30,0.35));
+const key=new T.DirectionalLight(0xffffff,1.5),KEY=new T.Vector3(-2.6,7.2,3.4);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-0.0003;key.shadow.normalBias=0.003;
+key.shadow.camera.near=1;key.shadow.camera.far=60;sc.add(key,key.target);
+const rim=new T.DirectionalLight(0x8ec4ff,0.75);rim.position.set(4,1.5,-6);sc.add(rim);
+let shHalf=0;const setShadowBox=h=>{if(Math.abs(h-shHalf)<0.04*shHalf)return;shHalf=h;const c=key.shadow.camera;c.left=-h;c.right=h;c.top=h;c.bottom=-h;c.updateProjectionMatrix()};
 
 // sky: one dome, horizon to zenith, centred on the camera
-const sky=(()=>{const g=new T.SphereGeometry(1800,32,20),n=g.attributes.position.count,c=new Float32Array(n*3),a=new T.Color(HORIZON),b=new T.Color(ZENITH),q=new T.Color();
- for(let i=0;i<n;i++){const t=Math.max(0,Math.min(1,g.attributes.position.getY(i)/1800*2.4));q.copy(a).lerp(b,Math.pow(t,0.55));c[i*3]=q.r;c[i*3+1]=q.g;c[i*3+2]=q.b}
- g.setAttribute('color',new T.BufferAttribute(c,3));
- const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,fog:false,depthWrite:false}));m.renderOrder=-1;sc.add(m);return m})();
+const sky=new T.Mesh(new T.SphereGeometry(1800,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{a:{value:new T.Color(HORIZON)},b:{value:new T.Color(ZENITH)}},
+ vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+ fragmentShader:'varying vec3 d;uniform vec3 a,b;void main(){float t=clamp(normalize(d).y*2.2,0.0,1.0);gl_FragColor=vec4(mix(a,b,pow(t,0.6)),1.0);}'}));sky.renderOrder=-1;sc.add(sky);
 
-// range: one ground plane with a computed grid at 1, 10 and 100 m. Each level is drawn one pixel wide and fades out
-// where its cells get too small to resolve, so the grid reads at any camera distance. Flight lines, stands, a board every 100 m
-const flat=g=>g.rotateX(-Math.PI/2);
+// range: one ground plane with a computed grid at 1, 10 and 100 m. Each level is one pixel wide and fades out where its cells
+// get too small to resolve, so the grid reads at any camera distance. A pool of light sits under Cronus.
+const flat=g=>g.rotateX(-PI/2);
 const groundM=new T.ShaderMaterial({extensions:{derivatives:true},
- uniforms:{base:{value:new T.Color(GROUND)},l1:{value:new T.Color(0x0e2c48)},l2:{value:new T.Color(0x1b4a75)},l3:{value:new T.Color(0x4a8cc4)},fogC:{value:new T.Color(HORIZON)},fogN:{value:sc.fog.near},fogF:{value:sc.fog.far}},
+ uniforms:{base:{value:new T.Color(GROUND)},l1:{value:new T.Color(0x0b2a47)},l2:{value:new T.Color(0x17446c)},l3:{value:new T.Color(0x4a8cc4)},fogC:{value:new T.Color(HORIZON)},fogN:{value:sc.fog.near},fogF:{value:sc.fog.far},ctr:{value:new T.Vector2()}},
  vertexShader:'varying vec3 wp;void main(){vec4 w=modelMatrix*vec4(position,1.0);wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
- fragmentShader:`varying vec3 wp;uniform vec3 base,l1,l2,l3,fogC;uniform float fogN,fogF;
+ fragmentShader:`varying vec3 wp;uniform vec3 base,l1,l2,l3,fogC;uniform float fogN,fogF;uniform vec2 ctr;
  float grid(vec2 p,float s,float wd){vec2 c=p/s,w=fwidth(c),g=abs(fract(c-0.5)-0.5)/(w*wd);return(1.0-min(min(g.x,g.y),1.0))*(1.0-smoothstep(0.06,0.3,max(w.x,w.y)));}
- void main(){vec3 c=mix(base,l1,grid(wp.xz,1.0,1.0));c=mix(c,l2,grid(wp.xz,10.0,1.0));c=mix(c,l3,grid(wp.xz,100.0,1.3));
+ void main(){vec2 dp=wp.xz-ctr;vec3 c=base+vec3(0.012,0.035,0.065)*exp(-dot(dp,dp)/22.0);
+  c=mix(c,l1,grid(wp.xz,1.0,1.0));c=mix(c,l2,grid(wp.xz,10.0,1.0));c=mix(c,l3,grid(wp.xz,100.0,1.3));
   gl_FragColor=vec4(mix(c,fogC,smoothstep(fogN,fogF,distance(cameraPosition,wp))),1.0);}`});
 const ground=new T.Mesh(flat(new T.PlaneGeometry(6000,6000)),groundM);sc.add(ground);
+const catcher=new T.Mesh(flat(new T.PlaneGeometry(16,16)),new T.ShadowMaterial({opacity:0.55}));catcher.position.y=0.006;catcher.receiveShadow=true;sc.add(catcher);
 const follow=[ground];
+const lineM=(col,op)=>new T.LineBasicMaterial({color:LC(col),transparent:true,opacity:op,toneMapped:false,depthWrite:false});
 const seg=(x0,y0,z0,x1,y1,z1,col,op)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array([x0,y0,z0,x1,y1,z1]),3));
- const l=new T.Line(g,new T.LineBasicMaterial({color:col,transparent:true,opacity:op}));l.frustumCulled=false;sc.add(l);return l};
-const ringG=flat(new T.RingGeometry(0.425,0.45,64)),padM=new T.MeshBasicMaterial({color:0xf1f5f9,transparent:true,opacity:.6});
-for(const[z,c]of[[0,BLUE],[RIV[0].z,RIV[0].col],[RIV[1].z,RIV[1].col]]){follow.push(seg(-3000,0.02,z,3000,0.02,z,c,.55));
+ const l=new T.Line(g,lineM(col,op));l.frustumCulled=false;sc.add(l);return l};
+const ringG=flat(new T.RingGeometry(0.44,0.447,96)),padM=new T.MeshBasicMaterial({color:LC(0xf4f7fb),transparent:true,opacity:.42,toneMapped:false,depthWrite:false});
+for(const[z,c]of[[0,BLUE],[RIV[0].z,RIV[0].col],[RIV[1].z,RIV[1].col]]){follow.push(seg(-3000,0.02,z,3000,0.02,z,c,.5));
  const pd=new T.Mesh(ringG,padM);pd.position.set(0,0.022,z);sc.add(pd)}
+// a board every 100 m of range
 const marks=[];for(let i=0;i<7;i++){
- const cvs=document.createElement('canvas');cvs.width=256;cvs.height=80;const tx=new T.CanvasTexture(cvs);
- const sp=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true}));sp.scale.set(6.4,2,1);sp.position.set(0,3,-8);sc.add(sp);
- marks.push({cvs,tx,sp,st:seg(0,0,-8,0,2,-8,0x9fb6cc,.8),v:null})}
-const drawMark=(m,v)=>{const c=m.cvs.getContext('2d');c.clearRect(0,0,256,80);c.fillStyle='rgba(4,16,27,.9)';c.fillRect(0,0,256,80);c.strokeStyle='#5f7890';c.lineWidth=3;c.strokeRect(1.5,1.5,253,77);
- c.fillStyle=INK;c.font='500 42px '+MONO;c.textAlign='center';c.textBaseline='middle';c.fillText(v+' m',128,43);m.tx.needsUpdate=true;m.v=v};
-// boards and charts are drawn on canvases, so draw them again once the web font has loaded
-if(document.fonts&&document.fonts.load)Promise.all([document.fonts.load('500 42px "IBM Plex Mono"'),document.fonts.load('10px "IBM Plex Mono"')]).then(()=>{marks.forEach(m=>{m.v=null});drawChart()}).catch(()=>{});
+ const cvs=document.createElement('canvas');cvs.width=256;cvs.height=80;const tx=new T.CanvasTexture(cvs);tx.encoding=T.sRGBEncoding;
+ const sp=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,toneMapped:false,depthWrite:false}));sp.scale.set(6.4,2,1);sp.position.set(0,3.1,-8);sc.add(sp);
+ marks.push({cvs,tx,sp,st:seg(0,0,-8,0,2.3,-8,0xa6b6c7,.7),v:null})}
+const drawMark=(m,v)=>{const c=m.cvs.getContext('2d');c.clearRect(0,0,256,80);c.fillStyle=INK;c.font='500 44px '+FONT;c.textAlign='center';c.textBaseline='middle';c.fillText(v+' m',128,42);m.tx.needsUpdate=true;m.v=v};
+if(document.fonts&&document.fonts.load)Promise.all([document.fonts.load('500 44px "Hanken Grotesk"'),document.fonts.load('500 11px "Hanken Grotesk"')]).then(()=>{marks.forEach(m=>{m.v=null});drawChart();poke()}).catch(()=>{});
 
-// airframe, in millimetres, nose at x=0, tail at +540 (same geometry as the build plan, parts closed up)
-const M=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.5,metalness:.2},o));
-const mat={
- carbon:M(0x2b3541,{roughness:.5,metalness:.3}),
- shell:M(0x7fb0ee,{roughness:.5,metalness:.1,transparent:true,opacity:.2,side:T.DoubleSide,depthWrite:false}),
- tank:M(0x6b7d90,{roughness:.35,metalness:.5,transparent:true,opacity:.4,depthWrite:false}),
- air:M(0x2e8bff,{emissive:0x1668c0,emissiveIntensity:.6,roughness:.3,transparent:true,opacity:.65}),
- band:M(0x2b3846),alu:M(0x8a98a8,{roughness:.3,metalness:.85}),steel:M(0xb1bdca,{roughness:.3,metalness:.85}),
- motor:M(0x4d5866,{roughness:.35,metalness:.8}),bell:M(0x232c38,{roughness:.4,metalness:.6}),
- prop:M(0x1b222b,{roughness:.6}),disc:new T.MeshBasicMaterial({color:0xcfe0f0,transparent:true,opacity:.07,side:T.DoubleSide,depthWrite:false}),
- batt:M(0x33424f,{roughness:.6}),pcb:M(0x1d3a52,{roughness:.6}),black:M(0x10151b,{roughness:.6}),tpu:M(0x2b3846,{roughness:.8})
-};
-const glow=M(0x2e8bff,{emissive:0x1668c0,emissiveIntensity:1,roughness:.3});
-const att=new T.Group();sc.add(att);              // world position + pitch
-const piv=new T.Group();piv.scale.setScalar(0.001);piv.rotation.y=Math.PI;att.add(piv);
-const body=new T.Group();body.position.x=-260;piv.add(body); // CG 260 mm behind the nose
-const add=(geo,m,id,x=0,y=0,z=0)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.userData.id=id;o.userData.m=m;body.add(o);return o};
-const lathe=pts=>new T.LatheGeometry(pts.map(([r,x])=>new T.Vector2(r,x)),48).rotateZ(-Math.PI/2);
-const cylX=(r,len,seg=32)=>new T.CylinderGeometry(r,r,len,seg).rotateZ(Math.PI/2);
-const rod=(a,b,r,m,id)=>{const d=new T.Vector3().subVectors(b,a);const o=add(new T.CylinderGeometry(r,r,d.length(),12),m,id);o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o};
+// airframes: attitude group (world position and pitch) > millimetre frame > body with the centre of gravity at the origin
+const mkFrame=o=>{const att=new T.Group(),piv=new T.Group(),body=new T.Group();piv.scale.setScalar(0.001);piv.rotation.y=PI;body.position.x=-260;att.add(piv);piv.add(body);sc.add(att);
+ const m=Mdl.build(T,o);body.add(m.root);return{att,body,m}};
+const own=mkFrame({throatMm:P.throatMm}),att=own.att,body=own.body,model=own.m;
+onParams=()=>{model.setNozzle(P.throatMm);poke()};
+const flM=new T.MeshBasicMaterial({color:LC(0xf7f1e4),transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,toneMapped:false});
+for(const r of RIV){r.f=mkFrame({lite:true,solid:r.kind==='solid',shell:r.shell});
+ if(r.kind==='solid'){r.fl=new T.Mesh(new T.ConeGeometry(20,260,24,1,true).rotateZ(PI/2),flM);r.fl.position.x=549+130;r.fl.visible=false;r.f.body.add(r.fl)}}
 
-// one-piece shell outline: nose, body, tail cone with no seams
-const sp=[];for(let i=0;i<=16;i++){const t=i/16;sp.push([47.5*Math.sqrt(1-(1-t)**2),70*t])}sp.push([47.5,430],[13,540]);
-add(lathe(sp),mat.shell,'A1');
-add(new T.BoxGeometry(18,20,20),mat.black,'E4',16);add(cylX(6,6),mat.alu,'E4',5);
-add(new T.BoxGeometry(30,34,34),mat.pcb,'E1',50);add(new T.BoxGeometry(82,40,36),mat.batt,'P4',115);
-add(new T.BoxGeometry(14,10,24),mat.black,'E3',58,24);
-for(const x of [68,166])add(new T.CylinderGeometry(46,46,2,40).rotateZ(Math.PI/2),mat.carbon,'A2',x);
-add(new T.TorusGeometry(53,6,8,48).rotateY(Math.PI/2),mat.carbon,'A3',168);
-const props=[];
-for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
- const arm=add(new T.BoxGeometry(4,95,22),mat.carbon,'A3',168,94.5*c,94.5*s);arm.rotation.x=a;
- add(cylX(14,12),mat.motor,'P1',170,142*c,142*s);add(cylX(14.5,10),mat.bell,'P1',159,142*c,142*s);add(cylX(2.5,14),mat.alu,'P1',150,142*c,142*s);
- const pg=new T.Group();pg.position.set(150,142*c,142*s);pg.userData.prop=k%2?1:-1;body.add(pg);
- pg.add(new T.Mesh(new T.BoxGeometry(3,178,13),mat.prop));const d=new T.Mesh(new T.CircleGeometry(89,48).rotateY(Math.PI/2),mat.disc);pg.add(d);
- props.push({g:pg,d:k%2?1:-1,disc:d})}
-const tk=[];for(let i=0;i<=10;i++){const t=i/10*Math.PI/2;tk.push([44.5*Math.sin(t),219.5-44.5*Math.cos(t)])}
-for(let i=0;i<=10;i++){const t=i/10*Math.PI/2;tk.push([Math.max(12,44.5*Math.cos(t)),348.5+44.5*Math.sin(t)])}
-add(lathe(tk.map(([r,x])=>[Math.max(0,r-3.5),x])),mat.air,'AIR');
-add(lathe(tk),mat.tank,'B1');add(cylX(45,14),mat.band,'B1',284);
-for(const x of [215,355])add(new T.TorusGeometry(45.5,2.2,8,40).rotateY(Math.PI/2),mat.tpu,'A6',x);
-const w=add(new T.BoxGeometry(108,5,324),mat.carbon,'A4',309);w.rotation.z=-2*D2;
-// air path parts, butted end to end: tank neck 393, regulator 393-429, valve 429-445, ball valve 445-463, line 463-522, nozzle 522-540
-const airParts=[],ap=o=>(airParts.push(o),o);
-ap(add(cylX(12,10),mat.alu,'B2',398));
-ap(add(cylX(16,26),mat.alu,'B2',416));add(new T.CylinderGeometry(8,8,6,24).rotateX(Math.PI/2),mat.alu,'B2',416,0,19);
-ap(add(cylX(10,16),mat.bell,'B3',437));
-ap(add(new T.SphereGeometry(9,24,16),mat.steel,'B6',454));add(new T.CylinderGeometry(1.5,1.5,12,8),mat.alu,'B6',454,12);
-add(new T.BoxGeometry(28,14,18),mat.black,'B7',455,24);
-ap(add(cylX(4,60),mat.alu,'B5',492));
-ap(add(lathe([[4,522],[6,522],[6,540],[3.7,540],[1.75,533],[3,527],[4,524]]),mat.alu,'B8'));
-add(new T.CylinderGeometry(31,31,2,40).rotateZ(Math.PI/2),mat.carbon,'A2',500);
-for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
- rod(new T.Vector3(495,33*c,33*s),new T.Vector3(585,84*c,84*s),2.5,mat.carbon,'A5');
- add(new T.SphereGeometry(6,16,12),mat.tpu,'A5',588,86*c,86*s)}
-// the jet: a cold air jet has no flame, so it is drawn as a faint condensation cone whose length follows the thrust
-const plM=new T.MeshBasicMaterial({color:0xdcecff,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
-const plume=new T.Mesh(new T.ConeGeometry(22,320,32,1,true).rotateZ(Math.PI/2),plM);plume.position.x=700;plume.userData.fx=true;body.add(plume);
-
-// streaklines: markers carried by the air past the airframes, so airspeed and wind can be read off the scene.
+// air streaks (illustrative): markers carried by the air past the airframes, so airspeed and wind can be read off the scene.
 // They fill a slab around the flight lines, centred on what the camera frames (airC) and growing with the camera distance (airD).
-const NM=220,mp=new Float32Array(NM*3),mg=new T.BufferGeometry(),mv=new Float32Array(NM*6);
+const NM=200,mp=new Float32Array(NM*3),mg=new T.BufferGeometry(),mv=new Float32Array(NM*6);
 for(let i=0;i<NM*3;i++)mp[i]=Math.random()-.5;
 let airD=5;const airC=[0,0];
 mg.setAttribute('position',new T.BufferAttribute(mv,3));
-const motes=new T.LineSegments(mg,new T.LineBasicMaterial({color:0xbfd6ee,transparent:true,opacity:.3}));motes.frustumCulled=false;sc.add(motes);
+const motes=new T.LineSegments(mg,lineM(0xbfd6ee,.24));motes.frustumCulled=false;sc.add(motes);
 const moveMotes=dt=>{const rx=S.dead?0:S.w-S.vx,ry=S.dead?0:-S.vy; // air velocity relative to Cronus
- const BX=Math.max(36,airD*2.8),BY=Math.max(3,airD*0.1),BZ=Math.max(5,airD*0.14),n=Math.min(NM,Math.round(60+airD*2));
+ const BX=Math.max(36,airD*2.8),BY=Math.max(3,airD*0.1),BZ=Math.max(5,airD*0.14),n=Math.min(NM,Math.round(50+airD*2));
  const k=(reduce?0.004:0.014)*Math.max(1,airD/13); // a streak is the path covered in a fixed time, longer when the camera is far
  for(let i=0;i<n;i++){let u=mp[i*3]+rx*dt*ts/BX,v=mp[i*3+1]+ry*dt*ts/BY;u-=Math.round(u);v-=Math.round(v);mp[i*3]=u;mp[i*3+1]=v;
   const wx=airC[0]+u*BX,wy=Math.max(0.05,airC[1]+v*BY),wz=mp[i*3+2]*BZ-1.3;
   mv[i*6]=wx;mv[i*6+1]=wy;mv[i*6+2]=wz;mv[i*6+3]=wx-rx*k;mv[i*6+4]=wy-ry*k;mv[i*6+5]=wz}
  mg.setDrawRange(0,n*2);mg.attributes.position.needsUpdate=true};
 
-// per airframe: ground shadow, a drop line to the ground, the flown path, and a tracking box with a tag when it is far away
+// per airframe: a soft shadow straight below, a drop line to the ground, the flown path, and a tracking box with a tag when it is far away
 const shadowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,31);
- gr.addColorStop(0,'rgba(0,0,0,.85)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new T.CanvasTexture(c)})();
-const boxTex=c=>{const cv2=document.createElement('canvas');cv2.width=cv2.height=64;const g=cv2.getContext('2d');g.strokeStyle=c;g.lineWidth=5;g.strokeRect(8,8,48,48);return new T.CanvasTexture(cv2)};
+ gr.addColorStop(0,'rgba(0,0,0,.8)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new T.CanvasTexture(c)})();
+const boxTex=c=>{const cv2=document.createElement('canvas');cv2.width=cv2.height=64;const g=cv2.getContext('2d');g.strokeStyle=c;g.lineWidth=4;
+ for(const[x,y,a,b]of[[8,8,1,1],[56,8,-1,1],[8,56,1,-1],[56,56,-1,-1]]){g.beginPath();g.moveTo(x+14*a,y);g.lineTo(x,y);g.lineTo(x,y+14*b);g.stroke()}const t=new T.CanvasTexture(cv2);t.encoding=T.sRGBEncoding;return t};
 const NTR=900;
 const track=(col,z)=>{const o={z,col,n:0,last:-1};
- o.sh=new T.Mesh(flat(new T.PlaneGeometry(1,1)),new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}));o.sh.position.y=0.035;sc.add(o.sh);
+ o.sh=new T.Mesh(flat(new T.PlaneGeometry(1,1)),new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,toneMapped:false}));o.sh.position.y=0.03;sc.add(o.sh);
  o.dropG=new T.BufferGeometry();o.dropG.setAttribute('position',new T.BufferAttribute(new Float32Array(6),3));
- o.drop=new T.Line(o.dropG,new T.LineBasicMaterial({color:col,transparent:true,opacity:.45}));o.drop.frustumCulled=false;sc.add(o.drop);
+ o.drop=new T.Line(o.dropG,lineM(col,.4));o.drop.frustumCulled=false;sc.add(o.drop);
  o.pathA=new Float32Array(NTR*3);o.pathG=new T.BufferGeometry();o.pathG.setAttribute('position',new T.BufferAttribute(o.pathA,3));o.pathG.setDrawRange(0,0);
- o.path=new T.Line(o.pathG,new T.LineBasicMaterial({color:col,transparent:true,opacity:.75}));o.path.frustumCulled=false;sc.add(o.path);
- o.box=new T.Sprite(new T.SpriteMaterial({map:boxTex(col),transparent:true,depthTest:false,sizeAttenuation:false,fog:false}));o.box.scale.set(0.03,0.03,1);o.box.renderOrder=20;sc.add(o.box);
- o.tag=document.createElement('span');o.tag.style.borderLeft='2px solid '+col;el('fl').appendChild(o.tag);return o};
+ o.path=new T.Line(o.pathG,lineM(col,.7));o.path.frustumCulled=false;sc.add(o.path);
+ o.box=new T.Sprite(new T.SpriteMaterial({map:boxTex(col),transparent:true,depthTest:false,sizeAttenuation:false,fog:false,toneMapped:false}));o.box.scale.set(0.034,0.034,1);o.box.renderOrder=20;sc.add(o.box);
+ o.tag=document.createElement('span');o.tag.style.setProperty('--c',col);o.tag.style.display='none';flD.appendChild(o.tag);return o};
 // q is the physics state; the path gets a point every 0.04 s of flight
 const follows=(o,q,on,far)=>{const y=q.y;o.sh.visible=o.drop.visible=o.path.visible=on;if(!on){o.box.visible=false;return}
- const k=1.1+y*0.06;o.sh.scale.set(k,k,k);o.sh.position.set(q.x,0.035,o.z);o.sh.material.opacity=Math.max(0.16,0.7-y*0.03);
+ const k=0.9+y*0.06;o.sh.scale.set(k,k,k);o.sh.position.set(q.x,0.03,o.z);o.sh.material.opacity=Math.max(0.12,0.5-y*0.03);
  const d=o.dropG.attributes.position.array;d[0]=d[3]=q.x;d[1]=y;d[2]=d[5]=o.z;d[4]=0;o.dropG.attributes.position.needsUpdate=true;
  if(q.launched&&q.tl-o.last>=0.04){if(o.n===NTR){o.pathA.copyWithin(0,3);o.n--}o.pathA[o.n*3]=q.x;o.pathA[o.n*3+1]=y;o.pathA[o.n*3+2]=o.z;o.n++;o.last=q.tl;
   o.pathG.setDrawRange(0,o.n);o.pathG.attributes.position.needsUpdate=true}
  o.box.visible=far>0;o.box.material.opacity=far;o.box.position.set(q.x,y,o.z)};
 const clearTrack=o=>{o.n=0;o.last=-1;o.pathG.setDrawRange(0,0)};
-const own=track(BLUE,0);
+const ownT=track(BLUE,0);for(const r of RIV)r.tr=track(r.col,r.z);
 
-// reference airframes: copies of the airframe without the air system, on their own flight lines
-const AIRIDS=['AIR','B1','A6','B2','B3','B5','B6','B7','B8'];
-const flM=new T.MeshBasicMaterial({color:0xf4f7fa,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
-for(const r of RIV){const g=att.clone(true);sc.add(g);r.g=g;r.pr=[];
- const shM=M(new T.Color(r.col).multiplyScalar(0.8).getHex(),{roughness:.5,metalness:.2});
- g.traverse(o=>{if(o.userData.fx||AIRIDS.includes(o.userData.id))o.visible=false;if(o.userData.id==='A1')o.material=shM;if(o.userData.prop)r.pr.push(o)});
- if(r.kind==='solid'){const bd=g.children[0].children[0];
-  const mo=new T.Mesh(cylX(14.5,80),M(0x39444f,{roughness:.6}));mo.position.x=505;bd.add(mo);
-  r.fl=new T.Mesh(new T.ConeGeometry(20,260,24,1,true).rotateZ(Math.PI/2),flM);r.fl.position.x=545+130;bd.add(r.fl)}
- r.tr=track(r.col,r.z)}
-const tip=new T.Vector3();
-const placed=[];
+// screen-space labels share one list of boxes so nothing is drawn over anything else
+const tip=new T.Vector3(),boxes=[];let VW=1,VH=1,farCam=false;
+const hit=(x,y,w,h)=>{for(const b of boxes)if(x<b[0]+b[2]+3&&x+w+3>b[0]&&y<b[1]+b[3]+2&&y+h+2>b[1])return true;return false};
+const toPx=v=>{tip.copy(v).project(cam);return tip.z<1&&tip.z>-1};
 const placeTag=(tag,x,y,z,txt,on)=>{tip.set(x,y,z).project(cam);const ok=on&&tip.z<1&&Math.abs(tip.x)<1&&Math.abs(tip.y)<1;tag.style.display=ok?'':'none';if(!ok)return;
- const W=view.clientWidth,H=view.clientHeight;if(tag.textContent!==txt)tag.textContent=txt;const lw=tag.offsetWidth,px=(tip.x+1)/2*W,py=(1-tip.y)/2*H;
- const tx=px+lw+22>W?px-lw-18:px+18;let ty=Math.max(4,Math.min(H-56,py-10));
- for(const q of placed)if(tx<q[0]+q[2]+4&&tx+lw+4>q[0]&&Math.abs(ty-q[1])<21)ty=q[1]+21;
- placed.push([tx,ty,lw]);tag.style.transform=`translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px)`};
-const rvB=el('rv');rvB.addEventListener('click',()=>{showRiv=!showRiv;rvB.setAttribute('aria-pressed',showRiv)});
-const farOf=p=>Math.max(0,Math.min(1,(cam.position.distanceTo(p)-9)/8));
-const rivals=dt=>{placed.length=0;for(const r of RIV){const q=r.s;r.g.visible=showRiv;r.g.position.set(q.x,q.y,r.z);r.g.rotation.z=Math.PI/2-q.th;
-  const spin=q.launched&&!q.dead&&!S.dead;for(const p of r.pr){if(spin)p.rotation.x+=p.userData.prop*dt*(reduce?4:38);p.children[1].visible=spin&&!reduce}
+ if(tag.textContent!==txt)tag.textContent=txt;const lw=tag.offsetWidth,px=(tip.x+1)/2*VW,py=(1-tip.y)/2*VH;
+ const tx=px+lw+22>VW-(layR?350:0)?px-lw-18:px+18;let ty=clamp(py-10,4,VH-56);
+ for(let i=0;i<4&&hit(tx,ty,lw,20);i++)ty+=22;
+ boxes.push([tx,ty,lw,20]);tag.style.transform=`translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px)`};
+const rvB=el('rv');rvB.addEventListener('click',()=>{showRiv=!showRiv;rvB.setAttribute('aria-pressed',showRiv);poke()});
+const farOf=p=>clamp((cam.position.distanceTo(p)-9)/8,0,1);
+const kmh=q=>fmt(Math.hypot(q.vx,q.vy)*3.6)+' km/h';
+const rivals=dt=>{for(const r of RIV){const q=r.s,g=r.f.att;g.visible=showRiv&&ex<0.2;g.position.set(q.x,q.y,r.z);g.rotation.z=PI/2-q.th;
+  const spin=q.launched&&!q.dead&&!S.dead;for(const p of r.f.m.props){if(spin)p.g.rotation.x+=p.d*dt*ts*(reduce?4:38);p.disc.visible=spin&&!reduce}
   if(r.fl){r.fl.visible=q.Fb>1;flM.opacity=q.Fb>1?.5:0}
-  follows(r.tr,q,showRiv,farOf(r.g.position));
-  placeTag(r.tr.tag,q.x,q.y,r.z,r.name+'  '+fmt(Math.hypot(q.vx,q.vy)*3.6)+' km/h',showRiv)}
- follows(own,S,true,farOf(att.position));
- placeTag(own.tag,S.x,S.y,0,'Cronus  '+fmt(Math.hypot(S.vx,S.vy)*3.6)+' km/h',farCam)};
+  follows(r.tr,q,showRiv,farOf(g.position));
+  placeTag(r.tr.tag,q.x,q.y,r.z,r.name+'  '+kmh(q),showRiv&&(farCam||cam.position.distanceTo(g.position)>5))}
+ follows(ownT,S,true,farOf(att.position));
+ placeTag(ownT.tag,S.x,S.y,0,'Cronus  '+kmh(S),farCam)};
 
-// force vectors, world frame, from the centre of mass, all to one linear scale: 10 N = 0.1 m
-const NSCALE=0.01,AR={};
-const mkA=(k,c)=>{const a=new T.ArrowHelper(new T.Vector3(0,1,0),new T.Vector3(),1,c,0.08,0.05);
- a.line.material.depthTest=false;a.cone.material.depthTest=false;a.line.material.transparent=a.cone.material.transparent=true;a.renderOrder=10;a.line.renderOrder=a.cone.renderOrder=10;sc.add(a);AR[k]=a};
-const FN={g:['Weight',INK],d:['Drag',INK],l:['Lift',INK],t:['Prop thrust',BLUE2],b:['Air boost',BLUE]};
-for(const k in FN)mkA(k,new T.Color(FN[k][1]).getHex());
-let showF=true;const faB=el('fa');faB.addEventListener('click',()=>{showF=!showF;faB.setAttribute('aria-pressed',showF)});
-const dv=new T.Vector3();
-const flD=el('fl'),FL={};for(const k in FN){const s=document.createElement('span');s.style.borderLeft='2px solid '+FN[k][1];flD.appendChild(s);FL[k]=s}
-const setA=(k,F,dx,dy,oz)=>{const a=AR[k],lab=FL[k],vis=showF&&F>0.5&&Math.hypot(dx,dy)>1e-6;a.visible=vis;lab.style.display=vis&&!farCam?'':'none';if(!vis)return;
- dv.set(dx,dy,0).normalize();a.setDirection(dv);a.position.set(S.x,S.y,oz);const L=NSCALE*F;a.setLength(L,Math.min(0.07,L*.4),Math.min(0.04,L*.25));
- tip.copy(a.position).addScaledVector(dv,L+0.04).project(cam);
- if(tip.z>1||farCam){lab.style.display='none';return}
- const W=view.clientWidth,H=view.clientHeight;
- lab.textContent=FN[k][0]+'  '+F.toFixed(F<10?1:0)+' N';
- const px=(tip.x+1)/2*W,py=(1-tip.y)/2*H,lw=lab.offsetWidth;
- lab.style.transform=`translate(${Math.max(4,Math.min(W-lw-4,px-lw/2))}px,${Math.max(4,Math.min(H-50,py-10+(k==='b'?16:k==='t'?-16:0)))}px)`};
-const arrows=()=>{const sn=Math.sin(S.th),cs=Math.cos(S.th),sg=S.vax>=0?1:-1;
+// force vectors, all to one linear scale: 10 N = 0.1 m. Weight, drag, lift and boost act at the centre of gravity;
+// prop thrust is drawn at each rotor, so a thrust difference between the rotor pairs can be seen
+const NSCALE=0.01,UP=new T.Vector3(0,1,0);
+const shaftG=new T.CylinderGeometry(1,1,1,12).translate(0,0.5,0),headG=new T.ConeGeometry(1,1,18).translate(0,0.5,0);
+const mkArrow=(col,parent,r)=>{const m=new T.MeshBasicMaterial({color:LC(col),toneMapped:false,depthTest:false,transparent:true,opacity:.95}),g=new T.Group(),s=new T.Mesh(shaftG,m),h=new T.Mesh(headG,m);
+ s.renderOrder=h.renderOrder=12;g.add(s,h);g.visible=false;parent.add(g);return{g,s,h,r}};
+const setLen=(a,L)=>{const r=a.r,hl=Math.min(r*8,L*0.45),hr=Math.min(r*2.9,hl*0.42),sr=Math.min(r,hr*0.5);a.s.scale.set(sr,Math.max(1e-6,L-hl),sr);a.h.position.y=L-hl;a.h.scale.set(hr,hl,hr)};
+const FN={g:['Weight',INK],d:['Drag',INK],l:['Lift',INK],b:['Air boost',BLUE],t:['Prop thrust',BLUE2]},AR={},FL={};
+for(const k in FN){if(k!=='t')AR[k]=mkArrow(FN[k][1],sc,0.0045);const s=document.createElement('span');s.style.setProperty('--c',FN[k][1]);s.style.display='none';flD.appendChild(s);FL[k]=s}
+const RA=Aero.ROT.map(p=>{const a=mkArrow(BLUE2,body,3.6);a.g.position.set(138,p[0]*1000,p[1]*1000);a.g.quaternion.setFromUnitVectors(UP,new T.Vector3(-1,0,0));return a});
+let showF=true;const faB=el('fa');faB.addEventListener('click',()=>{showF=!showF;faB.setAttribute('aria-pressed',showF);poke()});
+const dv=new T.Vector3(),v3=new T.Vector3(),v4=new T.Vector3();
+const flabel=(k,F,wx,wy,wz,vis)=>{const lab=FL[k];tip.set(wx,wy,wz).project(cam);
+ if(!vis||farCam||tip.z>1||Math.abs(tip.x)>1.05||Math.abs(tip.y)>1.05){lab.style.display='none';return}
+ lab.style.display='';const txt=FN[k][0]+'  '+F.toFixed(F<10?1:0)+' N';if(lab.textContent!==txt)lab.textContent=txt;
+ const lw=lab.offsetWidth,px=(tip.x+1)/2*VW,py=(1-tip.y)/2*VH;let x=clamp(px-lw/2,4,VW-lw-4),y=clamp(py-10,4,VH-50);
+ for(let i=0;i<4&&hit(x,y,lw,20);i++)y+=22;boxes.push([x,y,lw,20]);
+ lab.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`};
+const setA=(k,F,dx,dy,oz,vis)=>{const a=AR[k];vis=vis&&F>0.5&&Math.hypot(dx,dy)>1e-6;a.g.visible=vis;if(!vis){FL[k].style.display='none';return}
+ dv.set(dx,dy,0).normalize();a.g.quaternion.setFromUnitVectors(UP,dv);a.g.position.set(att.position.x,att.position.y,oz);const L=NSCALE*F;setLen(a,L);
+ flabel(k,F,att.position.x+dv.x*(L+0.05),att.position.y+dv.y*(L+0.05),oz,true)};
+const arrows=vis=>{const sn=Math.sin(S.th),cs=Math.cos(S.th),sg=S.vax>=0?1:-1;
  // drag points along the airflow past the airframe, lift across it
- setA('g',S.m*9.81,0,-1,0);
- setA('d',S.D,-S.vax,-S.vay,0);
- setA('l',S.L,-S.vay*sg,S.vax*sg,0);
- setA('t',S.Tp,sn,cs,-0.07);
- setA('b',S.Fb,sn,cs,0.07)};
+ setA('g',S.m*9.81,0,-1,0,vis);setA('d',S.D,-S.vax,-S.vay,0,vis);setA('l',S.L,-S.vay*sg,S.vax*sg,0,vis);setA('b',S.Fb,sn,cs,0,vis);
+ const tv=vis&&S.Tp>0.5;let mx=0;
+ RA.forEach((a,i)=>{const F=S.Tp*D.split[i];a.g.visible=tv&&F>0.2;if(a.g.visible){setLen(a,F*10);mx=Math.max(mx,F*10)}});
+ if(tv){body.localToWorld(v3.set(138-mx-60,0,0));flabel('t',S.Tp,v3.x,v3.y,v3.z,true)}else FL.t.style.display='none'};
 
-// shell: see-through to show the air system, or closed
-let ghost=true;const shB=el('sh');
-const setSh=v=>{ghost=v;shB.setAttribute('aria-pressed',v);mat.shell.opacity=v?.26:1;mat.shell.transparent=v;mat.shell.depthWrite=!v;mat.shell.needsUpdate=true};
-shB.addEventListener('click',()=>setSh(!ghost));
+// ---------- flow layers, in CronusAero coordinates (metres in the body frame). All of them read the same analytical field ----------
+const flowG=new T.Group();flowG.scale.setScalar(1000);body.add(flowG);
+const STOPS=[[0,[9,34,72]],[0.35,[22,92,186]],[0.65,[61,149,255]],[0.86,[169,207,255]],[1,[255,255,255]]],LN=64,lutL=new Float32Array(LN*3),lutS=new Uint8Array(LN*3);
+for(let i=0;i<LN;i++){const t=i/(LN-1);let k=1;while(k<STOPS.length-1&&t>STOPS[k][0])k++;const a=STOPS[k-1],b=STOPS[k],u=(t-a[0])/(b[0]-a[0]);
+ for(let c=0;c<3;c++){const v=a[1][c]+(b[1][c]-a[1][c])*u;lutS[i*3+c]=v;lutL[i*3+c]=Math.pow(v/255,2.2)}}
+el('lgb').style.background='linear-gradient(90deg,'+STOPS.map(s=>`rgb(${s[1].join(',')}) ${s[0]*100}%`).join(',')+')';
+const lut=t=>3*Math.round(clamp(t,0,1)*(LN-1));
+// contour layers use 16 bands of the same scale, like a banded contour plot
+const NB=16,lutB=t=>lut((Math.min(NB-1,Math.floor(clamp(t,0,1)*NB))+0.5)/NB);
+const bandTex=(()=>{const d=new Uint8Array(NB*4);for(let i=0;i<NB;i++){const c=lut((i+0.5)/NB);d[i*4]=lutS[c];d[i*4+1]=lutS[c+1];d[i*4+2]=lutS[c+2];d[i*4+3]=255}
+ const t=new T.DataTexture(d,NB,1,T.RGBAFormat);t.encoding=T.sRGBEncoding;t.magFilter=t.minFilter=T.NearestFilter;t.needsUpdate=true;return t})();
+let vScale=20;
+// streamlines: 12 through the rotor discs (traced both ways from the disc), 12 from a ring upstream of the airframe, 4 at the wing tips
+const NL=28,NP=120,SEGN=NP-1,slPos=new Float32Array(NL*SEGN*6),slCol=new Float32Array(NL*SEGN*6);
+const slG=new T.BufferGeometry();slG.setAttribute('position',new T.BufferAttribute(slPos,3));slG.setAttribute('color',new T.BufferAttribute(slCol,3));
+const slM=new T.LineSegments(slG,new T.LineBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}));slM.frustumCulled=false;slM.visible=false;flowG.add(slM);
+const LNS=[];for(let i=0;i<NL;i++)LNS.push({p:new Float32Array(NP*3),s:new Float32Array(NP),c:new Float32Array(NP+1),n:0,tau:i*0.37});
+const tP=new Float32Array(NP*3),tS=new Float32Array(NP),tT=new Float32Array(NP);
+const traceLine=i=>{const L=LNS[i];let n=0;
+ const put=k=>{L.p[n*3]=tP[k*3];L.p[n*3+1]=tP[k*3+1];L.p[n*3+2]=tP[k*3+2];L.s[n]=tS[k];L.c[n+1]=L.c[n]+Math.min(0.05,tT[k]);n++};
+ if(i<12){const k=(i/3)|0,a=(i%3)*2.094+k*0.9,y=Aero.ROT[k][0]+0.55*Aero.RR*Math.cos(a),z=Aero.ROT[k][1]+0.55*Aero.RR*Math.sin(a);
+  if(AS.vi[k]>0.05||AS.V>1.5){const m=Aero.trace(AS,Aero.XH,y,z,44,0.01,-1,tP,tS,tT);for(let q=m-1;q>0;q--)put(q);
+   const m2=Aero.trace(AS,Aero.XH,y,z,76,0.01,1,tP,tS,tT);for(let q=0;q<m2;q++)put(q)}}
+ else if(i<24){if(AS.V>1.5){const j=i-12,ux=AS.Ua/AS.V,uy=AS.Uy/AS.V,rho=j<6?0.062:0.112,a=j*1.0472+(j<6?0.5236:0),c=rho*Math.cos(a),s=rho*Math.sin(a);
+   const m=Aero.trace(AS,0.27-0.56*ux-uy*c,-0.56*uy+ux*c,s,NP,0.01,1,tP,tS,tT);for(let q=0;q<m;q++)put(q)}}
+ else if(AS.G!==0){const j=i-24,m=Aero.trace(AS,Aero.XW+0.015,(j&1?1:-1)*0.014,(j&2?1:-1)*Aero.BW/2,104,0.01,1,tP,tS,tT);for(let q=0;q<m;q++)put(q)}
+ L.n=n;
+ const o=i*SEGN*6;
+ for(let k=0;k<SEGN;k++){const q=o+k*6;
+  if(k<n-1)for(let e=0;e<2;e++){const id=k+e,w=q+e*3,f=Math.min(1,id/10,(n-1-id)/10),c=lut(L.s[id]/vScale);
+   slPos[w]=L.p[id*3];slPos[w+1]=L.p[id*3+1];slPos[w+2]=L.p[id*3+2];slCol[w]=lutL[c]*f;slCol[w+1]=lutL[c+1]*f;slCol[w+2]=lutL[c+2]*f}
+  else for(let e=0;e<6;e++)slPos[q+e]=0}};
+// tracers ride the streamlines at the local speed, all slowed by one common factor so they can be followed by eye
+const NTP=NL*2,tpPos=new Float32Array(NTP*3),tpG=new T.BufferGeometry();tpG.setAttribute('position',new T.BufferAttribute(tpPos,3));
+const dotTex=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),r=g.createRadialGradient(16,16,0,16,16,16);r.addColorStop(0,'#fff');r.addColorStop(.45,'rgba(255,255,255,.9)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,32,32);return new T.CanvasTexture(c)})();
+const tpM=new T.Points(tpG,new T.PointsMaterial({size:5,sizeAttenuation:false,map:dotTex,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,color:LC(0xdcebff)}));tpM.frustumCulled=false;tpM.visible=false;flowG.add(tpM);
+const moveTracers=dt=>{const K=1.2/vScale/1.5;
+ for(let i=0;i<NL;i++){const L=LNS[i],tot=L.c[L.n]||0;
+  for(let e=0;e<2;e++){const w=(i*2+e)*3;if(L.n<3||tot<=0){tpPos[w]=tpPos[w+1]=tpPos[w+2]=1e6;continue}
+   if(!e){L.tau=(L.tau+dt*K)%tot}
+   const tau=(L.tau+e*tot/2)%tot;let k=0;while(k<L.n-2&&L.c[k+1]<=tau)k++;
+   const u=clamp((tau-L.c[k])/Math.max(1e-9,L.c[k+1]-L.c[k]),0,1),a=k*3,b=a+3;
+   tpPos[w]=L.p[a]+(L.p[b]-L.p[a])*u;tpPos[w+1]=L.p[a+1]+(L.p[b+1]-L.p[a+1])*u;tpPos[w+2]=L.p[a+2]+(L.p[b+2]-L.p[a+2])*u}}
+ tpG.attributes.position.needsUpdate=true};
+// surface pressure: a skin just outside the fuselage, coloured by the pressure coefficient from -1 (suction) to +1 (stagnation)
+const CPX=60,CPA=36,cpXs=[],cpG=new T.BufferGeometry();
+{const pos=[],idx=[];for(let i=0;i<=CPX;i++){const t=i/CPX,x=Aero.LB*(0.004+0.996*Math.pow(t,1.25)),r=Aero.Rb(x)*1.008+0.0005;cpXs.push(x);
+  for(let j=0;j<=CPA;j++){const a=j/CPA*2*PI;pos.push(x,r*Math.cos(a),r*Math.sin(a))}}
+ for(let i=0;i<CPX;i++)for(let j=0;j<CPA;j++){const a=i*(CPA+1)+j,b=a+CPA+1;idx.push(a,a+1,b,a+1,b+1,b)}
+ cpG.setAttribute('position',new T.Float32BufferAttribute(pos,3));cpG.setAttribute('uv',new T.BufferAttribute(new Float32Array(pos.length/3*2).fill(0.5),2));cpG.setIndex(idx)}
+const cpM=new T.Mesh(cpG,new T.MeshBasicMaterial({map:bandTex,toneMapped:false,transparent:true,opacity:.97}));cpM.visible=false;cpM.renderOrder=1;flowG.add(cpM);
+let cpNext=0;
+const cpCols=n=>{const uv=cpG.attributes.uv.array;for(let q=0;q<n;q++){const i=cpNext;cpNext=(cpNext+1)%(CPX+1);
+  for(let j=0;j<=CPA;j++)uv[(i*(CPA+1)+j)*2]=clamp((Aero.cp(AS,cpXs[i],j/CPA*2*PI)+1)/2,0.01,0.99)}
+ cpG.attributes.uv.needsUpdate=true};
+// transition marker (estimate): the station where the flat-plate Reynolds number reaches 5 x 10^5
+const trG=new T.BufferGeometry();{const p=[];for(let j=0;j<=64;j++){const a=j/64*2*PI;p.push(0,Math.cos(a),Math.sin(a))}trG.setAttribute('position',new T.Float32BufferAttribute(p,3))}
+const trM=new T.Line(trG,new T.LineBasicMaterial({color:LC(0xf2a33a),toneMapped:false,transparent:true}));trM.visible=false;flowG.add(trM);
+const trTag=document.createElement('span');trTag.style.setProperty('--c',WARN);trTag.style.display='none';trTag.textContent='Transition · estimate';flD.appendChild(trTag);
+// flow section: speed in a plane through the field, along the airframe through two rotors, or across it at a chosen station
+const SW=112,SH=64,secD=new Uint8Array(SW*SH*4),secTex=new T.DataTexture(secD,SW,SH,T.RGBAFormat);secTex.encoding=T.sRGBEncoding;secTex.magFilter=secTex.minFilter=T.LinearFilter;secTex.needsUpdate=true;
+const secM=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:secTex,transparent:true,side:T.DoubleSide,depthWrite:false,toneMapped:false}));secM.visible=false;secM.renderOrder=2;flowG.add(secM);
+let secMode='long',secX=0.15,secRow=0;const fo=[0,0,0],S2=Math.SQRT1_2;
+const secPose=()=>{if(secMode==='long'){secM.scale.set(1.2,0.68,1);secM.position.set(0.35,0,0);secM.rotation.set(PI/4,0,0)}else{secM.scale.set(0.6,0.6,1);secM.position.set(secX,0,0);secM.rotation.set(0,-PI/2,0)}secRow=0;secD.fill(0);secTex.needsUpdate=true};
+const secRows=n=>{for(let q=0;q<n;q++){const r=secRow;secRow=(secRow+1)%SH;const v=(r+0.5)/SH;
+  for(let c=0;c<SW;c++){const u=(c+0.5)/SW,w=(r*SW+c)*4;let x,y,z;
+   if(secMode==='long'){x=-0.25+1.2*u;const s=-0.34+0.68*v;y=s*S2;z=s*S2}else{x=secX;z=-0.3+0.6*u;y=-0.3+0.6*v}
+   const rb=Aero.Rb(x);if(y*y+z*z<rb*rb){secD[w+3]=0;continue}
+   const sp=Aero.field(AS,x,y,z,fo),k=lutB(sp/vScale),ed=Math.min(1,u*8,(1-u)*8,v*7,(1-v)*7);
+   secD[w]=lutS[k];secD[w+1]=lutS[k+1];secD[w+2]=lutS[k+2];secD[w+3]=168*ed}}
+ secTex.needsUpdate=true};
+// centre of gravity: the usual quartered disc, drawn through the skin at the station the mass table gives
+const cgS=new T.Sprite(new T.SpriteMaterial({map:(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+ g.fillStyle='#04121f';g.beginPath();g.arc(32,32,27,0,6.283);g.fill();g.fillStyle='#f4f7fb';g.beginPath();g.moveTo(32,32);g.arc(32,32,27,-PI/2,0);g.closePath();g.fill();g.beginPath();g.moveTo(32,32);g.arc(32,32,27,PI/2,PI);g.closePath();g.fill();
+ g.strokeStyle='#f4f7fb';g.lineWidth=3.5;g.beginPath();g.arc(32,32,27,0,6.283);g.stroke();const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t})(),depthTest:false,transparent:true,toneMapped:false}));
+cgS.scale.set(26,26,1);cgS.renderOrder=30;body.add(cgS);
+// layer switches
+const L={dm:true,sl:true,cp:false,sec:false,cg:true,xray:false,ex:true};
+const tog=(id,k,fn)=>{const b=el(id);b.addEventListener('click',()=>{L[k]=!L[k];b.setAttribute('aria-pressed',L[k]);if(fn)fn();poke()})};
+tog('dm','dm');tog('sl','sl');tog('cpb','cp',()=>{cpNext=0});tog('sec','sec',()=>{el('seco').hidden=!L.sec;secPose()});tog('cgb','cg');tog('sh','xray');tog('exb','ex');
+qa('[data-sec]').forEach(b=>b.addEventListener('click',()=>{secMode=b.dataset.sec;press('[data-sec]',b);el('secl').hidden=secMode!=='cross';secPose();poke()}));
+el('secx').addEventListener('input',e=>{secX=+e.target.value/1000;text('secv',fmt(+e.target.value)+' mm');secPose();poke()});
+let slNext=0,legendK='';
+const flowLayers=(dt,fk)=>{
+ const any=AS.V>0.5||AS.vi[0]>0.05||AS.vi[1]>0.05,want=Math.max(20,Math.ceil(Math.max(1.5*AS.V,1.12*(AS.Vax+2*Math.max(AS.vi[0],AS.vi[1])))/10)*10);
+ if(want!==vScale){vScale=want;secRow=0}
+ const sl=L.sl&&any&&fk>0.01;slM.visible=tpM.visible=sl;
+ if(sl){slM.material.opacity=fk;tpM.material.opacity=fk;for(let q=0;q<7;q++){traceLine(slNext);slNext=(slNext+1)%NL}
+  slG.attributes.position.needsUpdate=true;slG.attributes.color.needsUpdate=true;if(!reduce)moveTracers(dt);tpM.visible=!reduce}
+ const cpOn=L.cp&&AS.V>1&&fk>0.01;cpM.visible=cpOn;if(cpOn){cpM.material.opacity=0.97*fk;cpCols(16)}
+ const trOn=cpOn&&D.xtr>0.004&&D.xtr<Aero.LB;trM.visible=trOn;
+ if(trOn){const r=Aero.Rb(D.xtr)*1.02+0.001;trM.position.x=D.xtr;trM.scale.set(1,r,r);trM.material.opacity=fk}
+ if(trOn&&!farCam){flowG.localToWorld(v3.set(D.xtr,Aero.Rb(D.xtr)*1.02+0.001,0));placeTag(trTag,v3.x,v3.y,v3.z,'Transition · estimate',true)}else trTag.style.display='none';
+ const secOn=L.sec&&any&&fk>0.01;secM.visible=secOn;if(secOn){secM.material.opacity=fk;secRows(16)}
+ cgS.visible=L.cg&&fk>0.01;cgS.material.opacity=fk;cgS.position.x=D.cg;
+ // legend: the scale of whichever field is drawn
+ const lk=cpOn?'cp':sl||secOn?'v'+vScale:'';
+ if(lk!==legendK){legendK=lk;el('lg').hidden=!lk;if(lk==='cp'){text('lg0','−1');text('lg1','+1');text('lgu','Cp')}else if(lk){text('lg0','0');text('lg1',String(vScale));text('lgu','m/s')}}};
 
-// cameras
-const v3=new T.Vector3();
-let camMode='race',camD=5,farCam=false,first=true;const camPos=new T.Vector3(),tgt=new T.Vector3(),lastP=new T.Vector3();
+// ---------- dimension lines: drawn over the view, anchored to points in the scene, so they follow every camera move ----------
+const svg=el('dims'),SV='http://www.w3.org/2000/svg',DP=[];let dn=0;
+const sv=(n,c)=>{const e=document.createElementNS(SV,n);if(c)e.setAttribute('class',c);return e};
+const mkD=()=>{const g=sv('g'),e=sv('path','x'),l=sv('path'),a=sv('path','a'),t=sv('text');t.setAttribute('text-anchor','middle');t.setAttribute('dominant-baseline','central');g.append(e,l,a,t);svg.appendChild(g);return{g,e,l,a,t,on:true,k:''}};
+const ldP=sv('path','ld'),dotP=sv('path','a');svg.append(ldP,dotP);
+const NEAR=0.06,pA=new T.Vector3(),pB=new T.Vector3(),eA=new T.Vector3(),eB=new T.Vector3(),s0=[0,0],s1=[0,0],x0=[0,0],x1=[0,0];
+const toView=v=>v.applyMatrix4(cam.matrixWorldInverse);
+// clip a view-space segment at the near plane: bit 0 set if a is untouched, bit 1 if b is; 0 if all of it is behind the camera
+const clipNear=(a,b)=>{const za=-a.z-NEAR,zb=-b.z-NEAR;if(za<0&&zb<0)return 0;if(za<0){a.lerp(b,za/(za-zb));return 2}if(zb<0){b.lerp(a,zb/(zb-za));return 1}return 3};
+const scr=(v,o)=>{v.applyMatrix4(cam.projectionMatrix);o[0]=(v.x+1)/2*VW;o[1]=(1-v.y)/2*VH};
+const n1=v=>v.toFixed(1);
+const free=(x,y,w)=>x>w/2+4&&x<VW-w/2-4&&y>12&&y<VH-12&&!hit(x-w/2,y-8,w,16);
+// A, B: the measured points. O: unit direction the dimension line is offset in, by len metres (null: on the points). exm: which ends get extension lines
+const dim=(A,B,O,len,label,alpha,exm=3)=>{
+ if(alpha<0.02)return;
+ pA.copy(A);pB.copy(B);if(O){pA.addScaledVector(O,len);pB.addScaledVector(O,len)}
+ toView(pA);toView(pB);const fl=clipNear(pA,pB);if(!fl)return;
+ scr(pA,s0);scr(pB,s1);let cutA=!(fl&1),cutB=!(fl&2);
+ const dx=s1[0]-s0[0],dy=s1[1]-s0[1],M=10;let t0=0,t1=1;
+ for(const[p,q]of[[-dx,s0[0]-M],[dx,VW-M-s0[0]],[-dy,s0[1]-M],[dy,VH-M-s0[1]]]){if(p===0){if(q<0)return}else{const r=q/p;if(p<0){if(r>t1)return;if(r>t0)t0=r}else{if(r<t0)return;if(r<t1)t1=r}}}
+ if(t0>0)cutA=true;if(t1<1)cutB=true;
+ const ax=s0[0]+dx*t0,ay=s0[1]+dy*t0,bx=s0[0]+dx*t1,by=s0[1]+dy*t1,lx=bx-ax,ly=by-ay,ll=Math.hypot(lx,ly);if(ll<7)return;
+ const ux=lx/ll,uy=ly/ll,tw=label.length*6.3+8,hg=Math.min((tw/2+5)/Math.max(1e-3,Math.abs(ux)),11/Math.max(1e-3,Math.abs(uy)));
+ // the label sits in a gap in the line where there is room, otherwise just past one end
+ let tx=0,ty=0,gap=0,ok=false;
+ if(ll>2*hg+24){for(const f of[0.5,0.34,0.66,0.2,0.8]){if(f*ll<hg+10||(1-f)*ll<hg+10)continue;tx=ax+lx*f;ty=ay+ly*f;if(free(tx,ty,tw)){ok=true;gap=hg;break}}}
+ else{const e=hg+7;tx=bx+ux*e;ty=by+uy*e;ok=free(tx,ty,tw);if(!ok){tx=ax-ux*e;ty=ay-uy*e;ok=free(tx,ty,tw)}}
+ if(!ok)return;
+ boxes.push([tx-tw/2,ty-8,tw,16]);
+ let ld;if(gap){const f=(tx-ax)*ux+(ty-ay)*uy;ld=`M${n1(ax)} ${n1(ay)}L${n1(ax+ux*(f-gap))} ${n1(ay+uy*(f-gap))}M${n1(ax+ux*(f+gap))} ${n1(ay+uy*(f+gap))}L${n1(bx)} ${n1(by)}`}
+ else ld=`M${n1(ax)} ${n1(ay)}L${n1(bx)} ${n1(by)}`;
+ const hd=(x,y,s)=>`M${n1(x)} ${n1(y)}L${n1(x+s*ux*9-uy*2.7)} ${n1(y+s*uy*9+ux*2.7)}L${n1(x+s*ux*9+uy*2.7)} ${n1(y+s*uy*9-ux*2.7)}Z`;
+ const ar=(cutA||ll<22?'':hd(ax,ay,1))+(cutB||ll<22?'':hd(bx,by,-1));
+ let ex='';
+ if(O&&len>0)for(const[P0,cut,bit]of[[A,cutA,1],[B,cutB,2]]){if(cut||!(exm&bit))continue;eA.copy(P0).addScaledVector(O,len*0.07);eB.copy(P0).addScaledVector(O,len+Math.min(0.03,len*0.08));
+  toView(eA);toView(eB);if(clipNear(eA,eB)!==3)continue;scr(eA,x0);scr(eB,x1);ex+=`M${n1(x0[0])} ${n1(x0[1])}L${n1(x1[0])} ${n1(x1[1])}`}
+ const d=DP[dn]||(DP[dn]=mkD());dn++;
+ if(!d.on){d.g.style.display='';d.on=true}
+ d.l.setAttribute('d',ld);d.a.setAttribute('d',ar);d.e.setAttribute('d',ex);d.t.setAttribute('x',n1(tx));d.t.setAttribute('y',n1(ty));if(d.k!==label){d.t.textContent=label;d.k=label}
+ d.g.setAttribute('opacity',alpha.toFixed(2))};
+const A3=new T.Vector3(),B3=new T.Vector3(),O3=new T.Vector3();
+const bw=(x,y,z,o)=>body.localToWorld(o.set(x,y,z)),bdir=(x,y,z)=>O3.set(x,y,z).transformDirection(body.matrixWorld);
+const mT=v=>v<1?fmt(v*1000)+' mm':v<100?fmt(v,v<10?2:1)+' m':fmt(v)+' m';
+const dimsDraw=(ex,dC)=>{dn=0;
+ if(L.dm){const ke=1-sstep(0.02,0.2,ex),ka=ke*(1-sstep(3.4,4.6,dC));
+  // height of the centre of gravity above the ground
+  dim(A3.set(S.x,0,0),B3.copy(att.position),O3.set(-1,0,0),Math.max(0.36,0.06*dC),mT(S.y),ke*sstep(0.36,0.5,S.y-P.y0+S.th));
+  if(ka>0.02){ // the airframe itself, in body coordinates (mm)
+   const re=P.throatMm/2*Math.sqrt(4.47);
+   bdir(0,1,0);dim(bw(0,0,0,A3),bw(540,0,0,B3),O3,0.29,'540 mm',ka);dim(bw(0,0,0,A3),bw(D.cg,0,0,B3),O3,0.225,'CG '+fmt(D.cg)+' mm',ka);
+   bdir(1,0,0);dim(bw(336,0,162,A3),bw(336,0,-162,B3),O3,0.045,'324 mm',ka);
+   dim(bw(540,re,0,A3),bw(540,-re,0,B3),O3,0.03,'Ø '+fmt(2*re,1)+' mm',ka);
+   bdir(-1,0,0);dim(bw(70,47.5,0,A3),bw(70,-47.5,0,B3),O3,0.135,'Ø 95 mm',ka);dim(bw(150,100.4,-100.4,A3),bw(150,-100.4,-100.4,B3),O3,0.27,'201 mm',ka);
+   dim(bw(150,189.3,-100.4,A3),bw(150,11.5,-100.4,B3),null,0,'Ø 178 mm',ka)}
+  // gaps to the reference airframes along the flight line; before the launch, the spacing of the stands
+  if(showRiv){let zp=0;for(const r of RIV){const g=S.x-r.s.x;
+    if(!S.launched&&!r.s.launched)dim(A3.set(0,0,zp),B3.set(0,0,r.z),O3.set(1,0,0),0.62,mT(Math.abs(r.z-zp)),ke);
+    else if(Math.abs(g)>0.3)dim(A3.set(S.x,S.y,0),B3.set(r.s.x,S.y,0),O3.set(0,0,-1),-r.z,mT(Math.abs(g)),ke,1);
+    zp=r.z}}
+  // range from the stand, drawn above the flown path
+  if(S.launched&&S.x>2)dim(A3.set(0,S.y,0),B3.set(S.x,S.y,0),O3.set(0,1,0),Math.max(0.62,0.1*dC),mT(S.x),ke)}
+ for(let i=dn;i<DP.length;i++)if(DP[i].on){DP[i].g.style.display='none';DP[i].on=false}};
+
+// ---------- components: hover, selection, and the labels of the exploded view ----------
+const pickS=el('pick'),ray=new T.Raycaster(),ptr=new T.Vector2();
+let hov=null,sel=null,lookK='';
+const LBL=model.comps.filter(c=>c.p&&c.p.fn).map(c=>{const b=document.createElement('button');b.type='button';b.textContent=c.p.name+(c.p.qty>1?' × '+c.p.qty:'');b.style.display='none';b.tabIndex=-1;flD.appendChild(b);
+ const o={c,b,w:0,sx:0,sy:0,y:0};b.addEventListener('pointerenter',()=>setHov(c));b.addEventListener('pointerleave',()=>setHov(null));b.addEventListener('click',()=>select(c));return o});
+const look=()=>{const k=(L.xray?1:0)+(S.md>0.001?2:0)+'|'+(hov?hov.id:'')+'|'+(sel?sel.id:'');if(k===lookK)return;lookK=k;
+ model.setLook({xray:L.xray,flow:S.md>0.001,hov,sel});
+ for(const o of LBL){o.b.classList.toggle('on',o.c===hov);o.b.classList.toggle('sel',o.c===sel)}
+ const c=hov||sel;pickS.hidden=!c;if(c){const p=c.p;pickS.innerHTML=`<b>${p.name}</b>${p.mat} · ${fmt(p.mass/p.qty,p.mass%p.qty?1:0)} g${p.qty>1?' each':''}`}
+ cv.style.cursor=hov?'pointer':'';poke()};
+const setHov=c=>{if(c!==hov){hov=c;look()}};
+const partB=document.querySelector('[data-p=part]');
+const select=c=>{sel=c===sel?null:c;partB.hidden=!sel;
+ if(sel){const p=sel.p;text('pt-name',p.name);text('pt-fn',p.fn);text('pt-qty',String(p.qty));text('pt-m1',fmt(p.mass/p.qty,p.mass%p.qty?1:0));text('pt-m',fmt(p.mass));text('pt-x',fmt(p.x));text('pt-mat',p.mat);showP('part')}
+ else if(ptab==='part')showP(pprev);look()};
+el('pt-clr').addEventListener('click',()=>{if(sel)select(sel)});
+let pmx=0,pmy=0,pdirty=false,down=null,drag=false;
+const pickAt=(x,y)=>{ptr.set(x/VW*2-1,1-y/VH*2);ray.setFromCamera(ptr,cam);const h=ray.intersectObjects(model.pick,false);return h.length&&h[0].object.userData.comp.p.fn?h[0].object.userData.comp:null};
+const local=e=>{const r=cv.getBoundingClientRect();pmx=e.clientX-r.left;pmy=e.clientY-r.top};
+cv.addEventListener('pointermove',e=>{local(e);if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)drag=true;if(e.pointerType==='mouse'&&!down){pdirty=true;poke()}});
+cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY,performance.now()];drag=false});
+cv.addEventListener('pointerup',e=>{if(down&&!drag&&performance.now()-down[2]<600&&camMode==='free'){local(e);att.updateMatrixWorld(true);const c=pickAt(pmx,pmy);if(c||sel)select(c||sel)}down=null;drag=false});
+cv.addEventListener('pointerleave',()=>{pdirty=false;setHov(null)});
+let lbOn=false,lbMeasured=false;
+const labels=ex=>{const a=sstep(0.55,0.9,ex);
+ if(a<0.02){if(lbOn){lbOn=false;for(const o of LBL)o.b.style.display='none';ldP.setAttribute('d','');dotP.setAttribute('d','')}return}
+ if(!lbOn){lbOn=true;for(const o of LBL)o.b.style.display=''}
+ if(!lbMeasured||!LBL[0].w){for(const o of LBL)o.w=o.b.offsetWidth;lbMeasured=LBL[0].w>0}
+ const desk=VW>1000-2*0,pw=parseFloat(getComputedStyle(stage).getPropertyValue('--pw'))||0,xl=pw?layR+14:6,xr=VW-pw-(pw?14:6);
+ toPx(att.position);const cxm=(tip.x+1)/2*VW;
+ const Lc=[],Rc=[];for(const o of LBL){model.root.localToWorld(v3.copy(o.c.apos));tip.copy(v3).project(cam);o.sx=(tip.x+1)/2*VW;o.sy=(1-tip.y)/2*VH;o.ok=tip.z<1;(o.sx<cxm?Lc:Rc).push(o)}
+ // keep the two columns about the same length: the labels nearest the middle change sides
+ const bal=(F,G,s)=>{F.sort((p,q)=>s*(q.sx-p.sx));while(F.length>G.length+1)G.push(F.shift())};bal(Lc,Rc,1);bal(Rc,Lc,-1);
+ let ld='',dots='';
+ const col=(C,left,top)=>{C.sort((p,q)=>p.sy-q.sy);const bot=VH-(pw?96:150),n=C.length,sp=Math.min(21,Math.max(15,(bot-top)/Math.max(1,n)));
+  C.forEach((o,i)=>{o.y=clamp(o.sy,top,bot);if(i&&o.y<C[i-1].y+sp)o.y=C[i-1].y+sp});
+  for(let i=n-1;i>=0;i--){const m=i===n-1?bot:C[i+1].y-sp;if(C[i].y>m)C[i].y=m}
+  for(const o of C){const x=left?xl:xr-o.w,ex2=left?x+o.w+3:x-3;o.b.style.transform=`translate(${n1(x)}px,${n1(o.y-9)}px)`;o.b.style.opacity=a.toFixed(2);
+   if(o.ok){ld+=`M${n1(ex2)} ${n1(o.y)}h${left?8:-8}L${n1(o.sx)} ${n1(o.sy)}`;dots+=`M${n1(o.sx-2)} ${n1(o.sy)}a2 2 0 1 0 4 0a2 2 0 1 0-4 0`}}};
+ col(Lc,true,pw?196:128);col(Rc,false,pw?64:128);
+ ldP.setAttribute('d',ld);dotP.setAttribute('d',dots);ldP.setAttribute('opacity',a.toFixed(2));dotP.setAttribute('opacity',a.toFixed(2))};
+
+// ---------- cameras: Inspect is a free orbit about the airframe; the others track the flight. Any drag or zoom hands over to the orbit ----------
+let camMode='free',homing=false,camD=5,zoomP=0,ex=0,layR=0;
+const HOME=new T.Vector3(0.54,0.26,1.5),cpR=HOME.clone(),ctR=new T.Vector3(),focus=new T.Vector3(),lastF=new T.Vector3(),dP=new T.Vector3(),dT=new T.Vector3();
 const OFF={chase:new T.Vector3(-1.5,0.45,0.95),side:new T.Vector3(0.2,0.7,2.6)};
-qa('[data-cam]').forEach(b=>b.addEventListener('click',()=>{camMode=b.dataset.cam;ctl.enabled=camMode==='free';press('[data-cam]',b);
- if(camMode==='free')ctl.target.copy(att.position)}));
-const size=()=>{const w=view.clientWidth,h=view.clientHeight;if(!w)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()};
-new ResizeObserver(size).observe(view);size();
+const handover=()=>{if(camMode!=='free'||homing){camMode='free';homing=false;press('[data-cam]',document.querySelector('[data-cam=free]'));ctl.target.copy(focus).add(ctR)}};
+att.position.set(S.x,S.y,0);focus.copy(att.position);lastF.copy(focus);cam.position.copy(focus).add(HOME);ctl.target.copy(focus);
+ctl.addEventListener('start',handover);
+onWheel=e=>{handover();zoomP=clamp(zoomP+e.deltaY*(e.deltaMode?0.04:0.0011),-0.7,0.7);poke()};
+qa('[data-cam]').forEach(b=>b.addEventListener('click',()=>{camMode=b.dataset.cam;homing=camMode==='free';press('[data-cam]',b);if(camMode!=='free')setHov(null);poke()}));
+const camera=dt=>{focus.copy(att.position);
+ if(camMode==='free'&&!homing){v3.copy(focus).sub(lastF);cam.position.add(v3);ctl.target.add(v3);
+  if(zoomP){const f=reduce?zoomP:zoomP*Math.min(1,dt*10);zoomP=Math.abs(zoomP-f)<1e-4?0:zoomP-f;v4.copy(cam.position).sub(ctl.target);v4.setLength(clamp(v4.length()*Math.exp(f),0.3,80));cam.position.copy(ctl.target).add(v4)}
+  ctl.update();if(cam.position.y<0.04)cam.position.y=0.04;cpR.copy(cam.position).sub(focus);ctR.copy(ctl.target).sub(focus)}
+ else{
+  if(camMode==='race'){let xa=S.x,xb=S.x,ys=S.y;for(const r of RIV){xa=Math.min(xa,r.s.x);xb=Math.max(xb,r.s.x);ys+=r.s.y}
+   const asp=Math.max(0.5,(VW-(layR?layR+336:0))/VH),w=Math.max(4.4,(xb-xa+0.6*Math.abs(S.vx-RIV[0].s.vx))*1.7/(0.728*asp)+3.5);camD+=(w-camD)*Math.min(1,dt*5);
+   dT.set((xa+xb)/2,ys/3,-1.3).sub(focus);dP.set(-0.15*camD,0.24*camD,0.96*camD).add(dT)}
+  else if(camMode==='free'){dP.copy(HOME);dT.set(0,0,0)}
+  else{dP.copy(!S.launched&&camMode==='chase'?v4.set(-1.4,0.4,1.1):OFF[camMode]);dT.set(camMode==='chase'?0.4:0,0,0)}
+  const k=reduce?1:1-Math.exp(-dt*3.4);cpR.lerp(dP,k);ctR.lerp(dT,k);
+  cam.position.copy(focus).add(cpR);if(cam.position.y<0.12)cam.position.y=0.12;cam.lookAt(v3.copy(focus).add(ctR));
+  if(homing&&cpR.distanceTo(dP)<0.004){homing=false;ctl.target.copy(focus).add(ctR)}}
+ lastF.copy(focus)};
+// size: the drawing buffer follows the element; the picture is centred in the area the floating panels leave free
+const size=()=>{const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;VW=w;VH=h;R.setPixelRatio(pr);R.setSize(w,h,false);cam.aspect=w/h;
+ const pw=parseFloat(getComputedStyle(stage).getPropertyValue('--pw'))||0;layR=pw?el('layers').getBoundingClientRect().right-view.getBoundingClientRect().left:0;
+ if(pw)cam.setViewOffset(w,h,Math.round((pw-layR)/2),0,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix();poke();
+ // resizing clears the drawing buffer, and this runs after the frame's draw: draw again so no blank frame is shown
+ if(lastSt>=0)R.render(sc,cam)};
 
-render3d=dt=>{
- if(!view.clientWidth)return;
- att.position.set(S.x,S.y,0);att.rotation.z=Math.PI/2-S.th;
+// adaptive quality: step the pixel ratio down while frames come slower than 40 a second, and back up once there is room
+let ftA=16.7,qN=0,ups=0;
+const quality=ms=>{if(ms>250)return;ftA+=(ms-ftA)*0.06;if(++qN<50)return;
+ if(ftA>25&&pr>0.75){pr=Math.max(0.75,pr-0.25);qN=0;size()}
+ else if(ftA<17.4&&pr<PRMAX&&qN>300&&ups<2){pr=Math.min(PRMAX,pr+0.25);qN=0;ups++;size()}
+ else if(ftA>33&&pr<=0.75&&key.castShadow){key.castShadow=false;qN=0}};
+
+const lastCP=new T.Vector3(),lastCQ=new T.Quaternion();let lastSt=-1;
+new ResizeObserver(size).observe(view);size();
+render3d=(dt,ms)=>{
+ if(!VW)return;
+ const sf=clamp(1-(S.y-P.y0)/0.4,0,1),e0=ex;
+ att.position.set(S.x,S.y+0.2*ex*sf,0);att.rotation.z=PI/2-S.th;
+ camera(dt);
+ // exploded view: zooming in on the airframe in Inspect separates the components; zooming out puts them back
+ const dC=cam.position.distanceTo(att.position),eT=L.ex&&camMode==='free'&&!homing?1-sstep(1.05,1.45,dC):0;
+ ex=reduce?eT:ex+(eT-ex)*(1-Math.exp(-dt*6));if(Math.abs(ex-eT)<0.002)ex=eT;
+ const moving=S.t!==lastSt&&((S.launched&&!S.dead)||(S.valve>0&&S.valve<1)||Math.abs(S.w)>0.01);lastSt=S.t;
+ if(!(moving||ex!==e0||kick>0||pdirty||!cam.position.equals(lastCP)||!cam.quaternion.equals(lastCQ)))return;
+ if(kick>0)kick--;lastCP.copy(cam.position);lastCQ.copy(cam.quaternion);quality(ms);
+ model.setExplode(ex);model.root.position.x=-58*ex;
+ const fov=40+10*ex;if(Math.abs(cam.fov-fov)>1e-3){cam.fov=fov;cam.updateProjectionMatrix()}
+ farCam=dC>11;
  // the range follows the airframe: the plane and the flight lines slide with it (the grid is fixed to the ground), boards step in 100 m
- for(const o of follow)o.position.x=S.x;
- const m0=Math.floor((S.x-250)/100)*100;marks.forEach((m,i)=>{const v=m0+i*100,on=v>0;m.sp.visible=m.st.visible=on;if(!on)return;
-  m.sp.position.x=m.st.position.x=v;if(m.v!==v)drawMark(m,v)});
- // props
- const spin=S.launched&&!S.dead;for(const p of props){if(spin)p.g.rotation.x+=p.d*dt*(reduce?4:38);p.disc.visible=spin&&!reduce}
+ for(const o of follow)o.position.x=S.x;groundM.uniforms.ctr.value.set(S.x,0.6);catcher.position.set(S.x,0.006,-1.3);
+ const m0=Math.floor((S.x-250)/100)*100;marks.forEach((m,i)=>{const v=m0+i*100,on=v>0;m.sp.visible=m.st.visible=on;if(!on)return;m.sp.position.x=m.st.position.x=v;if(m.v!==v)drawMark(m,v)});
+ // rotors turn at a rate that follows the rotor speed (slowed to be visible); the blur disc is illustrative
+ const spin=S.launched&&!S.dead&&ex<0.05,rate=reduce?4:14+26*clamp(D.lam,0,1.2);
+ for(const p of model.props){if(spin)p.g.rotation.x+=p.d*dt*ts*rate;p.disc.visible=spin&&!reduce}
  // air: the charge fades with the mass left, the line lights while there is flow, the jet scales with thrust
- const fr=S.mair/Ph.mair0;mat.air.opacity=0.1+0.6*fr;mat.air.emissiveIntensity=0.2+0.5*fr;
- const on=S.md>0.001;for(const o of airParts)o.material=on?glow:o.userData.m;
- const k=Math.min(1,S.Fb/52);plM.opacity=0.34*k;plume.visible=k>0.01;plume.scale.set(0.3+0.7*k,0.4+0.6*k,0.4+0.6*k);plume.position.x=540+160*(0.3+0.7*k);
- // camera
- if(camMode==='free'){cam.position.add(v3.copy(att.position).sub(lastP));ctl.target.add(v3);ctl.update()}
- else if(camMode==='race'){ // wide view that keeps all three airframes in frame
-  let x0=S.x,x1=S.x,ys=S.y;for(const r of RIV){x0=Math.min(x0,r.s.x);x1=Math.max(x1,r.s.x);ys+=r.s.y}
-  const asp=view.clientWidth/view.clientHeight,want=Math.max(4.4,(x1-x0)*1.6/(0.728*asp)+3.5);
-  camD+=(want-camD)*Math.min(1,dt*(first?99:2.5));first=false;
-  const cxm=(x0+x1)/2,cym=ys/3;cam.position.set(cxm-0.15*camD,Math.max(0.3,cym+0.24*camD),0.96*camD-1.3);cam.lookAt(cxm,cym,-1.3);airC[0]=cxm;airC[1]=cym;airD=camD}
- else{const off=OFF[camMode];if(!S.launched&&camMode==='chase')tgt.set(-1.4,0.4,1.1);else tgt.copy(off);
-  if(first){camPos.copy(tgt);first=false}
-  camPos.lerp(tgt,Math.min(1,dt*3));
-  cam.position.copy(att.position).add(camPos);cam.position.y=Math.max(0.15,cam.position.y);
-  cam.lookAt(att.position.x+(camMode==='chase'?0.4:0),att.position.y,0)}
- {const dd=cam.position.distanceTo(att.position);farCam=dd>11;if(camMode!=='race'){airC[0]=S.x;airC[1]=S.y;airD=dd}}
+ const fr=S.mair/Ph.mair0;model.M.air.opacity=0.12+0.58*fr;model.M.air.emissiveIntensity=0.2+0.5*fr;look();
+ const k=Math.min(1,S.Fb/52)*(ex<0.05?1:0),pl=model.plume;pl.material.opacity=0.34*k;pl.visible=k>0.01;pl.scale.set(0.3+0.7*k,0.4+0.6*k,0.4+0.6*k);pl.position.x=540+160*(0.3+0.7*k);
+ key.position.copy(att.position).add(KEY);key.target.position.copy(att.position);setShadowBox(clamp(dC*0.75,0.9+0.6*ex,3.6));
  sky.position.copy(cam.position);
- moveMotes(dt);arrows();rivals(dt);
- lastP.copy(att.position);
+ if(camMode==='race'){airC[0]=att.position.x+ctR.x;airC[1]=att.position.y+ctR.y;airD=camD}else{airC[0]=S.x;airC[1]=S.y;airD=dC}
+ att.updateMatrixWorld(true);cam.updateMatrixWorld();
+ // areas the fixed controls occupy, so no label is put under them
+ boxes.length=0;boxes.push([0,0,Math.min(300,VW*0.6),172],[VW/2-260,VH-66,520,66]);if(layR)boxes.push([0,VH-380,layR+6,380],[VW-350,0,350,VH]);
+ const fk=(1-sstep(0.02,0.25,ex))*(1-sstep(7,11,dC));
+ flowLayers(dt*ts,fk);moveMotes(dt);arrows(showF&&ex<0.1);rivals(dt);dimsDraw(ex,dC);labels(ex);
+ if(pdirty){pdirty=false;if(camMode==='free'&&!down)setHov(pickAt(pmx,pmy))}
  R.render(sc,cam)};
-onReset=()=>{first=true;clearTrack(own);for(const r of RIV)clearTrack(r.tr)};
-setSh(true);
+onReset=()=>{clearTrack(ownT);for(const r of RIV)clearTrack(r.tr);camD=5};
+window.addEventListener('dart-tab',()=>{if(tab==='flight'){size();drawChart()}});
 }
 
 // ---------- main loop ----------
 let last=performance.now(),chT=0;
-const loop=now=>{const dt=Math.min(0.05,(now-last)/1000);last=now;
- if(tab==='flight'){tick(dt);ui(dt);ruler();render3d(dt);chT+=dt;if(chT>0.1){chT=0;drawChart()}}
- requestAnimationFrame(loop)};
-show(location.hash.slice(1));
+const loop=now=>{requestAnimationFrame(loop);const ms=now-last,dt=Math.min(0.05,Math.max(0,ms/1000));last=now;
+ if(tab!=='flight')return;
+ tick(dt);ui(dt);render3d(dt,ms);chT+=dt;if(chT>0.1){chT=0;if(S.launched&&!S.dead)drawChart()}};
+params();envOut();rwCap();fillAll();showP('flight');
+// first page: it is shown behind the veil, which then dissolves like any other page change
+{const n=location.hash.slice(1);want=TABS.includes(n)?n:'flight';veilt.textContent=NAMES[want];apply(want);
+ requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>veil.classList.remove('in','boot'),reduce?200:420)))}
 requestAnimationFrame(loop);
 }

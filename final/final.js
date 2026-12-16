@@ -49,7 +49,7 @@ const goB=el('go'),fireB=el('fire');
 const reset=()=>{S=Ph.init({age});newRivals();acc=0;hist=[];peak=0;boostSpan=null;lastH=-1;goB.disabled=false;fireB.disabled=false;fireB.textContent='Fire boost';
  D.q=D.qd=D.M=0;D.thP=0;drawChart();onReset();poke()};
 goB.addEventListener('click',()=>{if(!S.launched){S.launched=true;for(const r of RIV)r.s.launched=true;goB.disabled=true}});
-fireB.addEventListener('click',()=>{if(S.fired||S.dead)return;S.fired=true;S.tFire=S.t;for(const r of RIV){r.s.fired=true;r.s.launched=true}fireB.disabled=true;fireB.textContent='Boost fired';goB.disabled=true});
+fireB.addEventListener('click',()=>{if(FW.on||S.fired||S.dead)return;S.fired=true;S.tFire=S.t;for(const r of RIV){r.s.fired=true;r.s.launched=true}fireB.disabled=true;fireB.textContent='Boost fired';goB.disabled=true});
 el('rs').addEventListener('click',()=>reset());
 qa('[data-ts]').forEach(b=>b.addEventListener('click',()=>{ts=+b.dataset.ts;press('[data-ts]',b)}));
 // sliders show how far along they are
@@ -149,7 +149,7 @@ const ui=dt=>{
  text('alt',fmt(S.y,S.y<10?2:1)+' m');text('dist',fmt(S.x)+' m');text('tim',fmt(S.tl,1)+' s');text('gl',fmt(S.launched?S.a:1,1)+' g');
  const windy=Math.abs(S.w)>0.2;el('airl').hidden=!windy;
  if(windy){text('asp',fmt(Math.hypot(S.vax,S.vay)*3.6)+' km/h');text('wnd',windTxt(S.w*3.6))}
- const p=phase(),ph=el('phase');text('phase',p);ph.classList.toggle('boost',p==='Boost');ph.classList.toggle('low',S.dead||p==='Power limited');
+ const p=phase(),ph=el('phase');text('phase',p);fwHud();ph.classList.toggle('boost',p==='Boost');ph.classList.toggle('low',S.dead||p==='Power limited');
  text('pk',fmt(peak));text('pk2',fmt(RIV[0].peak));text('pk3',fmt(RIV[1].peak));
  if(ptab==='flight'){
   const FV={g:S.m*9.81,d:S.D,l:S.L,t:S.Tp,b:S.Fb};
@@ -205,7 +205,7 @@ new ResizeObserver(drawChart).observe(ch);
 let simDt=0;
 const tick=dt=>{
  acc+=Math.min(dt,0.05)*ts;simDt=0;
- while(acc>=0.001){Ph.step(S,0.001,env);acc-=0.001;simDt+=0.001;
+ while(acc>=0.001){Ph.step(S,0.001,env);if(FW.on&&FW.ok&&S.t*1000>=FW.due)fwCall();acc-=0.001;simDt+=0.001;
   if(S.launched&&!S.dead){const V=Math.hypot(S.vx,S.vy)*3.6;if(V>peak)peak=V;
    if(S.Fb>0.5){if(!boostSpan)boostSpan=[S.tl,S.tl];boostSpan[1]=S.tl}
    if(S.tl-lastH>=0.05){hist.push([S.tl,S.vx*3.6,S.Vb,RIV[0].s.vx*3.6,RIV[1].s.vx*3.6]);lastH=S.tl}}
@@ -648,6 +648,91 @@ render3d=(dt,ms)=>{
 onReset=()=>{clearTrack(ownT);for(const r of RIV)clearTrack(r.tr);camD=5};
 window.addEventListener('dart-tab',()=>{if(tab==='flight'){size();drawChart()}});
 }
+
+// ---------- firmware in the loop ----------
+// The boost script from the repository (dart_boost.lua), unmodified, runs in a Lua 5.3 virtual machine (Fengari) against this
+// simulation. It is called on ArduPilot's schedule in simulated time and reaches the vehicle through stand-ins for the ArduPilot
+// scripting calls it uses: the two radio switches, arming, flight mode, pitch, height above home and ground speed. Its servo output
+// opens and closes the valve. The autopilot that flies the airframe is this page's own controller, not ArduPilot.
+const FW={on:false,ok:false,src:'',L:null,due:Infinity,rc7:2,rc8:0,out:1000,log:[],lim:{alt:20,spd:25,pitch:30,ms:4000,modes:[5,6,7]},hud:null,hudT:0,err:''};
+const FWPRE=`SIM={t=0,armed=false,valid=true,sw=2,fire=0,mode=18,pitch=0,down=0,speed=0,out=1000,msgs={}}
+local function U32(v) return {toint=function() return v end} end
+function millis() return U32(SIM.t) end
+local function chan(k) return {get_aux_switch_pos=function() return SIM[k] end} end
+rc={find_channel_for_option=function(_,o) if o==300 then return chan('sw') elseif o==301 then return chan('fire') end return nil end,
+    has_valid_input=function() return SIM.valid end}
+SRV_Channels={set_output_pwm=function(_,fn,p) if fn==94 then SIM.out=p end end}
+gcs={send_text=function(_,sev,t) SIM.msgs[#SIM.msgs+1]=tostring(sev)..'|'..tostring(t) end}
+arming={is_armed=function() return SIM.armed end}
+vehicle={get_mode=function() return SIM.mode end}
+ahrs={get_pitch=function() return SIM.pitch end,get_relative_position_D_home=function() return SIM.down end,
+      groundspeed_vector=function() return {length=function() return SIM.speed end} end}
+local fn,nx=nil,0
+function __boot(src) local f,e=load(src,'=dart_boost.lua') if not f then error(e,0) end local a,d=f() fn=a nx=SIM.t+(d or 0) return nx end
+function __run() if fn and SIM.t>=nx then local a,d=fn() fn=a nx=SIM.t+(d or 0) end return nx,SIM.out,#SIM.msgs end
+function __drain() local m=table.concat(SIM.msgs,'\\n') SIM.msgs={} return m end`;
+const MODES={5:'FBWA',6:'FBWB',7:'CRUISE',17:'QSTABILIZE',18:'QHOVER'};
+// the flight phases of this controller as ArduPlane modes: hover and climb on the rotors, then plane flight once the airframe is over
+const fwMode=()=>S.launched&&!S.dead&&S.th>1.2?7:18;
+const fwPitch=()=>Math.PI/2-S.th;   // ArduPlane reports a tailsitter's pitch in the plane frame: 90 degrees standing, 0 in level flight
+const FL=window.fengari,LS=FL?FL.to_luastring:null,K={};
+const key=k=>K[k]||(K[k]=LS(k));
+const fwErr=L=>{const m=FL.lua.lua_tojsstring(L,-1);FL.lua.lua_pop(L,1);FW.err=m;fwMsg(3,'Script error: '+m)};
+const fwMsg=(sev,t)=>{FW.log.push({t:S.t,sev,txt:t});if(FW.log.length>40)FW.log.shift();FW.hud={sev,txt:t};FW.hudT=performance.now();fwLog=true};
+let fwLog=true;
+const fwSet=()=>{const lua=FL.lua,L=FW.L;lua.lua_getglobal(L,key('SIM'));
+ const i=(k,v)=>{lua.lua_pushinteger(L,v);lua.lua_setfield(L,-2,key(k))},n=(k,v)=>{lua.lua_pushnumber(L,v);lua.lua_setfield(L,-2,key(k))};
+ i('t',Math.floor(S.t*1000));lua.lua_pushboolean(L,S.launched&&!S.dead);lua.lua_setfield(L,-2,key('armed'));
+ i('sw',FW.rc7);i('fire',FW.rc8);i('mode',fwMode());n('pitch',fwPitch());n('down',-(S.y-P.y0));n('speed',Math.abs(S.vx));lua.lua_pop(L,1)};
+const fwDrain=()=>{const lua=FL.lua,L=FW.L;lua.lua_getglobal(L,key('__drain'));if(lua.lua_pcall(L,0,1,0)!==0){fwErr(L);return}
+ const s=lua.lua_tojsstring(L,-1);lua.lua_pop(L,1);for(const l of s.split('\n')){if(!l)continue;const k=l.indexOf('|');fwMsg(+l.slice(0,k),l.slice(k+1))}};
+// the valve follows the script's servo output; the first opening also fires the reference airframes, as the button does without firmware
+const fwValve=open=>{if(open&&S.tFire==null){S.tFire=S.t;for(const r of RIV){r.s.fired=true;r.s.launched=true}}S.fired=open};
+const fwCall=()=>{const lua=FL.lua,L=FW.L;fwSet();lua.lua_getglobal(L,key('__run'));
+ if(lua.lua_pcall(L,0,3,0)!==0){fwErr(L);FW.ok=false;return}
+ FW.due=lua.lua_tonumber(L,-3);const out=lua.lua_tonumber(L,-2),nm=lua.lua_tonumber(L,-1);lua.lua_pop(L,3);
+ if(out!==FW.out){FW.out=out;fwValve(out>=1500)}if(nm>0)fwDrain()};
+// a fresh boot of the flight controller: new Lua state, the script loaded again, every switch where the pilot left it
+const fwBoot=()=>{FW.ok=false;FW.L=null;FW.due=Infinity;FW.out=1000;FW.log=[];FW.hud=null;FW.err='';fwLog=true;
+ if(!FL||!FW.src)return;const lua=FL.lua,L=FL.lauxlib.luaL_newstate();FL.lualib.luaL_openlibs(L);
+ if(FL.lauxlib.luaL_loadstring(L,LS(FWPRE))!==0||lua.lua_pcall(L,0,0,0)!==0){fwErr(L);return}
+ FW.L=L;fwSet();lua.lua_getglobal(L,key('__boot'));lua.lua_pushstring(L,LS(FW.src));
+ if(lua.lua_pcall(L,1,1,0)!==0){fwErr(L);FW.L=null;return}FW.due=lua.lua_tonumber(L,-1);lua.lua_pop(L,1);FW.ok=true;fwDrain()};
+// the limits shown beside each check are read from the script itself
+const fwLimits=src=>{const g=(re,d)=>{const m=src.match(re);return m?+m[1]:d};
+ FW.lim={alt:g(/MIN_ALT_M\s*=\s*([\d.]+)/,20),spd:g(/MIN_SPEED\s*=\s*([\d.]+)/,25),pitch:g(/MAX_PITCH\s*=\s*math\.rad\(([\d.]+)\)/,30),ms:g(/MAX_OPEN_MS\s*=\s*([\d.]+)/,4000),
+  modes:((src.match(/PLANE_MODES\s*=\s*\{([^}]*)\}/)||[])[1]||'[5]=true,[6]=true,[7]=true').match(/\[(\d+)\]/g).map(s=>+s.slice(1,-1))}};
+
+// controls: firmware or direct, the safe / arm switch, and the fire button held down while the firmware is in charge
+const fwSetMode=on=>{FW.on=on&&!!FW.src&&!!FL;qa('[data-fwm]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.fwm==='1')===FW.on));
+ fireB.textContent=FW.on?'Hold to fire':S.fired?'Boost fired':'Fire boost';fireB.classList.toggle('hold',FW.on);if(FW.on&&!S.dead)fireB.disabled=false;FW.rc8=0;fwLog=true};
+qa('[data-fwm]').forEach(b=>b.addEventListener('click',()=>{reset();fwSetMode(b.dataset.fwm==='1')}));
+qa('[data-rc7]').forEach(b=>b.addEventListener('click',()=>{FW.rc7=+b.dataset.rc7;qa('[data-rc7]').forEach(q=>q.setAttribute('aria-pressed',q===b))}));
+const fwPress=v=>{if(!FW.on)return;FW.rc8=v?2:0;fireB.classList.toggle('held',v)};
+fireB.addEventListener('pointerdown',e=>{if(!FW.on||e.button>0)return;e.preventDefault();try{fireB.setPointerCapture(e.pointerId)}catch(_){}fwPress(true)});
+for(const t of['pointerup','pointercancel','lostpointercapture'])fireB.addEventListener(t,()=>fwPress(false));
+fireB.addEventListener('keydown',e=>{if(FW.on&&(e.key===' '||e.key==='Enter')){e.preventDefault();if(!e.repeat)fwPress(true)}});
+fireB.addEventListener('keyup',e=>{if(FW.on&&(e.key===' '||e.key==='Enter')){e.preventDefault();fwPress(false)}});
+fireB.addEventListener('contextmenu',e=>{if(FW.on)e.preventDefault()});
+{const r0=onReset;onReset=()=>{r0();fwBoot();fwSetMode(FW.on)}}
+
+// readouts: what the script sees, against the limits in the script, in the order it checks them
+const fwRow=(id,val,ok,frac)=>{text(id,val);const r=el(id).parentNode,b=r.querySelector('s span');r.classList.toggle('blk',!ok);if(b){b.style.width=(Math.max(0,Math.min(1,frac))*100).toFixed(1)+'%'}};
+const fwUI=()=>{if(ptab!=='fw')return;const lim=FW.lim,arm=S.launched&&!S.dead,md=fwMode(),pd=fwPitch()*180/Math.PI,h=S.y-P.y0,gs=Math.abs(S.vx);
+ fwRow('fw-arm',arm?'armed':'disarmed',arm,arm?1:0);fwRow('fw-sw',FW.rc7===2?'armed':'safe',FW.rc7===2,FW.rc7===2?1:0);
+ fwRow('fw-mode',MODES[md]||md,lim.modes.includes(md),lim.modes.includes(md)?1:0);
+ fwRow('fw-pitch',fmt(pd),Math.abs(pd)<=lim.pitch,Math.abs(pd)<=lim.pitch?1:lim.pitch/Math.abs(pd));
+ fwRow('fw-alt',fmt(h,1),h>=lim.alt,h/lim.alt);fwRow('fw-spd',fmt(gs,1),gs>=lim.spd,gs/lim.spd);
+ const why=!arm?'disarmed':FW.rc7!==2?'safe switch':!lim.modes.includes(md)?'not plane mode':Math.abs(pd)>lim.pitch?'pitch':h<lim.alt?'too low':gs<lim.spd?'too slow':'';
+ text('fw-ready',why?'blocked: '+why:'clear to fire');el('fw-ready').classList.toggle('blk',!!why);
+ text('fw-rc8',FW.rc8===2?'held':'released');text('fw-pwm',fmt(FW.out));text('fw-valve',S.valve>=1?'open':S.valve>0?fmt(S.valve*100)+' %':'closed');
+ text('fw-state',!FL?'Lua VM not loaded':!FW.src?'script not loaded':FW.err?'stopped on an error':FW.ok?(FW.on?'running':'loaded, not in control'):'starting');
+ if(fwLog){fwLog=false;const lg=el('fw-log');lg.innerHTML=FW.log.slice(-9).reverse().map(m=>`<div class="${m.sev<=4?'lw':/FIRE/.test(m.txt)?'lf':''}"><span>${fmt(m.t,2)} s</span>${m.txt.replace(/[&<]/g,c=>c==='&'?'&amp;':'&lt;')}</div>`).join('')||'<div><span></span>No messages yet</div>'}};
+// the last message from the flight controller, under the flight phase, for a few seconds
+const fwHud=()=>{const e=el('fwmsg'),m=FW.on&&FW.hud&&performance.now()-FW.hudT<4500?FW.hud:null;e.hidden=!m;if(m){text('fwmsg',m.txt);e.className='fwm'+(m.sev<=4?' lw':/FIRE/.test(m.txt)?' lf':'')};fwUI()};
+// the script is fetched as a file next to this page, the same file that is in the repository
+if(FL)fetch('dart_boost.lua').then(r=>r.ok?r.text():Promise.reject()).then(t=>{FW.src=t;fwLimits(t);text('fw-lp',fmt(FW.lim.pitch));text('fw-la',fmt(FW.lim.alt));text('fw-ls',fmt(FW.lim.spd));el('fw-src').textContent=t;fwBoot();fwSetMode(true)}).catch(()=>{fwSetMode(false);text('fw-state','script not loaded')});
+else fwSetMode(false);
 
 // ---------- main loop ----------
 let last=performance.now(),chT=0;

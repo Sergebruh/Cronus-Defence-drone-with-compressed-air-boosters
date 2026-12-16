@@ -14,7 +14,7 @@ const P={
   CdAside:0.06,     // drag area broadside to the airflow, m^2 (guess)
   S:0.035,CL:0.5,AR:3, // stub wing
   tankL:0.8,tankBar:310,regBar:40,throatMm:3.5,
-  Z:1.08,           // real-gas compressibility at 310 bar
+  Z:1.08,           // real-gas compressibility at the fill pressure, set in setup()
   n:1.25,           // polytropic blowdown exponent (guess)
   eta:0.92,         // nozzle velocity efficiency (guess)
   valveS:0.10,      // ball valve opening time, s (guess)
@@ -34,8 +34,13 @@ const P={
   // rival booster: one hobby solid rocket motor, F class (guess)
   solidThrust:40,solidBurn:2.0,solidProp:0.045,solidCase:0.04
 };
-const At=Math.PI*Math.pow(P.throatMm/2000,2), Vt=P.tankL/1000;
-const mair0=P.tankBar*1e5*Vt/(R*293)/P.Z;
+// throat area and the mass of air in a full tank follow the design values, and are worked out again when set() changes one
+let At,Vt,mair0;
+// Z rises with fill pressure: about 1.0 up to 100 bar and 1.08 at 310 bar, at room temperature
+function setup(){At=Math.PI*Math.pow(P.throatMm/2000,2);Vt=P.tankL/1000;P.Z=1+0.08*Math.pow(Math.max(0,(P.tankBar-100)/210),1.5);mair0=P.tankBar*1e5*Vt/(R*293)/P.Z}
+setup();
+const BASE={tankBar:P.tankBar,regBar:P.regBar,throatMm:P.throatMm};
+function set(o){Object.assign(P,o);setup()}
 // typical LiPo open-circuit voltage per cell against state of charge
 const OC=[[0,3.27],[0.05,3.5],[0.1,3.62],[0.2,3.7],[0.3,3.74],[0.4,3.77],[0.5,3.8],[0.6,3.84],[0.7,3.9],[0.8,3.98],[0.9,4.08],[1,4.2]];
 function ocvCell(soc){for(let i=1;i<OC.length;i++)if(soc<=OC[i][0]){const a=OC[i-1],b=OC[i];return a[1]+(b[1]-a[1])*(soc-a[0])/(b[0]-a[0])}return 4.2}
@@ -129,6 +134,7 @@ function step(s,dt,env){
   s.soc=Math.max(0,s.soc-s.I*dt/3600/s.cap);
   if(s.soc<=0.02)s.dead=true;
 }
-const api={P,init,step,air,mair0,windAt,ocvCell};
+const api={P,BASE,set,init,step,air,windAt,ocvCell};
+Object.defineProperty(api,'mair0',{get:()=>mair0,enumerable:true});
 if(typeof module!=='undefined')module.exports=api; else root.DartPhys=api;
 })(this);

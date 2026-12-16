@@ -18,7 +18,7 @@ const poke=()=>{kick=3};
 const TABS=['flight','race','booster','model'],NAMES={flight:'Flight',race:'Race',booster:'Propulsion',model:'Model'};
 let tab=null,want=null,seq=0;
 const veil=el('veil'),veilt=el('veilt'),ind=el('ind');
-const T_IN=reduce?150:250,T_HOLD=reduce?220:290;
+const T_IN=reduce?150:250,T_HOLD=reduce?220:470;
 const setInd=()=>{const b=document.querySelector('[data-tab][aria-selected=true]');if(!b||!b.offsetWidth)return;
  const p=parseFloat(getComputedStyle(b).paddingLeft);ind.style.width=(b.offsetWidth-2*p)+'px';ind.style.transform=`translateX(${b.offsetLeft+p}px)`};
 const apply=name=>{tab=name;window.DART_TAB=name;for(const t of TABS)el(t).hidden=t!==name;
@@ -26,7 +26,7 @@ const apply=name=>{tab=name;window.DART_TAB=name;for(const t of TABS)el(t).hidde
  window.dispatchEvent(new Event('dart-tab'))};
 const go=(name,push)=>{if(!TABS.includes(name))name='flight';if(name===want)return;want=name;
  if(push){try{history.replaceState(null,'','#'+name)}catch(e){}}
- const k=++seq;veilt.textContent=NAMES[name];
+ const k=++seq;
  if(!veil.classList.contains('in')){veil.classList.add('pre');void veil.offsetWidth;veil.classList.remove('pre');veil.classList.add('in')}
  setTimeout(()=>{if(k===seq)apply(name)},T_IN);
  setTimeout(()=>{if(k===seq)veil.classList.remove('in','boot')},T_IN+T_HOLD)};
@@ -743,7 +743,7 @@ const loop=now=>{requestAnimationFrame(loop);const ms=now-last,dt=Math.min(0.05,
  tick(dt);ui(dt);render3d(dt,ms);chT+=dt;if(chT>0.1){chT=0;if(S.launched&&!S.dead)drawChart()}};
 params();envOut();rwCap();fillAll();showP('flight');
 // first page: it is shown behind the veil, which then dissolves like any other page change
-{const n=location.hash.slice(1);want=TABS.includes(n)?n:'flight';veilt.textContent=NAMES[want];apply(want);
+{const n=location.hash.slice(1);want=TABS.includes(n)?n:'flight';apply(want);
  requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>veil.classList.remove('in','boot'),reduce?200:420)))}
 requestAnimationFrame(loop);
 }

@@ -214,9 +214,13 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 #veilt{font:300 clamp(28px,4.6vw,54px)/1 var(--font);letter-spacing:.34em;margin-right:-.34em;text-transform:uppercase;color:#fff;opacity:0;transform:translateY(-8px);transition:opacity .3s var(--e),transform .38s var(--e)}
 #veil.in #veilt{opacity:1;transform:none;transition:opacity .32s .06s var(--e),transform .5s .04s var(--e)}
 #veil.pre #veilt{transform:translateY(10px);transition:none}
+#veilc{display:flex;flex-direction:column;align-items:center;gap:clamp(20px,2.8vw,34px)}
+#veilm{display:block;height:clamp(46px,6.2vw,78px);width:auto;opacity:0;transform:translateY(12px) scale(.94);transition:opacity .3s var(--e),transform .38s var(--e)}
+#veil.in #veilm{opacity:1;transform:none;transition:opacity .34s .16s var(--e),transform .6s .12s var(--e)}
+#veil.pre #veilm{transform:translateY(14px) scale(.92);transition:none}
 #veil.boot{transition:none}
 @media(prefers-reduced-motion:reduce){
- #veil,#veil.in{transition:opacity .14s linear,visibility 0s}#veilt,#veil.in #veilt,#veil.pre #veilt{transform:none;transition:opacity .14s linear}
+ #veil,#veil.in{transition:opacity .14s linear,visibility 0s}#veilt,#veil.in #veilt,#veil.pre #veilt,#veilm,#veil.in #veilm,#veil.pre #veilm{transform:none;transition:opacity .14s linear}
  .pp{animation:none}#ind,.btn,.sg button,.tg{transition:none}
 }
 </style>
@@ -599,7 +603,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 </div>
 </div>
 </main>
-<div id="veil" aria-hidden="true"><span id="veilt"></span></div>
+<div id="veil" aria-hidden="true"><div id="veilc"><span id="veilt">CRONUS</span><img id="veilm" src="cronus-logo-white.svg" alt="" width="489" height="384"></div></div>
 <script>/* the first page opens behind the veil too; if the scripts below fail, it lifts by itself */(function(){var v=document.getElementById("veil");v.className="in boot";setTimeout(function(){v.className=""},6000)})()</script>
 <script src="phys.js"></script>
 <script src="aero.js"></script>

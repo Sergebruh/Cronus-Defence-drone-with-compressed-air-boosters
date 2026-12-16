@@ -1,4 +1,5 @@
-// Propulsion view: an orbitable 3D cutaway of tank -> regulator -> ball valve -> nozzle -> jet, a quarter removed. The cut faces are coloured
+// Propulsion view: an orbitable 3D cutaway of one booster, tank -> regulator -> ball valve -> nozzle -> jet, a quarter removed. Cronus
+// carries two identical boosters, left and right: both are simulated here at once, and the view shows the one selected. The cut faces are coloured
 // by a field from the quasi-one-dimensional gas model that also drives the flight sim (DartPhys.air). The blow-down is computed once for the
 // current design values, then played back. Bodies are drawn compressed; the flow bores and the nozzle area ratio are to one scale.
 {
@@ -14,8 +15,8 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 // ---------- model: blow-down history in 5 ms samples (valve opens at t = 0) and the flight it produces ----------
 const DT=0.005,T0=-0.3;let H=[],FL=[],TEND=0,MD0=0,X0=0,V0=0,PERF={};
 const build=()=>{H=[];FL=[];PA=P.pa;
- {const s={mair:Ph.mair0,valve:0,fired:false,imp:0};let t=T0,tail=0;
-  for(let i=0;i<8000;i++){if(t>=0)s.fired=true;for(let k=0;k<5;k++)Ph.air(s,0.001);
+ {const s={mair:Ph.mair1,valve:0,fired:false,imp:0};let t=T0,tail=0;
+  for(let i=0;i<8000;i++){if(t>=0)s.fired=true;for(let k=0;k<5;k++)Ph.airB(s,0.001);
    H.push({t,Pt:s.Pt,Tt:s.Tt,Pc:s.Pc,md:s.md,ve:s.ve,Fb:s.Fb,m:s.mair,valve:s.valve,imp:s.imp});
    t+=DT;if(s.valve>=1&&s.md===0&&++tail>60)break}}
  TEND=H[H.length-1].t;MD0=(H.find(h=>h.valve>=1)||H[H.length-1]).md;
@@ -26,7 +27,7 @@ const build=()=>{H=[];FL=[];PA=P.pa;
  V0=FL[0];
  let pk=0,vp=0,treg=0,tb=0;
  for(let i=0;i<H.length;i++){const h=H[i];pk=Math.max(pk,h.Fb);vp=Math.max(vp,FL[i]);if(h.md>0)tb=h.t;if(h.t>=0&&h.Pt>P.regBar*1e5)treg=h.t}
- PERF={pk,vp,treg,tb,imp:H[H.length-1].imp,m0:Ph.mair0}};
+ PERF={pk,vp,treg,tb,imp:H[H.length-1].imp,m0:Ph.mair1}};
 const at=t=>H[clamp(Math.round((t-T0)/DT),0,H.length-1)];
 const vAt=t=>FL[clamp(Math.round((t-T0)/DT),0,FL.length-1)];
 
@@ -107,13 +108,18 @@ const fill=()=>{nT=0;nF=0;spawnAcc=0;for(let i=0;i<N0;i++)addTank();
 // The valve is worked by hand: LS is stepped with DartPhys.air in 1 ms steps at a fifth of real time, so the ball turns at the
 // servo rate, and the flow, the tank and the jet follow it. tL counts the time the valve has been off its seat. LH records the
 // live run for the charts; H, the uninterrupted blow-down, stays as the reference.
-let stage='all',gap=0,tL=0,LH=[],LS=null,flowing=false;const speed=0.2,PI=Math.PI;
-const snap=()=>({t:tL,Pt:LS.Pt,Tt:LS.Tt,Pc:LS.Pc,md:LS.md,ve:LS.ve,Fb:LS.Fb,m:LS.mair,valve:LS.valve,imp:LS.imp});
-const resetLS=()=>{LS={mair:Ph.mair0,valve:0,fired:false,imp:0};Ph.air(LS,0);tL=0;LH=[snap()]};
-// advance the live state by sdt of simulated time; returns true while anything is changing
-const stepLS=sdt=>{const moving=LS.fired?LS.valve<1:LS.valve>0;if(!moving&&!(LS.valve>0&&LS.md>0))return false;
+// Both boosters are stepped every frame, whichever is on view, so each valve works from any view. LS, tL and LH are the shown one's.
+let stage='all',gap=0,tL=0,LH=[],LS=null,flowing=false,side=0;const speed=0.2,PI=Math.PI,SD=[{},{}];
+const snapOf=(d)=>({t:d.tL,Pt:d.LS.Pt,Tt:d.LS.Tt,Pc:d.LS.Pc,md:d.LS.md,ve:d.LS.ve,Fb:d.LS.Fb,m:d.LS.mair,valve:d.LS.valve,imp:d.LS.imp});
+const snap=()=>snapOf(SD[side]);
+const show=i=>{side=i;const d=SD[i];LS=d.LS;tL=d.tL;LH=d.LH};
+const resetOne=d=>{d.LS={mair:Ph.mair1,valve:0,fired:false,imp:0};Ph.airB(d.LS,0);d.tL=0;d.LH=[];d.LH.push(snapOf(d))};
+const resetLS=()=>{resetOne(SD[0]);resetOne(SD[1]);show(side)};
+// advance both live states by sdt of simulated time; returns true while anything on the shown one is changing
+const stepOne=(d,sdt)=>{const S1=d.LS,moving=S1.fired?S1.valve<1:S1.valve>0;if(!moving&&!(S1.valve>0&&S1.md>0))return false;
  const n=Math.max(1,Math.ceil(sdt/0.001)),h=sdt/n;
- for(let i=0;i<n;i++){Ph.air(LS,h);tL+=h;if(tL-LH[LH.length-1].t>=0.005)LH.push(snap())}return true};
+ for(let i=0;i<n;i++){Ph.airB(S1,h);d.tL+=h;if(d.tL-d.LH[d.LH.length-1].t>=0.005)d.LH.push(snapOf(d))}if(d.LH.length>40000)d.LH.splice(0,d.LH.length-40000);return true};
+const stepLS=sdt=>{const a=stepOne(SD[0],sdt),b=stepOne(SD[1],sdt);show(side);return side?b:a};
 const AMB={p:PA,T:293,M:0,u:0};
 const LUTA=LUT.map(s=>s.match(/\d+/g).map(v=>v/255));
 
@@ -375,15 +381,17 @@ occluded=(x,y,z)=>{oc.copy(cam.position);od.set(x,y,z).sub(oc);const d=od.length
 
 // ---------- controls ----------
 // the valve can be opened and closed at any moment, from any view; Refill puts a full charge back in the tank
-const fireB=el('bfire'),refB=el('bref');
-const setBtn=()=>{const t=LS.fired?'Close valve':'Open valve';if(fireB.textContent!==t)fireB.textContent=t;fireB.setAttribute('aria-pressed',LS.fired);
- const full=LS.imp===0&&LS.valve===0;if(refB.disabled!==full)refB.disabled=full};
+const fireB=el('bfire'),fireR=el('bfireR'),refB=el('bref'),VB=[fireB,fireR];
+const setBtn=()=>{VB.forEach((b,i)=>{const L=SD[i].LS,t=(L.fired?'Close ':'Open ')+(i?'right':'left');if(b.textContent!==t)b.textContent=t;b.setAttribute('aria-pressed',L.fired)});
+ const full=SD.every(d=>d.LS.imp===0&&d.LS.valve===0);if(refB.disabled!==full)refB.disabled=full};
 const refill=()=>{resetLS();gap=0;fill();setBtn()};
-const toggle=()=>{LS.fired=!LS.fired;setBtn()};
-fireB.addEventListener('click',toggle);refB.addEventListener('click',refill);
+const toggleOf=i=>{SD[i].LS.fired=!SD[i].LS.fired;setBtn()},toggle=()=>toggleOf(side);
+fireB.addEventListener('click',()=>toggleOf(0));fireR.addEventListener('click',()=>toggleOf(1));refB.addEventListener('click',refill);
+// which booster the cutaway shows; the other keeps running
+qa('[data-sd]').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.sd;if(i===side)return;show(i);gap=0;fill();qa('[data-sd]').forEach(q=>q.setAttribute('aria-pressed',q===b))}));
 // V works the valve from the keyboard while the Propulsion page is open
 document.addEventListener('keydown',e=>{if(window.DART_TAB!=='booster'||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target&&e.target.tagName;
- if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;if(e.key==='v'||e.key==='V'){e.preventDefault();toggle()}});
+ if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;if(e.key==='v'||e.key==='V'){e.preventDefault();toggle()}else if(e.key==='l'||e.key==='L'){e.preventDefault();toggleOf(0)}else if(e.key==='r'||e.key==='R'){e.preventDefault();toggleOf(1)}});
 const setStage=s=>{stage=s;qa('[data-st]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.st===s));qa('#bcap [data-c]').forEach(d=>d.hidden=d.dataset.c!==s)};
 // a view button frames its component, and frames it again if pressed again
 qa('[data-st]').forEach(b=>b.addEventListener('click',()=>{setStage(b.dataset.st);goTo(b.dataset.st)}));
@@ -441,7 +449,7 @@ const annotate=st=>{NOTES=[];const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,on
   note(shut?sp(735,15.5,'nozzle'):[740,0,13],['NOZZLE EXIT','M  '+num(ex.M,2),'p  '+num(ex.p/1e5,2)+' bar','T  '+num(ex.T-273.15)+' °C','u  '+num(ex.u)+' m/s'],90,44,null,'expands it to ambient');
   if(thr)note([736-L/2,60,0],['THRUST','F  '+num(st.Fb,1)+' N'],0,-18,C.blue)}
  else if(stage==='tank'){
-  note([150,24,0],['AIR  0.8 L','p  '+num(bar,1)+' bar','T  '+num(tC)+' °C','m  '+num(st.m*1000)+' g','ρ  '+num(st.m/(P.tankL/1000))+' kg/m³'],-30,-86,null,'the stored charge');
+  note([150,24,0],['AIR  '+num(P.tankL,1)+' L','p  '+num(bar,1)+' bar','T  '+num(tC)+' °C','m  '+num(st.m*1000)+' g','ρ  '+num(st.m/(P.tankL/1000))+' kg/m³'],-30,-86,null,'the stored charge');
   note([110,-29.7,54.4],['CARBON WRAP'],-40,40,null,'carries the pressure load');note([215,55,0],['ALUMINIUM LINER'],60,-40,null,'gas-tight inner shell');
   note([306,13.5,0],['NECK','ṁ  '+num(st.md*1000)+' g/s'],20,70,null,'tank outlet')}
  else if(stage==='reg'){
@@ -469,7 +477,7 @@ const legend=st=>{const F=FIELDS[field],bw=W<720?120:168,x0=W-bw-14,y0=12;cx.fon
  for(let i=0;i<NB;i++){cx.fillStyle=LUT[i];cx.fillRect(x0+bw*i/NB,y0+13,bw/NB+0.6,7)}
  cx.fillStyle=C.mut;cx.font='10px '+MONO;F.ticks.forEach((v,i)=>{const qx=x0+bw*F.tk(v);cx.fillRect(qx-.5,y0+20,1,3);if(bw<150&&i%2)return;const s=num(v),w=cx.measureText(s).width;cx.fillText(s,clamp(qx-w/2,x0,x0+bw-w),y0+33)});
  cx.font='500 11px '+MONO;cx.fillStyle=C.ink;cx.fillText('t  '+num(tL,2)+' s',14,y0+7);
- const vs=LS.fired&&LS.valve<1?'VALVE OPENING':!LS.fired&&LS.valve>0?'VALVE CLOSING':st.md>0?'FLOW  ·  1/5 SPEED':LS.fired?'TANK EMPTY':'VALVE CLOSED';
+ const vs=(side?'RIGHT':'LEFT')+'  ·  '+(LS.fired&&LS.valve<1?'VALVE OPENING':!LS.fired&&LS.valve>0?'VALVE CLOSING':st.md>0?'FLOW  ·  1/5 SPEED':LS.fired?'TANK EMPTY':'VALVE CLOSED');
  cx.fillStyle=st.md>0||LS.valve>0?C.blue:C.dim;cx.fillText(vs,14,y0+22);
  cx.fillStyle=C.dim;cx.fillText(openK<0.02?'ASSEMBLED  ·  ZOOM IN TO OPEN':'CUTAWAY  '+num(openK*100)+' %',14,y0+37);
  return[{x:x0-6,y:4,w:bw+14,h:42},{x:8,y:4,w:210,h:48}]};
@@ -530,7 +538,7 @@ const loop=now=>{requestAnimationFrame(loop);
  const wdt=Math.min(0.05,(now-last)/1000);last=now;
  if(window.DART_TAB!=='booster')return;const rs=size();if(!W)return;
  if(R&&rs&&!userMoved)goTo(stage,true);
- flowing=stepLS(wdt*speed);if(LH.length>40000)LH.splice(0,LH.length-40000);setBtn();
+ flowing=stepLS(wdt*speed);setBtn();
  const st=snap(),dts=flowing?wdt*speed:0;setSep(st);
  // regulator opening: closed against the seat until there is flow, then wider as tank pressure falls toward the set pressure
  const gT=st.md>0?7*st.valve*Math.min(1,P.regBar*1e5/st.Pt):0;gap+=(gT-gap)*Math.min(1,wdt*10);

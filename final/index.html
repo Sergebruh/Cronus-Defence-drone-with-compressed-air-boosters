@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Final</title>
 <link rel="icon" type="image/svg+xml" href="cronus-favicon.svg">
-<meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Cronus page: tap and the airframe lifts off its stand on the flight model, hovers, floats over onto its side and comes apart with every component labelled; tap again to rebuild it. Flight page: a 3D model of the airframe in 30 separate components that explodes into labelled parts when zoomed in, distances between the airframes drawn in the 3D view, a "View in AR" export of the full-size model as USDZ and glTF for the phone's own AR viewer, a flight simulation against a props-only and a solid-motor airframe with wind, temperature, elevation and battery wear, force vectors, streamlines, surface pressure and a flow section from an analytical potential-flow model. Propulsion page: an orbitable 3D cutaway of tank, regulator, ball valve, nozzle and jet with labelled parts, coloured from a quasi-one-dimensional gas model, with design values. Firmware page: the boost script dart_boost.lua running in the loop with the simulation. Race page: one flying lap of a 1.4 km gate course for all three airframes with a 3D replay, lap times, speed along the lap and a sweep of lap time against the boost point. Model page: methods, equations, limits and parameters. All values are simulated.">
+<meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Cronus page: tap and the airframe lifts off its stand on the flight model, hovers, floats over onto its side and comes apart with every component labelled; tap again to rebuild it. Flight page: a 3D model of the airframe in 32 separate components that explodes into labelled parts when zoomed in, distances between the airframes drawn in the 3D view, a "View in AR" export of the full-size model as USDZ and glTF for the phone's own AR viewer, a flight simulation against a props-only and a solid-motor airframe with wind, temperature, elevation and battery wear, force vectors, streamlines, surface pressure and a flow section from an analytical potential-flow model. Dual boosters: two independently controlled compressed-air boosters, Left, Right or Both, with intensity per side; one alone yaws the airframe, shown with thrust vectors, exhaust, centre of mass, heading and travel angles and the path before and after the command. Propulsion page: an orbitable 3D cutaway of either booster's tank, regulator, ball valve, nozzle and jet with labelled parts, coloured from a quasi-one-dimensional gas model, with design values. Firmware page: the boost script dart_boost.lua running in the loop with the simulation. Race page: one flying lap of a 1.4 km gate course for all three airframes with a 3D replay, lap times, speed along the lap and a sweep of lap time against the boost point. Model page: methods, equations, limits and parameters. All values are simulated.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -89,6 +89,14 @@ h4{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercas
 .cams .sg,.dock{background:var(--pane);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);box-shadow:inset 0 0 0 1px var(--hair)}
 .dock{bottom:18px;left:calc((100% - var(--pw))/2);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:7px;border-radius:15px;max-width:calc(100% - 16px)}
 .dock .sg{background:none;padding:0 0 0 4px}.dock .cap1{padding-left:10px}
+.bst{display:inline-flex;gap:4px}.bst .btn{background:rgba(61,149,255,.13);color:var(--blue2);box-shadow:inset 0 0 0 1px rgba(61,149,255,.42);font-weight:600;padding:0 13px}
+.bst .btn:hover:not(:disabled){background:rgba(61,149,255,.24)}.bst .btn[aria-pressed=true]{background:var(--blue);color:#021120;box-shadow:none}.bst .btn.held{background:#61a9ff;color:#021120}
+.br{display:grid;grid-template-columns:minmax(0,1fr) 64px 64px 30px;gap:6px;align-items:baseline;padding:4px 0;color:var(--mut);font-size:13px}
+.br b{font-weight:500;color:var(--ink);text-align:right;font-size:13.5px}.br i{font-style:normal;font-size:11px;color:var(--dim)}
+.br.bh b{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--dim)}.br b.on{color:var(--blue2)}
+.br.kk label{display:flex;flex-direction:column;align-items:stretch;gap:2px}.br.kk input{width:100%;margin:0}.br.kk output{font-size:12px;text-align:right;color:var(--ink)}
+.br.bars{padding:0 0 4px}.br.bars s{display:block;height:2px;border-radius:1px;background:var(--hair);text-decoration:none;overflow:hidden}.br.bars s span{display:block;height:100%;width:100%;background:var(--blue)}
+.bx{margin:6px 0 2px}#p-air .fwr{margin-bottom:2px}
 .layers{left:var(--pad);bottom:56px;width:172px;padding:12px 10px 10px}
 .layers h3{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);margin:0 6px 6px}
 .tg{display:flex;align-items:center;gap:9px;width:100%;height:27px;padding:0 6px;border:0;border-radius:7px;background:none;color:var(--dim);font-size:12.5px;font-weight:500;text-align:left;white-space:nowrap;cursor:pointer;transition:color .2s var(--e),background .2s var(--e)}
@@ -198,7 +206,7 @@ h4{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercas
 .pro{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:10px 44px;padding:6px var(--pad) 36px}
 @media(max-width:1000px){.pro{grid-template-columns:minmax(0,1fr)}}
 .pbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:12px}.pbar .e{margin-left:auto}.vb{display:flex;align-items:center;gap:6px}
-#bfire{min-width:112px}#bfire[aria-pressed="true"]{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--blue)}
+#bfire,#bfireR{min-width:104px}#bfire[aria-pressed="true"],#bfireR[aria-pressed="true"]{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--blue)}
 .stages{flex-wrap:wrap;max-width:100%}
 #bv{position:relative;height:clamp(420px,64vh,660px);background:radial-gradient(120% 95% at 50% 30%,#0c2c4b 0%,#05192d 50%,#020c16 100%);border-radius:14px;overflow:hidden}
 @media(max-width:700px){#bv{height:440px}}
@@ -292,7 +300,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="hr"><span>Time<b id="tim">0.0 s</b></span><span>Load<b id="gl">1.0 g</b></span></div>
 <div class="hr" id="airl" hidden><span>Airspeed<b id="asp">0 km/h</b></span><span><b id="wnd"></b></span></div>
 <div id="phase" class="st">On stand</div><div id="fwmsg" class="fwm" hidden></div></div>
-<div class="ov cams" role="group" aria-label="Camera"><div class="sg"><button data-cam="free" aria-pressed="true">Inspect</button><button data-cam="race">Formation</button><button data-cam="chase">Chase</button><button data-cam="side">Side</button></div><button id="arb" class="arb" aria-expanded="false" aria-controls="arp" hidden>View in AR</button></div>
+<div class="ov cams" role="group" aria-label="Camera"><div class="sg"><button data-cam="free" aria-pressed="true">Inspect</button><button data-cam="race">Formation</button><button data-cam="chase">Chase</button><button data-cam="side">Side</button><button data-cam="top">Above</button></div><button id="arb" class="arb" aria-expanded="false" aria-controls="arp" hidden>View in AR</button></div>
 <div class="ov glass" id="arp" role="dialog" aria-labelledby="art" hidden>
 <h3 id="art">View in your room</h3>
 <p>This page cannot open the camera, so the model opens in your phone’s own AR viewer, at full size: 630&nbsp;mm tall, standing on its tail legs.</p>
@@ -302,7 +310,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 </div>
 <div class="ov glass" id="pick" hidden></div>
 <div class="ov dock">
-<button id="go" class="btn pri">Launch</button><button id="fire" class="btn acc">Fire boost</button><button id="rs" class="btn txt">Reset</button>
+<button id="go" class="btn pri">Launch</button><div class="bst" role="group" aria-label="Boosters"><button id="bL" class="btn" aria-pressed="false" title="Left booster (key 1)">Left</button><button id="fire" class="btn" aria-pressed="false" title="Both boosters (key 2)">Both</button><button id="bR" class="btn" aria-pressed="false" title="Right booster (key 3)">Right</button></div><button id="rs" class="btn txt">Reset</button>
 <span class="cap1">Rate</span><div class="sg" role="group" aria-label="Simulation rate"><button data-ts="1" aria-pressed="true">1×</button><button data-ts="0.5">½×</button><button data-ts="0.2">⅕×</button></div>
 </div>
 <div class="ov" id="hk"><span>Grid 1 · 10 · 100 m &nbsp;·&nbsp; Vectors 10 N = 0.1 m</span></div>
@@ -318,6 +326,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <button class="tg" id="sec" aria-pressed="false">Flow section</button>
 <div id="seco" hidden><div class="sg" role="group" aria-label="Section plane"><button data-sec="long" aria-pressed="true">Along</button><button data-sec="cross">Across</button></div>
 <label id="secl" hidden>Station <output id="secv" for="secx">150 mm</output><input type="range" id="secx" min="-100" max="700" step="10" value="150" aria-label="Section station from the nose"></label></div>
+<button class="tg" id="trj" aria-pressed="true">Trajectories</button>
 <button class="tg" id="cgb" aria-pressed="true">Centre of gravity</button>
 <button class="tg" id="rv" aria-pressed="true">References</button>
 <button class="tg" id="sh" aria-pressed="false">X-ray</button>
@@ -327,9 +336,9 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 
 <aside class="glass panel" id="panel">
 <div class="ptabs" role="tablist" aria-label="Telemetry">
-<button role="tab" data-p="flight" aria-selected="true">Flight</button><button role="tab" data-p="aero" aria-selected="false">Aero</button><button role="tab" data-p="air" aria-selected="false">Air</button><button role="tab" data-p="power" aria-selected="false">Power</button><button role="tab" data-p="fw" aria-selected="false">Firmware</button><button role="tab" data-p="setup" aria-selected="false">Setup</button><button role="tab" data-p="part" aria-selected="false" hidden>Part</button>
+<button role="tab" data-p="air" aria-selected="true">Boosters</button><button role="tab" data-p="flight" aria-selected="false">Flight</button><button role="tab" data-p="aero" aria-selected="false">Aero</button><button role="tab" data-p="power" aria-selected="false">Power</button><button role="tab" data-p="fw" aria-selected="false">Firmware</button><button role="tab" data-p="setup" aria-selected="false">Setup</button><button role="tab" data-p="part" aria-selected="false" hidden>Part</button>
 </div>
-<div class="pp" id="p-flight">
+<div class="pp" id="p-flight" hidden>
 <h4>Forces</h4>
 <div class="r" id="r-g"><span>Weight</span><b id="v-g">0.0</b><i>N</i><s><span></span></s></div>
 <div class="r" id="r-d"><span>Drag</span><b id="v-d">0.0</b><i>N</i><s><span></span></s></div>
@@ -337,7 +346,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="r" id="r-l"><span>Wing lift</span><b id="v-l">0.0</b><i>N</i><s><span></span></s></div>
 <div class="r" id="r-t"><span>Prop thrust</span><b id="v-t">0.0</b><i>N</i><s><span></span></s></div>
 <div class="r" id="r-b"><span>Air boost</span><b id="v-b">0.0</b><i>N</i><s><span></span></s></div>
-<div class="r"><span>Mass</span><b id="v-m">1.89</b><i>kg</i></div>
+<div class="r"><span>Mass</span><b id="v-m">2.16</b><i>kg</i></div>
 <div class="r"><span>Forward acceleration</span><b id="v-a">0.0</b><i>m/s²</i></div>
 <h4>Attitude and balance</h4>
 <div class="r"><span>Pitch from vertical</span><b id="a-th">0.0</b><i>°</i></div>
@@ -369,33 +378,35 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="r"><span>Lift coefficient in use</span><b id="e-cl">0.00</b><i></i></div>
 <div class="r"><span>Bound circulation</span><b id="e-g">0.00</b><i>m²/s</i></div>
 </div>
-<div class="pp" id="p-air" hidden>
-<svg id="sch" viewBox="0 0 300 92" role="img" aria-label="Air path: tank, regulator, valve, nozzle, jet">
-<defs><clipPath id="tc"><rect x="6" y="34" width="80" height="32" rx="16"/></clipPath></defs>
-<rect id="tfill" x="6" y="34" width="80" height="32" fill="#3d95ff" opacity=".9" clip-path="url(#tc)"/>
-<rect class="w" x="6" y="34" width="80" height="32" rx="16"/>
-<text x="46" y="14" text-anchor="middle">TANK</text><text id="tlab" class="v" x="46" y="54" text-anchor="middle">310 bar</text><text id="tgas" x="46" y="86" text-anchor="middle">273 g</text>
-<path class="pipe" d="M86 50H118"/><path class="flow" id="f1" d="M86 50H118"/>
-<path class="w" d="M118 42L138 58V42L118 58Z"/><path class="w" d="M128 50V38M120 38a8 8 0 0 1 16 0Z"/>
-<circle class="w" cx="156" cy="31" r="7"/><path class="w" d="M156 38V50"/><line id="needle" x1="156" y1="31" x2="156" y2="25.5" stroke="#f4f7fb" stroke-width="1.5"/>
-<text x="128" y="14" text-anchor="middle">REGULATOR</text><text id="rset" x="128" y="86" text-anchor="middle">40 bar</text>
-<path class="pipe" d="M138 50H186"/><path class="flow" id="f2" d="M138 50H186"/>
-<path class="w" d="M186 42L206 58V42L186 58Z"/><path class="w" d="M196 42V38M190 28H202V38H190Z"/><line id="vh" x1="196" y1="44" x2="196" y2="56" stroke="#f4f7fb" stroke-width="2"/>
-<text x="196" y="14" text-anchor="middle">VALVE</text><text id="vst" x="196" y="86" text-anchor="middle">closed</text>
-<path class="pipe" d="M206 50H240"/><path class="flow" id="f3" d="M206 50H240"/>
-<path class="w" d="M240 40H246L256 47L276 39M240 60H246L256 53L276 61"/>
-<text x="258" y="14" text-anchor="middle">NOZZLE</text><text id="nthr" x="258" y="86" text-anchor="middle">Ø 3.50 mm</text>
-<path id="jet" d="M278 45L279 45V55L278 55Z" fill="#3d95ff" opacity="0"/>
-</svg>
-<div id="stg">
-<div class="r"><span>Tank pressure</span><b id="s1">310</b><i>bar</i><s><span id="tankb" style="width:100%;background:var(--blue)"></span></s></div>
-<div class="r"><span>Regulated pressure</span><b id="s2">0</b><i>bar</i></div>
-<div class="r"><span>Mass flow</span><b id="s3">0</b><i>g/s</i></div>
-<div class="r"><span>Exit velocity</span><b id="s4">0</b><i>m/s</i></div>
-<div class="r"><span>Thrust</span><b id="s5">0.0</b><i>N</i></div>
-<div class="r sub"><span>tank gas temperature</span><b id="s1b">20</b><i>°C</i></div>
-<div class="r sub"><span>impulse delivered</span><b id="s5b">0</b><i>N·s</i></div>
+<div class="pp" id="p-air">
+<div class="fwr"><span>Heading hold</span><div class="sg" role="group" aria-label="Heading hold"><button data-yh="1" aria-pressed="true">On</button><button data-yh="0" aria-pressed="false">Off</button></div></div>
+<div class="bx">
+<div class="br bh"><span></span><b>Left</b><b>Right</b><i></i></div>
+<div class="br"><span>Valve</span><b id="bvL">closed</b><b id="bvR">closed</b><i></i></div>
+<div class="br kk"><span>Intensity</span><label><input type="range" id="kL" min="10" max="100" step="5" value="100" aria-label="Left booster intensity"><output id="kLv">100</output></label><label><input type="range" id="kR" min="10" max="100" step="5" value="100" aria-label="Right booster intensity"><output id="kRv">100</output></label><i>%</i></div>
+<div class="br"><span>Tank pressure</span><b id="ptL">310</b><b id="ptR">310</b><i>bar</i></div>
+<div class="br"><span>Air left</span><b id="maL">137</b><b id="maR">137</b><i>g</i></div>
+<div class="br bars"><span></span><s><span id="baL"></span></s><s><span id="baR"></span></s><i></i></div>
+<div class="br"><span>Nozzle supply</span><b id="pnL">0</b><b id="pnR">0</b><i>bar</i></div>
+<div class="br"><span>Mass flow</span><b id="mdL">0</b><b id="mdR">0</b><i>g/s</i></div>
+<div class="br"><span>Thrust</span><b id="fbL">0.0</b><b id="fbR">0.0</b><i>N</i></div>
 </div>
+<h4>Response</h4>
+<div class="r"><span>Booster thrust, total</span><b id="y-f">0.0</b><i>N</i></div>
+<div class="r"><span>Forward acceleration</span><b id="y-ax">0.0</b><i>m/s²</i></div>
+<div class="r"><span>Sideways acceleration</span><b id="y-az">0.0</b><i>m/s²</i></div>
+<div class="r"><span>Heading</span><b id="y-psi">0.0</b><i>°</i></div>
+<div class="r"><span>Yaw rate</span><b id="y-r">0</b><i>°/s</i></div>
+<div class="r"><span>Direction of travel</span><b id="y-tr">0.0</b><i>°</i></div>
+<div class="r"><span>Sideslip</span><b id="y-b">0.0</b><i>°</i></div>
+<div class="r"><span>Sideways offset</span><b id="y-z">0.0</b><i>m</i></div>
+<h4>Yaw moments</h4>
+<div class="r"><span>From the boosters</span><b id="y-nb">0.00</b><i>N·m</i></div>
+<div class="r"><span>From the airframe</span><b id="y-na">0.00</b><i>N·m</i></div>
+<div class="r"><span>From the flight controller</span><b id="y-nc">0.00</b><i>N·m</i></div>
+<div class="r sub"><span>its limit, from the props</span><b id="y-nm">0.00</b><i>N·m</i></div>
+<div class="r"><span>Centre of gravity off centre</span><b id="y-zc">0.0</b><i>mm</i></div>
+<p class="note">Angles and moments are positive to the right. Heading and direction of travel are measured from the heading at launch.</p>
 </div>
 <div class="pp" id="p-power" hidden>
 <h4>Battery · 6S 1400 mAh</h4>
@@ -539,11 +550,11 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="pbar">
 <div class="sg stages" role="group" aria-label="View"><button data-st="all" aria-pressed="true">System</button><button data-st="tank">Tank</button><button data-st="reg">Regulator</button><button data-st="valve">Valve</button><button data-st="nozzle">Nozzle</button><button data-st="jet">Jet</button></div>
 <div class="f" role="group" aria-label="Contour field"><span>Field</span><div class="sg"><button data-fd="p" aria-pressed="true">Pressure</button><button data-fd="T">Temperature</button><button data-fd="M">Mach</button><button data-fd="u">Velocity</button></div></div>
-<div class="e vb"><button id="bref" class="btn txt" disabled>Refill</button><button id="bfire" class="btn acc" aria-pressed="false" title="Open or close the valve (V)">Open valve</button></div></div>
-<div id="bv"><canvas id="b3" role="img" aria-label="Three-dimensional cutaway of the tank, regulator, ball valve, nozzle and jet with labelled parts. Drag to orbit, scroll to zoom, select a part to frame it. The cut faces are coloured by the selected gas property."></canvas><canvas id="bc" aria-hidden="true"></canvas><p id="bnogl" hidden>The 3D view needs WebGL, which is turned off in this browser. The values, the curve below and the charts still run.</p></div>
+<div class="e vb"><div class="sg" role="group" aria-label="Booster shown"><button data-sd="0" aria-pressed="true">Left</button><button data-sd="1" aria-pressed="false">Right</button></div><button id="bref" class="btn txt" disabled>Refill</button><button id="bfire" class="btn acc" aria-pressed="false" title="Open or close the left valve (L, or V when shown)">Open left</button><button id="bfireR" class="btn acc" aria-pressed="false" title="Open or close the right valve (R, or V when shown)">Open right</button></div></div>
+<div id="bv"><canvas id="b3" role="img" aria-label="Three-dimensional cutaway of one booster: tank, regulator, ball valve, nozzle and jet with labelled parts. Drag to orbit, scroll to zoom, select a part to frame it. The cut faces are coloured by the selected gas property."></canvas><canvas id="bc" aria-hidden="true"></canvas><p id="bnogl" hidden>The 3D view needs WebGL, which is turned off in this browser. The values, the curve below and the charts still run.</p></div>
 <div class="cap" id="bcap">
-<div data-c="all"><p>The propulsion line, assembled. Zoom in and a quarter of each body lifts away to show the inside; zoom out and it closes again. The cut faces and the curve beneath show the selected property from the quasi-one-dimensional gas model; streaks are tracers carried at the local velocity. The valve opens and closes at any time and the flow follows it. Drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom, select a part to frame it.</p></div>
-<div data-c="tank" hidden><p>0.8 L composite bottle. The blow-down is polytropic with n = <b id="c-n">1.25</b>, so pressure and temperature fall together as mass leaves. Gas temperature now <b id="c-tt">20 °C</b>.</p></div>
+<div data-c="all"><p>One of the two boosters, left or right: each pod carries the same line with its own tank and valve, and both valves work from here whichever is shown. The line, assembled. Zoom in and a quarter of each body lifts away to show the inside; zoom out and it closes again. The cut faces and the curve beneath show the selected property from the quasi-one-dimensional gas model; streaks are tracers carried at the local velocity. The valve opens and closes at any time and the flow follows it. Drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom, select a part to frame it.</p></div>
+<div data-c="tank" hidden><p>0.4 L composite bottle, one per pod. The blow-down is polytropic with n = <b id="c-n">1.25</b>, so pressure and temperature fall together as mass leaves. Gas temperature now <b id="c-tt">20 °C</b>.</p></div>
 <div data-c="reg" hidden><p>Piston regulator. Outlet pressure on the piston balances the spring stack at <b id="c-reg">40 bar</b>; the seat gap widens as tank pressure falls and is fully open below the set pressure. Gap now <b id="c-gap">closed</b>.</p></div>
 <div data-c="valve" hidden><p>Full-bore ball valve, a quarter turn in <b id="c-vs">0.10 s</b>. Its bore matches the line, so the nozzle throat is the only restriction that sets the flow.</p></div>
 <div data-c="nozzle" hidden><p>Convergent-divergent nozzle, area ratio <b id="c-eps">4.47</b>, sized to reach ambient pressure at the exit from the set pressure. The throat chokes the flow at <b id="c-md">0 g/s</b>; the cone expands it from <b id="c-p0">40</b>&nbsp;bar to <b id="c-pe">1.01</b>&nbsp;bar at Mach&nbsp;<b id="c-me">3.05</b>, static temperature <b id="c-te">−171 °C</b>.</p></div>
@@ -559,7 +570,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="hd"><h4>Design values</h4><button id="p-base" class="btn txt" disabled>Baseline</button></div>
 <div class="pv"><label for="p-tank">Tank fill pressure</label><output id="o-tankBar" for="p-tank">310</output><i>bar</i><input type="range" id="p-tank" min="150" max="310" step="10" value="310"><small><span>150</span><span>310</span></small></div>
 <div class="pv"><label for="p-reg">Regulator set pressure</label><output id="o-regBar" for="p-reg">40</output><i>bar</i><input type="range" id="p-reg" min="20" max="60" step="2" value="40"><small><span>20</span><span>60</span></small></div>
-<div class="pv"><label for="p-thr">Throat diameter</label><output id="o-throatMm" for="p-thr">3.50</output><i>mm</i><input type="range" id="p-thr" min="2.5" max="4.5" step="0.25" value="3.5"><small><span>2.50</span><span>4.50</span></small></div>
+<div class="pv"><label for="p-thr">Throat diameter</label><output id="o-throatMm" for="p-thr">2.50</output><i>mm</i><input type="range" id="p-thr" min="1.75" max="3.25" step="0.25" value="2.5"><small><span>1.75</span><span>3.25</span></small></div>
 <h4>State</h4>
 <div class="r"><span>Time with the valve open</span><b id="d0">0.00</b><i>s</i></div>
 <div class="r"><span>Tank pressure</span><b id="d1">310.0</b><i>bar</i></div>
@@ -591,12 +602,14 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <h2>Method</h2>
 <h3>Data status</h3><p>Every value on these pages is computed. No airframe has been built or flown, and nothing here is test data or a validated result. Parameters marked estimate have not been measured; top speed could be 10 to 20&nbsp;% lower once they are.</p>
 <h3>Flight</h3><p>A point mass in the vertical plane, integrated with explicit Euler steps of 1 ms: weight, prop thrust that falls with airspeed, pack voltage and air density, drag against the moving air, wing lift with induced drag, and a controller that holds 25 m altitude and puts spare thrust forward. Force vectors in the view share one linear scale, 10 N to 0.1 m.</p>
-<h3>Air system</h3><p>Polytropic tank blow-down, a regulator that holds its set pressure until the tank falls below it, and choked flow through the throat. Thrust is mass flow times the velocity of an ideal expansion to ambient pressure, times a nozzle efficiency. In the propulsion cutaway the flow follows the nozzle area ratio until it reaches ambient pressure, and leaves the wall there.</p>
+<h3>Yaw and sideways motion</h3><p>Two more degrees of freedom sit on top of the vertical plane: heading ψ with its rate r, and sideways position and velocity. Heading has inertia (the component mass table about the yaw axis through the centre of mass, 0.045 to 0.047 kg·m² as the air goes). The two boosters sit 80 mm either side of the axis, so uneven thrust gives a yawing moment F<sub>L</sub>(d + z<sub>cg</sub>) − F<sub>R</sub>(d − z<sub>cg</sub>), where z<sub>cg</sub> is how far the centre of mass has moved toward the fuller tank. Once the nose is off the direction of travel the airframe slips sideways through the air at the angle β. Each 20 mm strip of fuselage and pod then makes a crossflow drag, the nose, the pod noses and the boattails add slender-body side forces, and the four fins add lift that stalls at 20°. Those forces turn the velocity toward the nose, so the path bends later and less than the heading: attitude, velocity and path are three separate states here. The flight controller holds the heading by running one side's rotors harder than the other's, which is a model of that control, limited to half the full rotor thrust on the 100 mm arm, and gives yaw priority over forward thrust. It can be switched off in the Boosters panel to see the airframe alone.</p>
+<h3>Air system</h3><p>Two identical boosters, each with its own 0.4 L tank, regulator, valve and nozzle, simulated separately, so one can run dry while the other is full. Intensity scales the pressure the regulator feeds to that nozzle, which a proportional regulator or a partly open valve could do; it is a simplification, as the real hardware drawn is an on/off ball valve. For each: polytropic tank blow-down, a regulator that holds its set pressure until the tank falls below it, and choked flow through the throat. Thrust is mass flow times the velocity of an ideal expansion to ambient pressure, times a nozzle efficiency. In the propulsion cutaway the flow follows the nozzle area ratio until it reaches ambient pressure, and leaves the wall there.</p>
 <h3>Flow around the airframe</h3><p>An analytical potential-flow model in the body frame. The fuselage is forty line sources on its axis, solved once by least squares so that no flow crosses the surface at 150 stations (residual under 3&nbsp;% of the free stream), plus a doublet in each cross-section for the crossflow. Each rotor is an actuator disc from momentum theory: a contracting slipstream inside, a sink outside. The wing is one horseshoe vortex whose circulation comes from the lift the flight model computes. Streamlines are paths through this field, integrated with the midpoint rule in 10 mm steps. Surface pressure is Bernoulli on the same field with the Prandtl–Glauert factor.</p>
-<h3>Attitude</h3><p>The flight model has no rotational inertia: pitch follows the controller at up to 2 rad/s. The pitching moment and the thrust split between rotor pairs are worked back from that motion with the pitch inertia of the component mass table, so they show what the motors would have to deliver, not a simulated rigid-body response.</p>
+<h3>Attitude</h3><p>Yaw is a rigid-body response, as above. Pitch is not: it follows the controller at up to 2 rad/s. The pitching moment and the thrust split between rotor pairs are worked back from that motion with the pitch inertia of the component mass table, so they show what the motors would have to deliver, not a simulated rigid-body response.</p>
 <h3>Battery</h3><p>Open-circuit voltage against state of charge, a pack resistance that rises as the pack empties and ages, and prop power from momentum theory. Below 3.0 V per cell under load, power is limited.</p>
 <h3>Race course</h3><p>A point mass on a fixed line through nine gates, 1.4 km round, stepped every 2 ms with the same props, battery, air system and drag as the flight model. To follow the curve against gravity the airframe needs a force across the line: the wing gives what it can, up to the lift coefficient the flight model uses, and the rest comes from tilting the thrust axis off the line, which takes thrust from the forward direction and adds broadside drag. Before each turn it brakes broadside to the air, as hard as a 6&nbsp;g load limit allows, to arrive at the highest speed it can hold there. The booster fires once, at a set distance. The fastest fire point comes from running the lap at 160 points and then every metre near the best. Every lap is a flying lap on a fresh pack, and all three cross the start gate at the speed the props-only airframe finishes its own lap with. Attitude changes are instant: there are no roll or pitch dynamics and no wind.</p>
-<h3>Reference airframes</h3><p>The same airframe without the air system, and one with a solid motor of 40 N for 2 s. Matched mass ballasts both to the Cronus take-off mass, so only the booster differs. Own mass flies them at about 1.0 kg and 1.1 kg.</p>
+<h3>Reference airframes</h3><p>The same airframe without the air system, and one with a solid motor of 40 N for 2 s on its axis. Matched mass ballasts both to the Cronus take-off mass, so only the booster differs. Own mass flies them at about 1.2 kg and 1.3 kg.</p>
+<h3>Paths ahead</h3><p>The two paths in the view are the flight model itself run forward 5 s from a copy of the current state: the dashed one from the moment of the last booster command, as if nothing had changed, and the solid one from now, refreshed five times a second. They are predictions of this model, not of a real airframe.</p>
 
 <h2>What each result is</h2>
 <div class="tw"><table id="btab"><thead><tr><th>Result</th><th>Kind</th><th>Basis</th></tr></thead><tbody>
@@ -605,6 +618,11 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <tr><td>Streamlines, flow section</td><td>Analytical model</td><td>Potential flow, integrated along each path</td></tr>
 <tr><td>Surface pressure</td><td>Analytical model</td><td>Bernoulli on the potential flow</td></tr>
 <tr><td>Rotor inflow and slipstream</td><td>Analytical model</td><td>Momentum theory, uniform over the disc</td></tr>
+<tr><td>Heading, sideslip, sideways drift</td><td>Numerical simulation</td><td>Yaw rigid-body equation and sideways force balance, 1 ms steps; side-force coefficients are estimates</td></tr>
+<tr><td>Each booster’s pressure, flow, thrust, air left</td><td>Numerical simulation</td><td>The gas model run separately for each side</td></tr>
+<tr><td>Projected paths</td><td>Numerical simulation</td><td>The flight model run 5 s ahead from a copy of the state</td></tr>
+<tr><td>Fin size and stall at 20°</td><td class="est">Estimate</td><td>Sized so one booster turns the airframe without spinning it; flat-plate lift slope, not tested</td></tr>
+<tr><td>Booster intensity</td><td class="est">Simplified</td><td>Scales the nozzle supply pressure; the drawn valve is on/off</td></tr>
 <tr><td>Moment and rotor thrust split</td><td>Derived</td><td>Moment balance on the commanded pitch</td></tr>
 <tr><td>Transition marker</td><td class="est">Estimate</td><td>Flat-plate correlation, Re<sub>x</sub> = 5 × 10⁵</td></tr>
 <tr><td>Rotor speed, tip Mach number</td><td class="est">Estimate</td><td>Thrust model with an assumed 7.5 in pitch</td></tr>
@@ -634,10 +652,13 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="eq"><span>Slipstream</span><code>u(s) = v<sub>i</sub> (1 + s / √(s² + R²))</code></div>
 <div class="eq"><span>Wing circulation</span><code>Γ = L / (ρ V b<sub>e</sub>) &nbsp; b<sub>e</sub> = π b / 4</code></div>
 <div class="eq"><span>Pressure coefficient</span><code>C<sub>p</sub> = (1 − (V<sub>t</sub>/V<sub>∞</sub>)²) / √(1 − M²)</code></div>
+<div class="eq"><span>Booster yaw moment</span><code>N<sub>b</sub> = F<sub>L</sub>(d + z<sub>cg</sub>) − F<sub>R</sub>(d − z<sub>cg</sub>) &nbsp; d = 0.080 m</code></div>
+<div class="eq"><span>Yaw</span><code>I<sub>z</sub> ṙ = N<sub>b</sub> + N<sub>aero</sub> + N<sub>fc</sub> &nbsp; ψ̇ = r</code></div>
+<div class="eq"><span>Side force</span><code>Y = −Σ ½ ρ C<sub>i</sub> u<sub>i</sub> V &nbsp; u<sub>i</sub> = V sin β + r x<sub>i</sub></code></div>
 <div class="eq"><span>Pitching moment</span><code>M = I<sub>yy</sub> θ̈ &nbsp; ΔT = M / (4 × 0.100 m)</code></div>
 
 <h2>Limits</h2>
-<p>The flow model has no viscosity. It cannot show boundary layers, separation on the tail cone, the wake, rotor swirl or blade-tip vortices, turbulence, or shock waves, and its surface pressure is not valid inside the rotor slipstreams. The drag the flight model uses is a drag-area estimate, not an integral of this pressure field. Crosswind, roll and pitch dynamics in turns, battery heating, real-gas cooling at the regulator and shock losses in the nozzle are not modelled either. The tank is taken to start at 20&nbsp;°C whatever the outside temperature.</p>
+<p>The flow model has no viscosity. It cannot show boundary layers, separation on the tail cone, the wake, rotor swirl or blade-tip vortices, turbulence, or shock waves, and its surface pressure is not valid inside the rotor slipstreams. The drag the flight model uses is a drag-area estimate, not an integral of this pressure field. Crosswind, roll dynamics, pitch inertia, the potential-flow layers at sideslip (they assume the air comes straight along the axis), plume interaction with the fins, battery heating, real-gas cooling at the regulator and shock losses in the nozzle are not modelled either. The tank is taken to start at 20&nbsp;°C whatever the outside temperature.</p>
 <h3>What higher fidelity would need</h3>
 <p>A viscous solution needs a Reynolds-averaged or scale-resolving solver such as OpenFOAM or SU2, a body-fitted mesh of roughly 5 to 20 million cells with the rotors as actuator lines or sliding meshes, and hours of workstation or cluster time for each operating point. It cannot run in a browser. Its results could be shown here as tabulated coefficients and imported field slices. Calling any of it accurate would then need wind-tunnel or flight measurements of this airframe, and none exist.</p>
 </section>

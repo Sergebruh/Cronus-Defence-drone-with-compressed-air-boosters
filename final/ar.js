@@ -32,7 +32,7 @@ const standing=()=>{
 
 // The USDZ is the same airframe, split into its pieces, with AR Quick Look behaviours (tap triggers only; Quick Look keeps
 // pinch for resizing and has no flick gesture). Tap the body: the pieces move apart, hold, and come back together.
-// Tap the tail cone, nozzle or legs: it lifts off, pitches over, fires the air jet and flies ahead, then reappears on its legs.
+// Tap the tail cone, a nozzle or the fins and legs: it lifts off, pitches over, fires the air jet and flies ahead, then reappears on its legs.
 const SCN='</Root/Scenes/Scene',CR=SCN+'/Cronus',LIFT=0.334,SPREAD=2; // pieces travel twice as far as on the page: at full size the page's spread is under 0.2 m
 const f6=v=>(Math.abs(v)<1e-9?0:+v.toFixed(6));
 const mat=(r0,r1,r2,t)=>`matrix4d xformOp:transform = ( (${r0.map(f6)}, 0), (${r1.map(f6)}, 0), (${r2.map(f6)}, 0), (${t.map(f6)}, 1) )\nuniform token[] xformOpOrder = ["xformOp:transform"]`;
@@ -80,8 +80,8 @@ const interactive=async()=>{
  for(const o of inst){const gs=[],mt=new T.Matrix4();for(let i=0;i<o.count;i++){o.getMatrixAt(i,mt);gs.push(o.geometry.clone().applyMatrix4(mt))}
   const me=new T.Mesh(T.BufferGeometryUtils.mergeBufferGeometries(gs),o.material);me.name='screws';o.parent.add(me);o.parent.remove(o)}
  // the air jet, shown only while it boosts
- const jet=new T.Mesh(new T.ConeGeometry(30,480,32,1,true).rotateZ(PI/2),new T.MeshStandardMaterial({color:0xa9cfff,emissive:0x4f9dff,emissiveIntensity:1,roughness:1,metalness:0,transparent:true,opacity:.42,side:T.DoubleSide}));
- jet.position.x=780;jet.name='jet';m.root.add(jet);
+ const jet=new T.Group(),jm=new T.MeshStandardMaterial({color:0xa9cfff,emissive:0x4f9dff,emissiveIntensity:1,roughness:1,metalness:0,transparent:true,opacity:.42,side:T.DoubleSide});
+ for(const z of[80,-80]){const c=new T.Mesh(new T.ConeGeometry(18,360,28,1,true).rotateZ(PI/2),jm);c.position.set(687,0,z);c.name='jet';jet.add(c)}jet.name='jets';m.root.add(jet);
  const att=new T.Group(),piv=new T.Group(),body=new T.Group();piv.scale.setScalar(0.001);piv.rotation.y=PI;body.position.x=-260;
  att.add(piv);piv.add(body);body.add(m.root);att.rotation.z=PI/2;
  const sc=new T.Scene();sc.add(att);sc.updateMatrixWorld(true);
@@ -91,12 +91,12 @@ const interactive=async()=>{
  // apart, the lowest pieces would sink through the floor: raise the whole spread so the lowest clears it by 3 cm
  {let lo=Infinity;const bb=new T.Box3();for(const r of items){bb.setFromObject(r.it);if(!bb.isEmpty())lo=Math.min(lo,bb.min.y+r.d.y)}
   const up=Math.max(0,-LIFT+0.03-lo);for(const r of items)r.d.y+=up}
- let lpath=null;const groupOf=o=>{if(lpath&&lpath.has(o))return lpath.get(o);if(o===jet)return['Cronus','Plume'];if(o.name==='screws')return['Cronus','Screws'];
+ let lpath=null;const groupOf=o=>{if(lpath&&lpath.has(o))return lpath.get(o);if(o===jet||o.parent===jet)return['Cronus','Plume'];if(o.name==='screws')return['Cronus','Screws'];
   for(let p=o;p;p=p.parent)if(idx.has(p))return['Cronus',idx.get(p).name];return['Cronus','Other']};
  // only pieces that are still their own prims (the instanced screws became one mesh)
  const used=new Set();sc.traverseVisible(o=>{if(o.isMesh&&o.material&&o.material.isMeshStandardMaterial)used.add(groupOf(o)[1])});
  for(let k=items.length-1;k>=0;k--)if(!used.has(items[k].name))items.splice(k,1);
- const tail=new Set(['tail','nozzle','legs']);
+ const tail=new Set(['tail','nozzleL','nozzleR','legs']);
  // name labels: one per component, beside its piece once apart, hidden until then; plates turn to face the viewer
  lpath=new Map();const labels=[],groups={'Cronus':null,'Cronus/Plume':{head:'token visibility = "invisible"'}},PH=0.03,PX=PH/96;
  const byIt=new Map(items.map(r=>[r.it,r]));let alt=1;
@@ -138,7 +138,7 @@ Full size, standing on its tail legs: about 630 mm tall.
 iPhone or iPad: open cronus.usdz (in Files, tap it). AR Quick Look places it on the floor.
   Tap the body: it comes apart into its pieces, each with its name, holds for 7 s and goes back together.
   (Quick Look passes single taps to a file, not double taps.)
-  Tap the tail cone or the legs: it lifts off, pitches over, fires the air jet and flies ahead.
+  Tap the tail cone, a nozzle or the fins: it lifts off, pitches over, fires the air jet and flies ahead.
   Pinch resizes it (that gesture belongs to Quick Look).
 Android: open cronus.glb in an AR viewer app that reads glTF (a still model, no taps).
 

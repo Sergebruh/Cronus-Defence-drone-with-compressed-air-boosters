@@ -58,8 +58,9 @@ let mode='idle',t=0,r=0,sel=null,userCam=false,W=0,H=0,dpr=1,last=performance.no
 const PARTOF={};for(const p of Mdl.PARTS)PARTOF[p.id]=p;
 const SYSN={pitot:'Air data',cam:'Vision',gnss:'Navigation',fc:'Flight control',pdb:'Power',batt:'Power',lead:'Power',wires:'Power',rx:'Radio link',
  nose:'Airframe',shell:'Airframe',tail:'Airframe',wing:'Airframe',chassis:'Airframe',ring:'Airframe',arms:'Airframe',fast:'Airframe',
- mount:'Lift propulsion',motor:'Lift propulsion',prop:'Lift propulsion',esc:'Lift propulsion',legs:'Landing gear',
- tank:'Air boost',cradle:'Air boost',reg:'Air boost',ptx:'Air boost',valve:'Air boost',servo:'Air boost',line:'Air boost',nozzle:'Air boost'};
+ mount:'Lift propulsion',motor:'Lift propulsion',prop:'Lift propulsion',esc:'Lift propulsion',legs:'Fins and landing gear',
+ podL:'Left booster',tankL:'Left booster',regL:'Left booster',valveL:'Left booster',nozzleL:'Left booster',
+ podR:'Right booster',tankR:'Right booster',regR:'Right booster',valveR:'Right booster',nozzleR:'Right booster'};
 
 let MODEL=null,render=()=>{},project=()=>null,bbox2=null,cam=null,ctl=null,resetCam=()=>{},apos=()=>null;
 const tags={},lines={},NS='http://www.w3.org/2000/svg';
@@ -147,7 +148,7 @@ const scripted=(wdt,z)=>{let lo=bmin,hi=bmax;
  const to=mode==='run'&&t>=TF&&t<TX+0.5?'lie':mode==='back'&&r>=RB1?'stand':null;
  if(to){const f=fbox()[to];apply(z);lo=ulo.copy(bmin).min(f[0]);hi=uhi.copy(bmax).max(f[1])}
  ctr.copy(lo).add(hi).multiplyScalar(0.5);const sx=(hi.x-lo.x)/2,sy=(hi.y-lo.y)/2,ex=z.e>0.05;
- const d=fitD(Math.max(sx,0.25)*(ex?1.22:1.3),Math.max(sy,0.2)*(ex?1.75:1.35));
+ const d=fitD(Math.max(sx,0.25)*(ex?1.22:1.3),Math.max(sy,0.2)*(ex?2.05:1.35));
  let az=28,el=9;
  if(mode==='run'){if(t>T1&&t<TF)az=28-40*ease((t-T1)/(TF-T1));if(t>=TF)az=-12+12*ease((t-TF)/(TL-TF));el=t<TF?9+5*ease((t-T1)/TC):14-4*ease((t-TL)/(TXE-TL))}
  if(mode==='apart'){el=10;az=0}
@@ -190,12 +191,15 @@ const layout=()=>{const vis=R&&(mode==='apart'||(mode==='run'&&t>TX+0.3)||(mode=
  while(bands.u.length>bands.d.length+3){bands.u.sort((p,q)=>q.a[1]-p.a[1]);bands.d.push(bands.u.shift())}
  while(bands.d.length>bands.u.length+3){bands.d.sort((p,q)=>p.a[1]-q.a[1]);bands.u.push(bands.d.shift())}
  for(const side of['u','d']){const B=bands[side];B.sort((p,q)=>p.a[0]-q.a[0]);const rows=[];
-  for(const q of B){const x0=clamp(q.a[0]-q.w/2,6,W-q.w-6);let k=0,x=x0;
+  // rows that fit on screen in this band; past them a label may slide any distance along a row
+  const kMax=Math.max(1,Math.floor(side==='u'?(by0-gap-(nw?92:62))/rowH:(H-4-by1-gap)/rowH));
+  for(const q of B){const x0=clamp(q.a[0]-q.w/2,6,W-q.w-6);let k=0,x=x0,done=false;
    // nearest row where it fits at its point or slid a little along the row
-   for(;k<14;k++){const row=rows[k]||(rows[k]=[]);let ok=false;
+   for(const slide of[nw?40:110,1e9]){for(k=0;k<(slide>1e8?kMax:Math.min(14,kMax));k++){const row=rows[k]||(rows[k]=[]);let ok=false;
     for(const c of[x0,...row.map(o=>o[1]+pad),...row.map(o=>o[0]-pad-q.w)].sort((p,q)=>Math.abs(p-x0)-Math.abs(q-x0))){
-     if(Math.abs(c-x0)>(nw?40:110)||c<6||c>W-q.w-6)continue;if(!row.some(o=>c<o[1]+pad&&c+q.w+pad>o[0])){x=c;ok=true;break}}
-    if(ok){row.push([x,x+q.w]);break}}
+     if(Math.abs(c-x0)>slide||c<6||c>W-q.w-6)continue;if(!row.some(o=>c<o[1]+pad&&c+q.w+pad>o[0])){x=c;ok=true;break}}
+    if(ok){row.push([x,x+q.w]);done=true;break}}if(done)break}
+   if(!done)k=Math.min(k,kMax-1);
    q.x=x;q.y=side==='u'?Math.max(nw?92:62,by0-gap-q.h-k*rowH):Math.min(H-q.h-4,by1+gap+k*rowH);q.side=side}}
  for(const q of show){q.b.style.visibility='visible';q.L.g.style.visibility='visible';q.b.style.transform=`translate(${Math.round(q.x)}px,${Math.round(q.y)}px)`;
   q.b.style.opacity=op;q.L.g.style.opacity=op*(sel&&sel!==q.c?0.35:1);q.b.classList.toggle('on',sel===q.c);

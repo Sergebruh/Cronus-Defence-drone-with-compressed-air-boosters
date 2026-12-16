@@ -6,14 +6,14 @@ const el=id=>document.getElementById(id),qa=s=>document.querySelectorAll(s);
 const Ph=window.DartPhys,P=Ph.P;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cv=el('bc'),bv=el('bv'),cx=cv.getContext('2d');
-const ga=1.4,Rg=287,PA=101325;
-const MONO='"IBM Plex Mono",ui-monospace,Menlo,monospace';
+const ga=1.4,Rg=287;let PA=P.pa;   // ambient pressure follows the field elevation set on the flight page
+const MONO='"Hanken Grotesk",system-ui,sans-serif';
 const num=(v,d=0)=>{const s=Math.abs(v).toFixed(d);return(v<0&&+s!==0?'−':'')+s};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 // ---------- model: blow-down history in 5 ms samples (valve opens at t = 0) and the flight it produces ----------
 const DT=0.005,T0=-0.3;let H=[],FL=[],TEND=0,MD0=0,X0=0,V0=0,PERF={};
-const build=()=>{H=[];FL=[];
+const build=()=>{H=[];FL=[];PA=P.pa;
  {const s={mair:Ph.mair0,valve:0,fired:false,imp:0};let t=T0,tail=0;
   for(let i=0;i<8000;i++){if(t>=0)s.fired=true;for(let k=0;k<5;k++)Ph.air(s,0.001);
    H.push({t,Pt:s.Pt,Tt:s.Tt,Pc:s.Pc,md:s.md,ve:s.ve,Fb:s.Fb,m:s.mair,valve:s.valve,imp:s.imp});
@@ -86,7 +86,7 @@ for(let i=0;i<NB;i++){const t=i/(NB-1);let c=STOPS[STOPS.length-1][1];
  for(let k=1;k<STOPS.length;k++)if(t<=STOPS[k][0]){const a=STOPS[k-1],b=STOPS[k],f=(t-a[0])/(b[0]-a[0]);c=a[1].map((q,j)=>Math.round(q+(b[1][j]-q)*f));break}
  LUT.push(`rgb(${c[0]},${c[1]},${c[2]})`)}
 const band=t=>clamp(Math.floor(t*NB),0,NB-1);
-const C={bg:'#061523',solid:'#0e2a45',hatch:'#255079',edge:'#7fa5ca',part:'#1a4470',pedge:'#d5e4f2',ink:'#f1f5f9',mut:'#93a7bb',dim:'#5f7890',line:'#1f4667',blue:'#2e8bff',dark:'#04101b'};
+const C={bg:'#04121f',solid:'#0e2a45',hatch:'#255079',edge:'#7fa5ca',part:'#1a4470',pedge:'#d5e4f2',ink:'#f4f7fb',mut:'#a6b6c7',dim:'#6d8298',line:'rgba(255,255,255,.13)',blue:'#3d95ff',dark:'#020c16'};
 
 // ---------- tracers ----------
 // Tank: points whose number follows the air mass. Passage: points carried at the local gas velocity, drawn as streaks.
@@ -172,7 +172,9 @@ baseB.addEventListener('click',()=>applyParams(Ph.BASE));
 // ---------- camera ----------
 // each view is centre x, centre y, width and height in drawing units; with the film, the view first dives into the nozzle, where the film opens
 const VIEWS={all:[490,-4,1110,200],tank:[150,0,340,170],reg:[386,0,156,120],valve:[512,-18,150,140],nozzle:[672,0,200,96],jet:[856,0,350,130]},VFILM=[694,0,104,46];
-const cam={x:490,y:-4,s:1};let W=0,Hh=0,HV=0,PH=0,dpr=1;
+// snap: the first frame after the page opens takes the view at once
+const cam={x:490,y:-4,s:1};let snap=true;
+let W=0,Hh=0,HV=0,PH=0,dpr=1;
 // called at the start of every frame as well: setting a canvas size clears it, so it must happen before the drawing, not after
 const size=()=>{const w=bv.clientWidth,h=bv.clientHeight,d=Math.min(devicePixelRatio||1,2);if(w===W&&h===Hh&&d===dpr)return;
  W=w;Hh=h;dpr=d;cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr)};
@@ -230,12 +232,12 @@ const contours=st=>{const F=FIELDS[field],ambC=LUT[band(F.t(AMB))];
   if(hi>0){cx.fillRect(x,-h,w,h-hi);cx.fillRect(x,hi,w,h-hi)}else cx.fillRect(x,-h,w,2*h)}
  cx.globalAlpha=1;return LUT[band(F.t(sample(512,st,so)))]};
 const tracers=(st,dts)=>{const F=FIELDS[field],lt=F.t(sample(100,st,so))>0.6,ps=clamp(0.9+0.25*cam.s,1.1,2.4);
- cx.fillStyle=lt?'rgba(4,16,27,.42)':'rgba(241,245,249,.45)';
+ cx.fillStyle=lt?'rgba(2,12,22,.42)':'rgba(241,245,249,.45)';
  for(let i=0;i<nT;i++)cx.fillRect(tx[i]-px(ps/2),ty[i]-px(ps/2),px(ps),px(ps));
  let dark=null;
  for(let i=0;i<nF;i++){const x=fx[i];if(x>486&&x<538&&st.valve<0.6)continue;
   sample(x,st,so);const h=flowH(x),hi=hinAt(x),e=fe[i],y=(e<0?-1:1)*(hi+Math.abs(e)*(h-hi)*0.92),d=F.t(so)>0.6;
-  if(d!==dark){cx.fillStyle=d?'rgba(4,16,27,.8)':'rgba(255,255,255,.85)';dark=d}
+  if(d!==dark){cx.fillStyle=d?'rgba(2,12,22,.8)':'rgba(255,255,255,.85)';dark=d}
   cx.globalAlpha=(x>740?Math.max(0,so.j):1)*clamp(so.u/90,0.28,1);
   const len=clamp(so.u*KU*dts,px(ps),70);cx.fillRect(x-len,y-px(ps/2),len,px(ps))}
  cx.globalAlpha=1};
@@ -247,11 +249,13 @@ const thrust=st=>{const k=st.Fb/Math.max(1,PERF.pk);if(k<0.08||stage!=='all')ret
 
 // ---------- annotations (screen space) ----------
 // a boxed note with a leader to a point on the drawing: first line is the station name, the rest are live values
+// translucent rounded plate behind a note, no outline
+const rbx=(x,y,w,h,r)=>{cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()};
 const note=(wx,wy,lines,dx,dy,col)=>{const ax=SX(wx),ay=SY(wy);cx.font='500 11px '+MONO;let tw=0;for(const l of lines)tw=Math.max(tw,cx.measureText(l).width);
  const bw=tw+14,bh=lines.length*14+8;let lx=clamp(ax+dx-bw/2,6,W-bw-6),ly=clamp(ay+dy-(dy<0?bh:0),6,HV-bh-4);
  const ex=clamp(ax,lx,lx+bw),ey=dy<0?ly+bh:ly;
  cx.strokeStyle='rgba(147,167,187,.7)';cx.lineWidth=1;cx.beginPath();cx.moveTo(ax,ay);cx.lineTo(ex,ey);cx.stroke();cx.fillStyle=C.ink;cx.fillRect(ax-1.5,ay-1.5,3,3);
- cx.fillStyle='rgba(4,16,27,.9)';cx.fillRect(lx,ly,bw,bh);cx.strokeStyle=C.line;cx.strokeRect(lx+.5,ly+.5,bw-1,bh-1);
+ cx.fillStyle='rgba(2,12,22,.62)';rbx(lx,ly,bw,bh,5);cx.fill();
  cx.textBaseline='middle';lines.forEach((l,i)=>{cx.fillStyle=i?C.ink:(col||C.mut);cx.fillText(l,lx+7,ly+11+i*14)})};
 const annotate=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,on=st.md>0,small=W<720;
  const th=sample(648,st,{}),ex=sample(740,st,{}),vt=st.valve>=1?'open':st.valve>0?num(st.valve*100)+' %':'closed',gp=gap<0.15?'closed':num(gap/7*100)+' %';
@@ -283,12 +287,12 @@ const annotate=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,on=st.md>0,
   note(740,-11.6,['EXIT','M  '+num(ex.M,2),'p  '+num(pe,2)+' bar'],30,-40)}};
 // colour scale, time and drawing note
 const legend=st=>{const F=FIELDS[field],bw=W<720?120:168,x0=W-bw-14,y0=12;cx.font='500 11px '+MONO;cx.textBaseline='alphabetic';
- cx.fillStyle='rgba(4,16,27,.9)';cx.fillRect(x0-8,y0-6,bw+16,46);
+ 
  cx.fillStyle=C.mut;cx.fillText(F.name.toUpperCase()+(F.unit?'  '+F.unit:''),x0,y0+7);
  for(let i=0;i<NB;i++){cx.fillStyle=LUT[i];cx.fillRect(x0+bw*i/NB,y0+13,bw/NB+0.6,7)}
- cx.strokeStyle=C.line;cx.lineWidth=1;cx.strokeRect(x0+.5,y0+13.5,bw-1,6);
+ 
  cx.fillStyle=C.mut;cx.font='10px '+MONO;F.ticks.forEach((v,i)=>{const qx=x0+bw*F.tk(v);cx.fillRect(qx-.5,y0+20,1,3);if(bw<150&&i%2)return;const s=num(v),w=cx.measureText(s).width;cx.fillText(s,clamp(qx-w/2,x0,x0+bw-w),y0+33)});
- cx.fillStyle='rgba(4,16,27,.9)';cx.fillRect(6,y0-6,118,40);cx.font='500 11px '+MONO;cx.fillStyle=C.ink;cx.fillText('t  '+num(Math.max(0,tD),2)+' s',14,y0+7);
+ cx.font='500 11px '+MONO;cx.fillStyle=C.ink;cx.fillText('t  '+num(Math.max(0,tD),2)+' s',14,y0+7);
  cx.fillStyle=C.dim;cx.fillText(st.md>0?'FLOW':tD>=TEND?'TANK EMPTY':'VALVE CLOSED',14,y0+22)};
 // the field along the flow path, on the same x axis as the section above it
 const STN=[[282,'tank outlet'],[347,'seat'],[512,'valve'],[648,'throat'],[740,'exit']];
@@ -322,8 +326,8 @@ const drawCharts=()=>{for(const[c,series,rng,nt]of charts){const w=c.clientWidth
  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);g.font='10px '+MONO;g.textBaseline='middle';
  const[y0,y1]=rng(),L=38,B=18,T=8,R=10,X=t=>L+(w-L-R)*Math.max(0,t)/TEND,Y=v=>T+(h-T-B)*(1-(v-y0)/(y1-y0));
  g.lineWidth=1;
- for(let i=0;i<=nt;i++){const v=y0+(y1-y0)*i/nt,y=Math.round(Y(v))+.5;g.strokeStyle=i?'#143049':'#1f4667';g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();g.fillStyle='#5f7890';const s=num(v);g.fillText(s,L-6-g.measureText(s).width,y)}
- g.textBaseline='alphabetic';const ts=TEND>6?2:1;for(let t=0;t<=TEND;t+=ts){const x=Math.round(X(t))+.5;g.fillStyle='#1f4667';g.fillRect(x-.5,h-B,1,4);g.fillStyle='#5f7890';g.fillText(t+' s',x-8,h-3)}
+ for(let i=0;i<=nt;i++){const v=y0+(y1-y0)*i/nt,y=Math.round(Y(v))+.5;g.strokeStyle=i?'rgba(255,255,255,.07)':'rgba(255,255,255,.13)';g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();g.fillStyle='#6d8298';const s=num(v);g.fillText(s,L-6-g.measureText(s).width,y)}
+ g.textBaseline='alphabetic';const ts=TEND>6?2:1;for(let t=0;t<=TEND;t+=ts){const x=Math.round(X(t))+.5;g.fillStyle='rgba(255,255,255,.13)';g.fillRect(x-.5,h-B,1,4);g.fillStyle='#6d8298';g.fillText(t+' s',x-8,h-3)}
  for(const[key,mul,col,off]of series){g.strokeStyle=col;g.lineWidth=1.5;g.lineJoin='round';g.beginPath();let pen=false;
   for(let i=0;i<H.length;i+=2){const p=H[i];if(p.t<0)continue;const y=Y(p[key]*mul+(off||0));pen?g.lineTo(X(p.t),y):g.moveTo(X(p.t),y);pen=true}g.stroke()}
  // cursor at the current time, with the value of each series
@@ -381,7 +385,7 @@ const loop=now=>{requestAnimationFrame(loop);
  const inF=stage==='flight';fly+=((inF?1:0)-fly)*(reduce?1:Math.min(1,wdt*2.6));if(fly<0.002&&!inF)fly=0;
  const fa=fly*fly*(3-2*fly),flm=fa>0&&clipOK;
  PH=Math.round(clamp(Hh*0.3,72,150));HV=Hh-PH*(1-fa);
- const V=inF?VFILM:VIEWS[stage],ts=Math.min(W/V[2],HV/V[3]),kc=reduce?1:Math.min(1,wdt*(inF||fly>0.05?2.6:5));
+ const V=inF?VFILM:VIEWS[stage],ts=Math.min(W/V[2],HV/V[3]),kc=reduce||snap?1:Math.min(1,wdt*(inF||fly>0.05?2.6:5));snap=false;
  cam.x+=(V[0]-cam.x)*kc;cam.y+=(V[1]-cam.y)*kc;cam.s*=Math.pow(ts/cam.s,kc);
  // draw
  toScreen();cx.fillStyle=C.bg;cx.fillRect(0,0,W,Hh);syncClip(flm,fa);
@@ -391,8 +395,10 @@ const loop=now=>{requestAnimationFrame(loop);
  if(frame++%3===0){readouts(st);drawCharts()}
 };
 build();setStage('all');fill();setBtn();showParams();perf();
-window.addEventListener('dart-tab',()=>{size();last=performance.now();loadClip();if(window.DART_TAB!=='booster'&&clipOK)clip.pause()});loadClip();
+// the atmosphere changed on the flight page: ambient pressure and density feed the blow-down and the flight it produces
+window.addEventListener('dart-env',()=>{build();if(stage==='flight')setStage('all');refill();perf()});
+window.addEventListener('dart-tab',()=>{snap=true;size();last=performance.now();loadClip();if(window.DART_TAB!=='booster'&&clipOK)clip.pause()});loadClip();
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&clipOK)clip.pause()});
-if(document.fonts&&document.fonts.load)document.fonts.load('500 11px "IBM Plex Mono"').catch(()=>{});
+if(document.fonts&&document.fonts.load)document.fonts.load('500 11px "Hanken Grotesk"').catch(()=>{});
 requestAnimationFrame(loop);
 }

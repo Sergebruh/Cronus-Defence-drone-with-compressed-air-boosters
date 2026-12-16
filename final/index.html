@@ -4,184 +4,250 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Final</title>
-<meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Flight tab: 3D flight simulation against a props-only and a solid-motor airframe, with wind, battery sag, force vectors, gap tracking and speed and voltage histories. Propulsion tab: section view of tank, regulator, ball valve, convergent-divergent nozzle and jet with pressure, temperature, Mach and velocity contours from a quasi-one-dimensional gas model, adjustable tank pressure, regulator set pressure and throat diameter, and a rendered film of the boost. Model tab: method, parameters and their basis. All values are simulated.">
+<meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Flight page: a 3D model of the airframe in 30 separate components that explodes into labelled parts when zoomed in, dimension lines drawn in the 3D view, a flight simulation against a props-only and a solid-motor airframe with wind, temperature, elevation and battery wear, force vectors, streamlines, surface pressure and a flow section from an analytical potential-flow model. Propulsion page: section view of tank, regulator, ball valve, nozzle and jet from a quasi-one-dimensional gas model, with design values and a rendered film of the boost. Model page: methods, equations, limits and parameters. All values are simulated.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
-/* One system for every tab: deep ocean blue surfaces, white ink, one blue accent, amber for limits only.
-   Panes share hairlines instead of sitting in separate cards. Sans for labels, mono for every number. */
-:root{color-scheme:dark;--bg:#04101b;--s1:#071827;--s2:#0a2034;--row:#0c2237;--line:#143049;--line2:#1f4667;--ink:#f1f5f9;--mut:#93a7bb;--dim:#5f7890;--blue:#2e8bff;--blue2:#8cc2ff;--warn:#f2a33a;
---sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+/* Deep ocean blue and white. One typeface, tabular figures for every number. Surfaces are told apart by depth and
+   translucency instead of borders: controls float over the 3D view, lists have no boxes, and amber marks limits and estimates only. */
+:root{color-scheme:dark;--bg:#020c16;--deep:#072c50;--pane:rgba(5,19,34,.66);--soft:rgba(255,255,255,.055);--soft2:rgba(255,255,255,.11);--hair:rgba(255,255,255,.075);
+--ink:#f4f7fb;--mut:#a6b6c7;--dim:#6d8298;--blue:#3d95ff;--blue2:#a9cfff;--warn:#f2a33a;
+--font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--e:cubic-bezier(.22,.7,.2,1);--pw:0px;--pad:clamp(14px,2.2vw,30px)}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
-h1,h2,h3,p{margin:0}
-/* shell */
-.bar{display:flex;flex-wrap:wrap;align-items:stretch;gap:0 20px;padding:0 max(2vw,14px);border-bottom:1px solid var(--line);background:var(--s1)}
-.id{display:flex;align-items:baseline;gap:12px;padding:15px 0 13px;margin-right:auto}
-.id h1{font:600 15px/1 var(--sans);letter-spacing:.16em}
-.id span{color:var(--mut);font-size:12px}
-.sim{align-self:center;font:500 10px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mut);border:1px solid var(--line2);padding:4px 7px;white-space:nowrap}
-.tabs{display:flex;overflow-x:auto}
-.tabs button{flex:none;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--mut);font:500 13px var(--sans);padding:0 16px;min-height:48px}
-.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--blue)}
-main{max-width:1600px;margin:0 auto;padding:14px max(2vw,14px) 32px}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/1.45 var(--font);font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p{margin:0}
+button,input,output{font:inherit;color:inherit}
+/* header */
+.top{position:relative;z-index:5;display:flex;align-items:center;gap:8px 28px;height:58px;padding:0 var(--pad)}
+.brand{display:flex;align-items:baseline;gap:14px;margin-right:auto;white-space:nowrap}
+.brand h1{font:600 15px/1 var(--font);letter-spacing:.34em}
+.brand span{color:var(--dim);font-size:12.5px;letter-spacing:.01em}
+.nav{position:relative;display:flex;gap:4px}
+.nav button{border:0;background:none;padding:0 14px;height:58px;color:var(--mut);font-weight:500;font-size:13.5px;letter-spacing:.02em;cursor:pointer;transition:color .2s var(--e)}
+.nav button:hover{color:var(--ink)}.nav button[aria-selected=true]{color:#fff}
+#ind{position:absolute;bottom:13px;left:0;height:1.5px;width:0;background:#fff;border-radius:1px;transition:transform .42s var(--e),width .42s var(--e)}
+.simtag{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
 .tab[hidden]{display:none}
 /* controls */
-button{font:500 12px/1 var(--sans);min-height:28px;padding:0 10px;border:1px solid var(--line2);background:var(--s2);color:var(--ink);border-radius:2px;cursor:pointer;white-space:nowrap}
-button:hover:not(:disabled){border-color:var(--blue2)}
-button[aria-pressed=true]{background:#123a66;border-color:var(--blue);color:#fff}
-button:disabled{opacity:.4;cursor:default}
-button:focus-visible,input:focus-visible{outline:2px solid var(--blue2);outline-offset:1px}
-.pri{background:var(--blue);border-color:var(--blue);color:#04101b;font-weight:600;padding:0 14px}
-.pri:hover:not(:disabled){background:var(--blue2);border-color:var(--blue2)}
-.sg{display:inline-flex}.sg button{flex:none;border-radius:0;margin-left:-1px}.sg button:first-child{margin-left:0}.sg button[aria-pressed=true]{position:relative;z-index:1}
-@media(pointer:coarse){button{min-height:40px}}
-.f{display:flex;align-items:center;gap:8px}
-.f>span{font:500 10px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
-input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:28px;width:150px;margin:0}
-input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--line2)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:16px;margin-top:-7px;border-radius:1px;border:0;background:var(--ink)}
-input[type=range]::-moz-range-track{height:2px;background:var(--line2)}
-input[type=range]::-moz-range-progress{height:2px;background:var(--blue)}
-input[type=range]::-moz-range-thumb{width:10px;height:16px;border-radius:1px;border:0;background:var(--ink)}
-@media(pointer:coarse){input[type=range]{height:40px}}
-output{font:500 12px var(--mono);white-space:nowrap}
-/* panes */
-.ws{display:grid;gap:1px;background:var(--line);border:1px solid var(--line)}
-.ws>*{background:var(--s1)}
-.fl{grid-template-columns:minmax(0,1fr) 312px}
-.c2{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
-@media(max-width:1000px){.fl,.c2{grid-template-columns:minmax(0,1fr)}}
-.ph{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;min-height:36px;padding:4px 12px;border-bottom:1px solid var(--line)}
-.ph h2{font:600 11px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
-.ph .e{margin-left:auto}
-.side .ph:not(:first-child){border-top:1px solid var(--line)}
-.tb{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
-/* rows of label, value, unit */
-.r{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 38px;align-items:baseline;gap:8px;padding:4px 12px;border-bottom:1px solid var(--row);color:var(--mut);font-size:13px}
-.r b{font:500 13px var(--mono);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
-.r i{font:400 11px var(--mono);color:var(--dim);font-style:normal}
-.r.sub{padding-left:24px;font-size:12px}.r.sub b{color:var(--mut);font-weight:400}
-.r s{position:absolute;left:12px;right:12px;bottom:-1px;height:2px;text-decoration:none}.r s span{display:block;height:2px;width:0;background:var(--ink)}
-.r.on b{color:var(--blue2)}
-.st{font:500 11px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ink);border:1px solid var(--line2);padding:4px 7px}
-.st.boost{border-color:var(--blue);color:var(--blue2)}.st.low{border-color:var(--warn);color:var(--warn)}
-/* flight viewport */
-.fl>section{display:flex;flex-direction:column}
-@media(max-width:700px){#flight .tb{order:2;border-bottom:0;border-top:1px solid var(--line)}#flight .race{order:3}#view{height:min(96vw,440px)}}
-#view{position:relative;flex:1 0 auto;height:clamp(380px,58vh,640px);background:#061523;overflow:hidden;touch-action:none}
-#view canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
-#nogl{position:absolute;inset:auto 14px 44px;color:var(--mut)}
-.hud{position:absolute;pointer-events:none}
-#hl{left:14px;top:12px;font:400 12px/1.5 var(--mono);color:var(--mut)}
-#hl #spd{font:500 clamp(36px,4.6vw,52px)/1 var(--mono);color:var(--ink);margin-bottom:6px}#spd small{font:500 13px var(--mono);color:var(--mut);margin-left:8px}
-#hl b{color:var(--ink);font-weight:500}
-#hk{left:8px;bottom:34px;font:400 10px/1 var(--mono);letter-spacing:.06em;color:var(--mut);background:#04101bd0;padding:4px 6px}
-#fl{position:absolute;inset:0;pointer-events:none}
-#fl span{position:absolute;left:0;top:0;font:500 11px/1 var(--mono);padding:3px 5px;background:#04101be0;border:1px solid var(--line2);white-space:nowrap;color:var(--ink)}
-#ruler{position:absolute;left:0;right:0;bottom:0;height:26px;background:#04101b;border-top:1px solid var(--line);pointer-events:none;overflow:hidden}
-#ruler span{position:absolute;bottom:0;left:0;height:26px;border-left:1px solid var(--mut);padding:9px 0 0 5px;font:400 11px/1 var(--mono);color:var(--mut)}
-#ruler span.h{height:7px;border-left-color:var(--dim);padding:0}
-#rk{position:absolute;left:50%;top:0;width:1px;height:26px;background:var(--blue)}
-#ruler i.rv{position:absolute;left:0;top:0;width:1px;height:26px;border:0;background:currentColor}
-/* gap to the leader: one rail per airframe */
-.race{display:grid;padding:6px 12px 8px;border-top:1px solid var(--line)}
-.rr{display:grid;grid-template-columns:104px minmax(0,1fr) 150px 84px;gap:14px;align-items:center;min-height:24px}
-.rr>span{font:500 12px var(--sans);color:var(--ink);white-space:nowrap}.rr>span::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;background:var(--c)}
-.rr em{font:400 12px var(--mono);font-style:normal;color:var(--mut);white-space:nowrap}
-.rr b{font:500 13px var(--mono);text-align:right;white-space:nowrap}
-.rail{position:relative;height:16px;margin:0 4px}
-.rail::before{content:"";position:absolute;left:-4px;right:-4px;top:8px;height:1px;background:var(--line2)}
-.rail u{position:absolute;right:-4px;top:7px;height:3px;background:var(--c);opacity:.5;width:0}
-.rail i{position:absolute;left:100%;top:3px;width:3px;height:11px;margin-left:-1px;background:var(--c)}
-.rsc{display:flex;justify-content:space-between;font:400 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
-.rr.sc{min-height:14px}.rr.sc>span::before{display:none}
-@media(max-width:620px){.rr{grid-template-columns:minmax(0,1fr) auto auto;gap:0 12px}.rr .rail{grid-column:1/-1;grid-row:2}.rr.sc>span{display:none}}
-/* charts and schematic */
-.c2>section{display:flex;flex-direction:column}
-.cw{position:relative;flex:1;min-height:212px;margin:10px 12px 4px}.cw canvas,.gc canvas{position:absolute;inset:0;width:100%;height:100%}
-.key{display:flex;flex-wrap:wrap;gap:4px 16px;padding:0 12px 10px;font:400 11px var(--mono);color:var(--mut)}.key i{display:inline-block;width:16px;height:2px;vertical-align:middle;margin-right:6px}
-.pk{display:flex;flex-wrap:wrap;gap:2px 16px;margin-left:auto;font:400 11px var(--mono);color:var(--mut)}.pk b{color:var(--ink);font-weight:500}
-#sch{display:block;width:100%;max-width:420px;height:auto;margin:0 auto;padding:6px 6px 4px;border-bottom:1px solid var(--row)}
-#sch text{font:500 10px var(--mono);fill:var(--mut);letter-spacing:.04em}#sch .v{fill:var(--ink)}
-#sch .w{stroke:#7fa5ca;stroke-width:1.2;fill:none}#sch .pipe{stroke:var(--line2);stroke-width:2;fill:none}
+.btn{height:34px;padding:0 15px;border:0;border-radius:9px;background:var(--soft2);color:var(--ink);font-weight:500;font-size:13px;white-space:nowrap;cursor:pointer;transition:background .18s var(--e),transform .12s var(--e),opacity .18s}
+.btn:hover:not(:disabled){background:rgba(255,255,255,.17)}.btn:active:not(:disabled){transform:scale(.97)}
+.btn:disabled{opacity:.38;cursor:default}
+.btn[aria-pressed=true]{background:rgba(61,149,255,.28);color:#fff}
+.btn.pri{background:var(--ink);color:#04121f;font-weight:600}.btn.pri:hover:not(:disabled){background:#fff}
+.btn.acc{background:var(--blue);color:#021120;font-weight:600}.btn.acc:hover:not(:disabled){background:#61a9ff}
+.btn.txt{background:none;color:var(--mut);padding:0 10px}.btn.txt:hover:not(:disabled){background:var(--soft);color:var(--ink)}
+:focus-visible{outline:2px solid var(--blue2);outline-offset:2px}
+.sg{display:inline-flex;padding:3px;border-radius:10px;background:var(--soft)}
+.sg button{border:0;background:none;height:28px;padding:0 11px;border-radius:7px;color:var(--mut);font-size:12.5px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .2s var(--e),color .2s var(--e)}
+.sg button:hover:not(:disabled){color:var(--ink)}.sg button[aria-pressed=true]{background:rgba(255,255,255,.15);color:#fff}
+.sg button:disabled{opacity:.38;cursor:default}
+@media(pointer:coarse){.sg button{height:34px}.btn{height:38px}}
+.f{display:flex;align-items:center;gap:9px}
+.cap1,.f>span{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:26px;width:100%;margin:0;cursor:pointer;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(90deg,var(--ink) var(--p),rgba(255,255,255,.16) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-6px;border-radius:50%;border:0;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.45);transition:transform .15s var(--e)}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.15)}
+input[type=range]::-moz-range-track{height:2px;background:rgba(255,255,255,.16)}
+input[type=range]::-moz-range-progress{height:2px;background:var(--ink)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;border:0;background:#fff}
+@media(pointer:coarse){input[type=range]{height:38px}}
+/* lists of label, value, unit */
+h4{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);margin:18px 0 6px}h4:first-child{margin-top:2px}
+.r{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 36px;align-items:baseline;gap:8px;padding:4px 0;color:var(--mut);font-size:13px}
+.r b{font-weight:500;color:var(--ink);text-align:right;font-size:13.5px}
+.r i{font-style:normal;font-size:11px;color:var(--dim)}
+.r.sub{padding-left:14px;font-size:12px}.r.sub b{color:var(--mut);font-weight:400;font-size:12.5px}
+.r s{position:absolute;left:0;right:0;bottom:0;height:1.5px;border-radius:1px;background:var(--hair);text-decoration:none;overflow:hidden}.r s span{display:block;height:100%;width:0;background:var(--ink);border-radius:1px}
+.r.on b{color:var(--blue2)}.r.est>span::after{content:" · estimate";color:var(--warn);font-size:11px}
+.note{font-size:12px;color:var(--dim);margin:0 0 4px}
+/* flight stage: the 3D view fills it and everything else floats on top */
+.stage{position:relative}
+#view{position:relative;height:max(560px,calc(100svh - 112px));background:#04121f;overflow:hidden;touch-action:none}
+#view canvas{position:absolute;inset:0;display:block;width:100%;height:100%;outline:0}
+#dims,#fl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#dims{overflow:hidden}
+#dims path{fill:none;stroke:#eaf2fb;stroke-width:1}
+#dims path.x{stroke:rgba(234,242,251,.5)}#dims path.a{fill:#eaf2fb;stroke:none}
+#dims text{font:500 11.5px var(--font);fill:#fff;paint-order:stroke;stroke:rgba(2,12,22,.86);stroke-width:4px;stroke-linejoin:round;font-variant-numeric:tabular-nums}
+#dims path.ld{stroke:rgba(234,242,251,.42)}#dims circle{fill:#eaf2fb}
+#fl span{position:absolute;left:0;top:0;font-size:11.5px;font-weight:500;line-height:1;padding:4px 7px 4px 8px;border-radius:5px;background:rgba(3,14,26,.72);white-space:nowrap;color:var(--ink)}
+#fl span::before{content:"";position:absolute;left:0;top:3px;bottom:3px;width:2px;border-radius:1px;background:var(--c,#fff)}
+#fl button{position:absolute;left:0;top:0;pointer-events:auto;border:0;background:none;padding:2px 4px;font-size:11.5px;font-weight:500;line-height:14px;color:var(--mut);white-space:nowrap;cursor:pointer;text-shadow:0 0 6px #020c16,0 0 2px #020c16;transition:color .15s}
+#fl button:hover,#fl button.on{color:#fff}#fl button.sel{color:var(--blue2)}
+.ov{position:absolute;z-index:2}
+.glass{background:var(--pane);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border-radius:14px;box-shadow:inset 0 0 0 1px var(--hair),0 18px 44px rgba(0,0,0,.28)}
+#hl{left:var(--pad);top:16px;pointer-events:none;color:var(--mut);font-size:12.5px;line-height:1.7}
+#spd{font:300 clamp(46px,5.2vw,68px)/1 var(--font);letter-spacing:-.02em;color:#fff;margin-bottom:8px}#spd small{font:500 13px var(--font);letter-spacing:.04em;color:var(--mut);margin-left:10px}
+#hl b{color:var(--ink);font-weight:500;margin-left:5px}.hr{display:flex;gap:18px}.hr[hidden]{display:none}
+.st{display:inline-block;margin-top:9px;font-size:11px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+.st::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--mut);margin-right:8px;vertical-align:1px;transition:background .25s}
+.st.boost{color:var(--blue2)}.st.boost::before{background:var(--blue)}.st.low{color:var(--warn)}.st.low::before{background:var(--warn)}
+.cams{top:16px;left:calc((100% - var(--pw))/2);transform:translateX(-50%)}
+.cams .sg,.dock{background:var(--pane);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);box-shadow:inset 0 0 0 1px var(--hair)}
+.dock{bottom:18px;left:calc((100% - var(--pw))/2);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:7px;border-radius:15px;max-width:calc(100% - 16px)}
+.dock .sg{background:none;padding:0 0 0 4px}.dock .cap1{padding-left:10px}
+.layers{left:var(--pad);bottom:56px;width:172px;padding:12px 10px 10px}
+.layers h3{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);margin:0 6px 6px}
+.tg{display:flex;align-items:center;gap:9px;width:100%;height:27px;padding:0 6px;border:0;border-radius:7px;background:none;color:var(--dim);font-size:12.5px;font-weight:500;text-align:left;white-space:nowrap;cursor:pointer;transition:color .2s var(--e),background .2s var(--e)}
+.tg::before{content:"";flex:none;width:14px;height:2px;border-radius:1px;background:currentColor;opacity:.35;transition:opacity .2s,background .2s}
+.tg:hover:not(:disabled){background:var(--soft);color:var(--mut)}.tg[aria-pressed=true]{color:var(--ink)}.tg[aria-pressed=true]::before{opacity:1;background:var(--blue)}
+.tg:disabled{opacity:.35;cursor:default}
+#seco{padding:2px 6px 6px 29px;font-size:11.5px;color:var(--dim)}#seco[hidden],#secl[hidden]{display:none}#seco .sg{margin-bottom:2px}#seco .sg button{height:24px;padding:0 9px;font-size:11.5px}
+#seco label{display:flex;flex-wrap:wrap;justify-content:space-between}#seco output{color:var(--ink)}
+#hk{left:var(--pad);bottom:16px;pointer-events:none;font-size:10.5px;letter-spacing:.06em;color:var(--dim);white-space:nowrap}
+#lg{display:flex;align-items:center;gap:6px;margin:9px 6px 2px;font-size:11px;color:var(--dim);white-space:nowrap}#lg[hidden]{display:none}#lg i{display:block;flex:1;min-width:40px;height:4px;border-radius:2px}#lg b{font-weight:500;color:var(--ink)}
+#pick{bottom:76px;left:calc((100% - var(--pw))/2);transform:translateX(-50%);padding:9px 14px;font-size:12.5px;color:var(--mut);white-space:nowrap;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}#pick[hidden]{display:none}#pick b{color:#fff;font-weight:600;margin-right:8px}
+#nogl{position:absolute;left:var(--pad);right:var(--pad);top:46%;color:var(--mut);max-width:60ch}
+.panel{display:flex;flex-direction:column;padding:8px 0 0;overflow:hidden}
+.ptabs{display:flex;gap:2px;padding:0 8px 6px;overflow-x:auto;scrollbar-width:none}.ptabs::-webkit-scrollbar{display:none}
+.ptabs button{flex:none;border:0;background:none;height:30px;padding:0 9px;border-radius:8px;color:var(--dim);font-size:12.5px;font-weight:500;cursor:pointer;transition:color .2s,background .2s}
+.ptabs button:hover{color:var(--ink)}.ptabs button[aria-selected=true]{color:#fff;background:var(--soft2)}.ptabs button[hidden]{display:none}
+.pp{flex:1;overflow:auto;padding:8px 18px 18px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.14) transparent;animation:rise .32s var(--e)}.pp[hidden]{display:none}
+@keyframes rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.ctl{padding:5px 0 2px;color:var(--mut);font-size:13px}.ctl>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.ctl output{color:var(--ink);font-weight:500}
+#pt-name{font-size:17px;font-weight:500;color:#fff;margin:2px 0 2px}#pt-fn{color:var(--mut);font-size:13px;margin:10px 0 14px}
+@media(min-width:1001px){
+ .stage{--pw:336px}
+ .panel{position:absolute;z-index:3;top:16px;right:var(--pad);bottom:18px;width:308px}
+}
+@media(max-width:1000px){
+ #view{height:max(430px,min(74svh,640px))}
+ .panel{margin:10px var(--pad) 0;max-height:none}.pp{overflow:visible}
+ .layers{position:static;width:auto;display:flex;gap:2px;overflow-x:auto;margin:10px var(--pad) 0;padding:6px;scrollbar-width:none}.layers::-webkit-scrollbar{display:none}
+ .layers h3{display:none}#lg{flex:none;margin:0 8px;width:150px}.tg{width:auto;flex:none;padding:0 10px 0 8px;height:32px}#seco{flex:none;display:flex;align-items:center;gap:8px;padding:0 6px}#seco label{flex-wrap:nowrap;gap:6px;align-items:center}#seco input{width:110px}
+ #hk{bottom:66px}
+}
+@media(max-width:620px){
+ .brand span,.simtag{display:none}.top{gap:6px}.nav button{padding:0 9px}
+ #hl{top:58px;font-size:11.5px}#spd{font-size:40px;margin-bottom:4px}
+ .cams{left:50%;top:10px;max-width:calc(100% - 12px)}.cams .sg button{padding:0 9px}
+ .dock{bottom:10px;gap:5px;padding:5px}.dock .btn{padding:0 10px;font-size:12.5px}.dock .cap1{display:none}.dock .sg button{padding:0 7px}
+ #fl button{font-size:10px;max-width:36vw;overflow:hidden;text-overflow:ellipsis}
+ #hk{left:10px;bottom:60px;gap:10px}#hk>span:first-child{display:none}#pick{bottom:62px}
+}
+/* charts under the stage */
+.strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 44px;padding:18px var(--pad) 34px}
+@media(max-width:1000px){.strip{grid-template-columns:minmax(0,1fr)}}
+.ch{display:flex;flex-direction:column}
+.chh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:6px}
+.chh h2,.doc h2{font-size:15px;font-weight:500;letter-spacing:.01em;color:#fff}
+.pk{display:flex;flex-wrap:wrap;gap:2px 14px;margin-left:auto;font-size:12px;color:var(--dim)}.pk b{color:var(--ink);font-weight:500}
+.cw{position:relative;height:214px}.cw canvas,.gc canvas{position:absolute;inset:0;width:100%;height:100%}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px;font-size:12px;color:var(--mut)}.key i{display:inline-block;width:16px;height:2px;border-radius:1px;vertical-align:middle;margin-right:7px}
+/* air schematic */
+#sch{display:block;width:100%;height:auto;margin:0 0 6px}
+#sch text{font:500 10px var(--font);fill:var(--dim);letter-spacing:.06em}#sch .v{fill:var(--ink)}
+#sch .w{stroke:#8fb4d8;stroke-width:1.1;fill:none}#sch .pipe{stroke:rgba(255,255,255,.2);stroke-width:1.6;fill:none}
 .flow{stroke:var(--blue);stroke-width:2;stroke-dasharray:3 9;fill:none;opacity:0}
-/* propulsion view */
-#bv{position:relative;height:clamp(340px,50vh,470px);background:#061523;touch-action:pan-y;transition:height .8s cubic-bezier(.4,0,.2,1)}
+/* propulsion */
+.pro{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:10px 44px;padding:6px var(--pad) 36px}
+@media(max-width:1000px){.pro{grid-template-columns:minmax(0,1fr)}}
+.pbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:12px}.pbar .e{margin-left:auto}
+.stages{flex-wrap:wrap;max-width:100%}
+#bv{position:relative;height:clamp(340px,50vh,470px);background:#04121f;border-radius:14px;overflow:hidden;touch-action:pan-y;transition:height .8s cubic-bezier(.4,0,.2,1)}
 @media(max-width:700px){#bv{height:320px}}
 @media(prefers-reduced-motion:reduce){#bv{transition:none}}
 #bc{display:block;width:100%;height:100%}
 #bclip{position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
-.stages{flex-wrap:wrap;max-width:100%;padding-top:1px}.stages button{margin-top:-1px}
-.cap{padding:9px 12px 10px;border-top:1px solid var(--line);color:var(--mut);font-size:13px;min-height:58px}.cap p{max-width:96ch}.cap b{color:var(--ink);font:500 13px var(--mono)}.cap [hidden]{display:none}
-.g3{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
-.g3>div{display:flex;flex-direction:column;background:var(--s1);padding:8px 12px 6px}
-.gc{position:relative;flex:1;min-height:132px}
-.g3 h3{font:600 11px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:2px 0 6px}.g3 h3 span{color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0;margin-left:6px}
+.cap{padding:14px 2px 6px;color:var(--mut);font-size:13.5px;min-height:62px}.cap p{max-width:96ch}.cap b{color:var(--ink);font-weight:500}.cap [hidden]{display:none}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 34px;margin-top:10px}
+.g3>div{display:flex;flex-direction:column}
+.gc{position:relative;height:150px}
+.g3 h3{font-size:13px;font-weight:500;color:#fff;margin:0 0 6px}.g3 h3 span{color:var(--dim);font-weight:400;font-size:12px;margin-left:8px}
 @media(max-width:760px){.g3{grid-template-columns:minmax(0,1fr)}}
-.pv{display:grid;grid-template-columns:minmax(0,1fr) auto 38px;align-items:center;gap:0 8px;padding:6px 12px 2px;border-bottom:1px solid var(--row);color:var(--mut);font-size:13px}
-.pv output{color:var(--ink);font-size:13px;text-align:right}.pv i{font:400 11px var(--mono);color:var(--dim);font-style:normal}
-.pv input{grid-column:1/-1;width:100%}
-.pv small{grid-column:1/-1;display:flex;justify-content:space-between;font:400 10px var(--mono);color:var(--dim);margin:-6px 0 4px}
+.pv{display:grid;grid-template-columns:minmax(0,1fr) auto 36px;align-items:baseline;gap:0 8px;padding:5px 0 0;color:var(--mut);font-size:13px}
+.pv output{color:var(--ink);font-weight:500;font-size:13.5px;text-align:right}.pv i{font-size:11px;color:var(--dim);font-style:normal}
+.pv input{grid-column:1/-1}
+.pv small{grid-column:1/-1;display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);margin:-5px 0 3px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8px}.hd h4{margin:8px 0 6px}
 /* model */
-.md{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
-@media(max-width:1000px){.md{grid-template-columns:minmax(0,1fr)}}
-.eq{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:baseline;padding:6px 12px;border-bottom:1px solid var(--row);font-size:13px;color:var(--mut)}.eq code{font:400 12.5px var(--mono);color:var(--ink)}.eq sub,.eq sup{font-size:.75em;line-height:0}
-@media(max-width:520px){.eq{grid-template-columns:minmax(0,1fr);gap:2px}}
-.tx{padding:4px 12px 12px}.tx h3{font:600 13px var(--sans);margin:12px 0 3px}.tx p{color:var(--mut);font-size:13px;max-width:72ch}
+.doc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 56px;padding:10px var(--pad) 44px;max-width:1500px;margin:0 auto}
+@media(max-width:1000px){.doc{grid-template-columns:minmax(0,1fr)}}
+.doc h2{margin:26px 0 10px}.doc section>h2:first-child{margin-top:6px}
+.doc h3{font-size:13px;font-weight:600;color:var(--ink);margin:14px 0 3px}.doc p{color:var(--mut);font-size:13.5px;max-width:74ch}
+.eq{display:grid;grid-template-columns:168px minmax(0,1fr);gap:14px;align-items:baseline;padding:6px 0;font-size:13px;color:var(--mut)}
+.eq code{font:400 13.5px var(--font);color:var(--ink);letter-spacing:.01em}.eq sub,.eq sup{font-size:.74em;line-height:0}
+@media(max-width:520px){.eq{grid-template-columns:minmax(0,1fr);gap:1px}}
 table{border-collapse:collapse;width:100%;font-size:13px}
-th{font:600 10px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}
-td{padding:5px 12px;border-bottom:1px solid var(--row);color:var(--mut)}
-td:nth-child(2){font:500 13px var(--mono);color:var(--ink);text-align:right;white-space:nowrap}th:nth-child(2){text-align:right}
-td:nth-child(3){font:400 11px var(--mono);color:var(--dim)}
-td:nth-child(4){font:400 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}td.est{color:var(--warn)}
-tr.grp td{font:600 10px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);padding:14px 12px 6px;border-bottom-color:var(--line)}
+th{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);text-align:left;padding:6px 12px 8px 0}
+td{padding:5px 12px 5px 0;color:var(--mut);vertical-align:baseline}
+tbody tr{box-shadow:inset 0 1px 0 var(--hair)}
+#ptab td:nth-child(2){font-weight:500;color:var(--ink);text-align:right;white-space:nowrap}#ptab th:nth-child(2){text-align:right}
+#ptab td:nth-child(3){font-size:11.5px;color:var(--dim)}
+#ptab td:nth-child(4),#btab td:nth-child(2){font-size:11px;text-transform:uppercase;letter-spacing:.08em;white-space:nowrap;color:var(--mut)}td.est{color:var(--warn)!important}
+tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);padding:20px 0 7px}
+#btab td:first-child{color:var(--ink)}
 .tw{overflow-x:auto}
+/* page change: fade to deep ocean blue, the page name, then the page */
+#veil{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:var(--deep);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .38s var(--e),visibility 0s .38s}
+#veil.in{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .24s cubic-bezier(.4,0,.6,1),visibility 0s}
+#veilt{font:300 clamp(28px,4.6vw,54px)/1 var(--font);letter-spacing:.34em;margin-right:-.34em;text-transform:uppercase;color:#fff;opacity:0;transform:translateY(-8px);transition:opacity .3s var(--e),transform .38s var(--e)}
+#veil.in #veilt{opacity:1;transform:none;transition:opacity .32s .06s var(--e),transform .5s .04s var(--e)}
+#veil.pre #veilt{transform:translateY(10px);transition:none}
+#veil.boot{transition:none}
+@media(prefers-reduced-motion:reduce){
+ #veil,#veil.in{transition:opacity .14s linear,visibility 0s}#veilt,#veil.in #veilt,#veil.pre #veilt{transform:none;transition:opacity .14s linear}
+ .pp{animation:none}#ind,.btn,.sg button,.tg{transition:none}
+}
 </style>
 </head>
 <body>
-<header class="bar">
-<div class="id"><h1>CRONUS</h1><span>Air-boosted UAV · flight and propulsion simulation</span></div>
-<span class="sim">Simulated data</span>
-<div class="tabs" role="tablist" aria-label="Views">
+<header class="top">
+<div class="brand"><h1>CRONUS</h1><span>Air-boosted UAV · flight and propulsion simulation</span></div>
+<nav class="nav" role="tablist" aria-label="Pages">
 <button role="tab" data-tab="flight" aria-selected="true">Flight</button>
 <button role="tab" data-tab="booster" aria-selected="false">Propulsion</button>
 <button role="tab" data-tab="model" aria-selected="false">Model</button>
-</div>
+<i id="ind" aria-hidden="true"></i>
+</nav>
+<span class="simtag">Simulated data</span>
 </header>
 <main>
 
 <div class="tab" id="flight">
-<div class="ws fl">
-<section>
-<div class="ph"><h2>Flight</h2><span id="phase" class="st">On the stand</span>
-<div class="f e" role="group" aria-label="Camera"><span>Camera</span><div class="sg"><button data-cam="race" aria-pressed="true">Formation</button><button data-cam="chase">Chase</button><button data-cam="side">Side</button><button data-cam="free">Orbit</button></div></div></div>
-<div class="tb">
-<div class="f"><button id="go" class="pri">Launch</button><button id="fire" class="pri">Fire boost</button><button id="rs">Reset</button></div>
-<div class="f" role="group" aria-label="Simulation rate"><span>Rate</span><div class="sg"><button data-ts="1" aria-pressed="true">1×</button><button data-ts="0.5">½×</button><button data-ts="0.2">⅕×</button></div></div>
-<div class="f"><span><label for="wind">Wind</label></span><input type="range" id="wind" min="-60" max="60" step="5" value="0"><output id="windo" for="wind">Calm</output><button id="gust" aria-pressed="false">Gusts</button></div>
-<div class="f" role="group" aria-label="Battery wear"><span>Battery</span><div class="sg"><button data-age="0" aria-pressed="true">New</button><button data-age="1">100 flights</button><button data-age="2">300 flights</button></div></div>
-<div class="f" role="group" aria-label="Reference airframe mass"><span>Reference mass</span><div class="sg"><button data-rw="1" aria-pressed="true">Matched</button><button data-rw="0">Own</button></div></div>
-<div class="f" role="group" aria-label="Show"><span>Show</span><div class="sg"><button id="rv" aria-pressed="true">References</button><button id="fa" aria-pressed="true">Forces</button><button id="sh" aria-pressed="true">X-ray</button></div></div>
+<div class="stage" id="stage">
+<div id="view">
+<canvas id="cv" tabindex="0" role="img" aria-label="3D model of Cronus on a test range with two reference airframes. Drag to rotate, scroll or pinch to zoom, right-drag to pan. Zooming in separates the airframe into labelled components."></canvas>
+<svg id="dims" aria-hidden="true"></svg>
+<div id="fl"></div>
+<div class="ov" id="hl"><div id="spd">0<small>km/h</small></div>
+<div class="hr"><span>Altitude<b id="alt">0.0 m</b></span><span>Range<b id="dist">0 m</b></span></div>
+<div class="hr"><span>Time<b id="tim">0.0 s</b></span><span>Load<b id="gl">1.0 g</b></span></div>
+<div class="hr" id="airl" hidden><span>Airspeed<b id="asp">0 km/h</b></span><span><b id="wnd"></b></span></div>
+<div id="phase" class="st">On stand</div></div>
+<div class="ov cams" role="group" aria-label="Camera"><div class="sg"><button data-cam="free" aria-pressed="true">Inspect</button><button data-cam="race">Formation</button><button data-cam="chase">Chase</button><button data-cam="side">Side</button></div></div>
+<div class="ov glass" id="pick" hidden></div>
+<div class="ov dock">
+<button id="go" class="btn pri">Launch</button><button id="fire" class="btn acc">Fire boost</button><button id="rs" class="btn txt">Reset</button>
+<span class="cap1">Rate</span><div class="sg" role="group" aria-label="Simulation rate"><button data-ts="1" aria-pressed="true">1×</button><button data-ts="0.5">½×</button><button data-ts="0.2">⅕×</button></div>
 </div>
-<div id="view" role="img" aria-label="3D view of Cronus and two reference airframes over a test range, with force vectors and live speed.">
-<canvas id="cv"></canvas><div id="fl"></div><div id="ruler" aria-hidden="true"><i id="rk"></i></div>
-<div class="hud" id="hl"><div id="spd">0<small>km/h</small></div>
-<div>ALT <b id="alt">0 m</b>  DIST <b id="dist">0 m</b></div>
-<div>T+ <b id="tim">0.0 s</b>  LOAD <b id="gl">1.0 g</b></div>
-<div id="airl" hidden>TAS <b id="asp">0 km/h</b>  <b id="wnd"></b></div></div>
-<div class="hud" id="hk">GRID 1 · 10 · 100 m &nbsp; VECTORS 10 N = 0.1 m</div>
-<p id="nogl" hidden>The 3D view needs WebGL, which is turned off in this browser. Forces, battery, air system and histories still run.</p>
+<div class="ov" id="hk"><span>Grid 1 · 10 · 100 m &nbsp;·&nbsp; Vectors 10 N = 0.1 m</span></div>
+<p id="nogl" hidden>The 3D view needs WebGL, which is turned off in this browser. The flight simulation, telemetry and histories still run.</p>
 </div>
-<div class="race" id="race" role="group" aria-label="Gap to the leading airframe">
-<div class="rr" style="--c:#2e8bff"><span>Cronus</span><div class="rail"><u id="rf0"></u><i id="rt0"></i></div><em id="rc0g">Air boost, 1.89 kg</em><b id="rc0v">0 km/h</b></div>
-<div class="rr" style="--c:#7f93a8"><span>Props only</span><div class="rail"><u id="rf1"></u><i id="rt1"></i></div><em id="rc1g">No booster, 1.89 kg</em><b id="rc1v">0 km/h</b></div>
-<div class="rr" style="--c:#d7e2ec"><span>Solid motor</span><div class="rail"><u id="rf2"></u><i id="rt2"></i></div><em id="rc2g">Rocket motor, 1.89 kg</em><b id="rc2v">0 km/h</b></div>
-<div class="rr sc"><span></span><div class="rsc"><span id="rsl">50 m back</span><span>Leader</span></div></div>
+
+<div class="ov glass layers" id="layers" role="group" aria-label="Layers">
+<h3>Layers</h3>
+<button class="tg" id="dm" aria-pressed="true">Dimensions</button>
+<button class="tg" id="fa" aria-pressed="true">Forces</button>
+<button class="tg" id="sl" aria-pressed="true">Streamlines</button>
+<button class="tg" id="cpb" aria-pressed="false">Surface pressure</button>
+<button class="tg" id="sec" aria-pressed="false">Flow section</button>
+<div id="seco" hidden><div class="sg" role="group" aria-label="Section plane"><button data-sec="long" aria-pressed="true">Along</button><button data-sec="cross">Across</button></div>
+<label id="secl" hidden>Station <output id="secv" for="secx">150 mm</output><input type="range" id="secx" min="-100" max="700" step="10" value="150" aria-label="Section station from the nose"></label></div>
+<button class="tg" id="cgb" aria-pressed="true">Centre of gravity</button>
+<button class="tg" id="rv" aria-pressed="true">References</button>
+<button class="tg" id="sh" aria-pressed="false">X-ray</button>
+<button class="tg" id="exb" aria-pressed="true">Explode on zoom</button>
+<div id="lg" hidden><b id="lg0">0</b><i id="lgb"></i><b id="lg1">0</b><span id="lgu"></span></div>
 </div>
-</section>
-<aside class="side">
-<div class="ph"><h2>Forces</h2></div>
+
+<aside class="glass panel" id="panel">
+<div class="ptabs" role="tablist" aria-label="Telemetry">
+<button role="tab" data-p="flight" aria-selected="true">Flight</button><button role="tab" data-p="aero" aria-selected="false">Aero</button><button role="tab" data-p="air" aria-selected="false">Air</button><button role="tab" data-p="power" aria-selected="false">Power</button><button role="tab" data-p="setup" aria-selected="false">Setup</button><button role="tab" data-p="part" aria-selected="false" hidden>Part</button>
+</div>
+<div class="pp" id="p-flight">
+<h4>Forces</h4>
 <div class="r" id="r-g"><span>Weight</span><b id="v-g">0.0</b><i>N</i><s><span></span></s></div>
 <div class="r" id="r-d"><span>Drag</span><b id="v-d">0.0</b><i>N</i><s><span></span></s></div>
 <div class="r sub"><span>of which wind</span><b id="v-w">0.0</b><i>N</i></div>
@@ -190,23 +256,53 @@ tr.grp td{font:600 10px/1 var(--sans);letter-spacing:.1em;text-transform:upperca
 <div class="r" id="r-b"><span>Air boost</span><b id="v-b">0.0</b><i>N</i><s><span></span></s></div>
 <div class="r"><span>Mass</span><b id="v-m">1.89</b><i>kg</i></div>
 <div class="r"><span>Forward acceleration</span><b id="v-a">0.0</b><i>m/s²</i></div>
-<div class="ph"><h2>Air system</h2></div>
+<h4>Attitude and balance</h4>
+<div class="r"><span>Pitch from vertical</span><b id="a-th">0.0</b><i>°</i></div>
+<div class="r"><span>Pitch rate</span><b id="a-q">0</b><i>°/s</i></div>
+<div class="r"><span>Pitching moment</span><b id="a-m">0.00</b><i>N·m</i></div>
+<div class="r sub"><span>upper rotor pair, each</span><b id="a-t1">0.0</b><i>N</i></div>
+<div class="r sub"><span>lower rotor pair, each</span><b id="a-t2">0.0</b><i>N</i></div>
+<div class="r"><span>Centre of gravity from nose</span><b id="a-cg">260</b><i>mm</i></div>
+<div class="r"><span>Pitch inertia</span><b id="a-i">0.032</b><i>kg·m²</i></div>
+</div>
+<div class="pp" id="p-aero" hidden>
+<p class="note">Analytical potential-flow model with momentum-theory rotors. Not a CFD solution.</p>
+<h4>Free stream</h4>
+<div class="r"><span>Airspeed</span><b id="e-v">0.0</b><i>m/s</i></div>
+<div class="r"><span>Mach number</span><b id="e-ma">0.00</b><i></i></div>
+<div class="r"><span>Dynamic pressure</span><b id="e-q">0</b><i>Pa</i></div>
+<div class="r"><span>Reynolds number, body length</span><b id="e-re">0.00</b><i>× 10⁶</i></div>
+<div class="r"><span>Angle of attack</span><b id="e-aoa">0.0</b><i>°</i></div>
+<h4>Fuselage</h4>
+<div class="r"><span>Peak suction coefficient</span><b id="e-cpm">0.00</b><i></i></div>
+<div class="r est"><span>Transition from nose</span><b id="e-xtr">–</b><i>mm</i></div>
+<h4>Rotors</h4>
+<div class="r"><span>Induced velocity at the disc</span><b id="e-vi">0.0</b><i>m/s</i></div>
+<div class="r"><span>Slipstream velocity</span><b id="e-vw">0.0</b><i>m/s</i></div>
+<div class="r"><span>Disc loading</span><b id="e-dl">0</b><i>N/m²</i></div>
+<div class="r est"><span>Rotor speed</span><b id="e-rpm">0</b><i>rpm</i></div>
+<div class="r est"><span>Tip Mach number</span><b id="e-tm">0.00</b><i></i></div>
+<h4>Wing</h4>
+<div class="r"><span>Lift coefficient in use</span><b id="e-cl">0.00</b><i></i></div>
+<div class="r"><span>Bound circulation</span><b id="e-g">0.00</b><i>m²/s</i></div>
+</div>
+<div class="pp" id="p-air" hidden>
 <svg id="sch" viewBox="0 0 300 92" role="img" aria-label="Air path: tank, regulator, valve, nozzle, jet">
 <defs><clipPath id="tc"><rect x="6" y="34" width="80" height="32" rx="16"/></clipPath></defs>
-<rect id="tfill" x="6" y="34" width="80" height="32" fill="#2e8bff" opacity=".9" clip-path="url(#tc)"/>
+<rect id="tfill" x="6" y="34" width="80" height="32" fill="#3d95ff" opacity=".9" clip-path="url(#tc)"/>
 <rect class="w" x="6" y="34" width="80" height="32" rx="16"/>
 <text x="46" y="14" text-anchor="middle">TANK</text><text id="tlab" class="v" x="46" y="54" text-anchor="middle">310 bar</text><text id="tgas" x="46" y="86" text-anchor="middle">273 g</text>
 <path class="pipe" d="M86 50H118"/><path class="flow" id="f1" d="M86 50H118"/>
 <path class="w" d="M118 42L138 58V42L118 58Z"/><path class="w" d="M128 50V38M120 38a8 8 0 0 1 16 0Z"/>
-<circle class="w" cx="156" cy="31" r="7"/><path class="w" d="M156 38V50"/><line id="needle" x1="156" y1="31" x2="156" y2="25.5" stroke="#f1f5f9" stroke-width="1.5"/>
+<circle class="w" cx="156" cy="31" r="7"/><path class="w" d="M156 38V50"/><line id="needle" x1="156" y1="31" x2="156" y2="25.5" stroke="#f4f7fb" stroke-width="1.5"/>
 <text x="128" y="14" text-anchor="middle">REGULATOR</text><text id="rset" x="128" y="86" text-anchor="middle">40 bar</text>
 <path class="pipe" d="M138 50H186"/><path class="flow" id="f2" d="M138 50H186"/>
-<path class="w" d="M186 42L206 58V42L186 58Z"/><path class="w" d="M196 42V38M190 28H202V38H190Z"/><line id="vh" x1="196" y1="44" x2="196" y2="56" stroke="#f1f5f9" stroke-width="2"/>
+<path class="w" d="M186 42L206 58V42L186 58Z"/><path class="w" d="M196 42V38M190 28H202V38H190Z"/><line id="vh" x1="196" y1="44" x2="196" y2="56" stroke="#f4f7fb" stroke-width="2"/>
 <text x="196" y="14" text-anchor="middle">VALVE</text><text id="vst" x="196" y="86" text-anchor="middle">closed</text>
 <path class="pipe" d="M206 50H240"/><path class="flow" id="f3" d="M206 50H240"/>
 <path class="w" d="M240 40H246L256 47L276 39M240 60H246L256 53L276 61"/>
 <text x="258" y="14" text-anchor="middle">NOZZLE</text><text id="nthr" x="258" y="86" text-anchor="middle">Ø 3.50 mm</text>
-<path id="jet" d="M278 45L279 45V55L278 55Z" fill="#2e8bff" opacity="0"/>
+<path id="jet" d="M278 45L279 45V55L278 55Z" fill="#3d95ff" opacity="0"/>
 </svg>
 <div id="stg">
 <div class="r"><span>Tank pressure</span><b id="s1">310</b><i>bar</i><s><span id="tankb" style="width:100%;background:var(--blue)"></span></s></div>
@@ -217,7 +313,9 @@ tr.grp td{font:600 10px/1 var(--sans);letter-spacing:.1em;text-transform:upperca
 <div class="r sub"><span>tank gas temperature</span><b id="s1b">20</b><i>°C</i></div>
 <div class="r sub"><span>impulse delivered</span><b id="s5b">0</b><i>N·s</i></div>
 </div>
-<div class="ph"><h2>Battery · 6S 1400 mAh</h2></div>
+</div>
+<div class="pp" id="p-power" hidden>
+<h4>Battery · 6S 1400 mAh</h4>
 <div class="r"><span>Charge</span><b id="b-soc">100</b><i>%</i><s><span id="batb" style="width:100%"></span></s></div>
 <div class="r"><span>Pack voltage</span><b id="b-v">25.2</b><i>V</i></div>
 <div class="r sub"><span>per cell</span><b id="b-c">4.20</b><i>V</i></div>
@@ -225,30 +323,57 @@ tr.grp td{font:600 10px/1 var(--sans);letter-spacing:.1em;text-transform:upperca
 <div class="r sub"><span>electrical power</span><b id="b-p">0.0</b><i>kW</i></div>
 <div class="r"><span>Sag under load</span><b id="b-s">0.0</b><i>V</i></div>
 <div class="r"><span>Prop thrust available</span><b id="b-t">100</b><i>%</i></div>
+<div class="r"><span>Throttle</span><b id="b-thr">0</b><i>%</i></div>
+</div>
+<div class="pp" id="p-setup" hidden>
+<h4>Atmosphere</h4>
+<div class="ctl"><div><label for="wind">Wind along the flight line</label><output id="windo" for="wind">Calm</output></div><input type="range" id="wind" min="-60" max="60" step="5" value="0"></div>
+<div class="ctl"><div><label for="tmp">Air temperature</label><output id="tmpo" for="tmp">20 °C</output></div><input type="range" id="tmp" min="-20" max="45" step="1" value="20"></div>
+<div class="ctl"><div><label for="elv">Field elevation</label><output id="elvo" for="elv">0 m</output></div><input type="range" id="elv" min="0" max="3000" step="100" value="0"></div>
+<div class="r"><span>Air density</span><b id="rhoo">1.200</b><i>kg/m³</i></div>
+<div class="r"><span>Ambient pressure</span><b id="pao">1013</b><i>hPa</i></div>
+<div class="f" style="margin-top:8px"><button id="gust" class="btn" aria-pressed="false">Gusts</button><button id="envb" class="btn txt" disabled>Standard conditions</button></div>
+<h4>Battery wear</h4>
+<div class="sg" role="group" aria-label="Battery wear"><button data-age="0" aria-pressed="true">New</button><button data-age="1">100 flights</button><button data-age="2">300 flights</button></div>
+<h4>Reference airframes</h4>
+<div class="sg" role="group" aria-label="Reference airframe mass"><button data-rw="1" aria-pressed="true">Matched mass</button><button data-rw="0">Own mass</button></div>
+<p class="note" id="rwcap" style="margin-top:8px"></p>
+</div>
+<div class="pp" id="p-part" hidden>
+<p class="cap1">Component</p>
+<p id="pt-name"></p>
+<p id="pt-fn"></p>
+<div class="r"><span>Quantity</span><b id="pt-qty">1</b><i></i></div>
+<div class="r"><span>Mass, each</span><b id="pt-m1">0</b><i>g</i></div>
+<div class="r"><span>Mass, total</span><b id="pt-m">0</b><i>g</i></div>
+<div class="r"><span>Station from nose</span><b id="pt-x">0</b><i>mm</i></div>
+<div class="r" style="grid-template-columns:auto minmax(0,1fr)"><span>Material</span><b id="pt-mat" style="font-weight:400"></b></div>
+<button id="pt-clr" class="btn" style="margin-top:14px">Clear selection</button>
+</div>
 </aside>
 </div>
 
-<div class="ws c2">
-<section>
-<div class="ph"><h2>Speed</h2><div class="pk">peak <span>Cronus <b id="pk">0</b></span><span>Props <b id="pk2">0</b></span><span>Solid <b id="pk3">0</b></span><span>km/h</span></div></div>
+<div class="strip">
+<section class="ch">
+<div class="chh"><h2>Speed</h2><div class="pk">peak <span>Cronus <b id="pk">0</b></span><span>Props only <b id="pk2">0</b></span><span>Solid motor <b id="pk3">0</b></span><span>km/h</span></div></div>
 <div class="cw"><canvas id="ch" aria-label="Speed against time for the three airframes"></canvas></div>
-<div class="key"><span><i style="background:#2e8bff"></i>Cronus</span><span><i style="background:#7f93a8"></i>Props only</span><span><i style="background:#d7e2ec"></i>Solid motor</span><span><i style="background:#2e8bff40;height:8px"></i>Boost on</span></div>
+<div class="key"><span><i style="background:#3d95ff"></i>Cronus</span><span><i style="background:#7f93a8"></i>Props only</span><span><i style="background:#d7e2ec"></i>Solid motor</span><span><i style="background:#3d95ff40;height:8px"></i>Boost on</span></div>
 </section>
-<section>
-<div class="ph"><h2>Pack voltage</h2></div>
+<section class="ch">
+<div class="chh"><h2>Pack voltage</h2></div>
 <div class="cw"><canvas id="bch" aria-label="Battery voltage against time"></canvas></div>
-<div class="key"><span><i style="background:#f1f5f9"></i>Under load</span><span><i style="background:#f2a33a"></i>18 V power limit</span></div>
+<div class="key"><span><i style="background:#f4f7fb"></i>Under load</span><span><i style="background:#f2a33a"></i>18 V power limit</span></div>
 </section>
 </div>
 </div>
 
 <div class="tab" id="booster" hidden>
-<div class="ws fl">
+<div class="pro">
 <section>
-<div class="ph"><h2>Propulsion line</h2>
+<div class="pbar">
 <div class="sg stages" role="group" aria-label="View"><button data-st="all" aria-pressed="true">System</button><button data-st="tank">Tank</button><button data-st="reg">Regulator</button><button data-st="valve">Valve</button><button data-st="nozzle">Nozzle</button><button data-st="jet">Jet</button><button data-st="flight" disabled>Flight film</button></div>
 <div class="f" role="group" aria-label="Contour field"><span>Field</span><div class="sg"><button data-fd="p" aria-pressed="true">Pressure</button><button data-fd="T">Temperature</button><button data-fd="M">Mach</button><button data-fd="u">Velocity</button></div></div>
-<button id="bfire" class="pri e">Open valve</button></div>
+<button id="bfire" class="btn acc e">Open valve</button></div>
 <div id="bv"><canvas id="bc" role="img" aria-label="Section through the tank, regulator, ball valve, nozzle and jet, coloured by the selected gas property, with the same property plotted along the flow path. The film view shows a rendered film of Cronus during the boost."></canvas><video id="bclip" muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video></div>
 <div class="cap" id="bcap">
 <div data-c="all"><p>Section through the propulsion line. Contours and the curve beneath show the selected property from the quasi-one-dimensional gas model; streaks are tracers carried at the local velocity. Select a component to enlarge it.</p></div>
@@ -265,12 +390,12 @@ tr.grp td{font:600 10px/1 var(--sans);letter-spacing:.1em;text-transform:upperca
 <div><h3>Tank gas temperature<span>°C</span></h3><div class="gc"><canvas id="g3" aria-label="Tank gas temperature against time"></canvas></div></div>
 </div>
 </section>
-<aside class="side">
-<div class="ph"><h2>Design values</h2><button id="p-base" class="e" disabled>Baseline</button></div>
+<aside class="pside">
+<div class="hd"><h4>Design values</h4><button id="p-base" class="btn txt" disabled>Baseline</button></div>
 <div class="pv"><label for="p-tank">Tank fill pressure</label><output id="o-tankBar" for="p-tank">310</output><i>bar</i><input type="range" id="p-tank" min="150" max="310" step="10" value="310"><small><span>150</span><span>310</span></small></div>
 <div class="pv"><label for="p-reg">Regulator set pressure</label><output id="o-regBar" for="p-reg">40</output><i>bar</i><input type="range" id="p-reg" min="20" max="60" step="2" value="40"><small><span>20</span><span>60</span></small></div>
 <div class="pv"><label for="p-thr">Throat diameter</label><output id="o-throatMm" for="p-thr">3.50</output><i>mm</i><input type="range" id="p-thr" min="2.5" max="4.5" step="0.25" value="3.5"><small><span>2.50</span><span>4.50</span></small></div>
-<div class="ph"><h2>State</h2></div>
+<h4>State</h4>
 <div class="r"><span>Time from valve opening</span><b id="d0">0.00</b><i>s</i></div>
 <div class="r"><span>Tank pressure</span><b id="d1">310.0</b><i>bar</i></div>
 <div class="r"><span>Tank gas temperature</span><b id="d2b">20</b><i>°C</i></div>
@@ -280,7 +405,7 @@ tr.grp td{font:600 10px/1 var(--sans);letter-spacing:.1em;text-transform:upperca
 <div class="r"><span>Exit velocity</span><b id="d5">0</b><i>m/s</i></div>
 <div class="r"><span>Thrust</span><b id="d6">0.0</b><i>N</i></div>
 <div class="r"><span>Impulse delivered</span><b id="d6b">0.0</b><i>N·s</i></div>
-<div class="ph"><h2>Performance</h2></div>
+<h4>Performance</h4>
 <div class="r"><span>Air charge</span><b id="k-m0">273</b><i>g</i></div>
 <div class="r"><span>Peak thrust</span><b id="k-pk">0</b><i>N</i></div>
 <div class="r"><span>Regulated phase</span><b id="k-treg">0</b><i>s</i></div>
@@ -290,41 +415,74 @@ tr.grp td{font:600 10px/1 var(--sans);letter-spacing:.1em;text-transform:upperca
 <div class="r"><span>Cruise speed at firing</span><b id="k-v0">0</b><i>km/h</i></div>
 <div class="r"><span>Peak speed</span><b id="k-vp">0</b><i>km/h</i></div>
 <div class="r"><span>Speed gain</span><b id="k-dv">0</b><i>km/h</i></div>
+<p class="note" id="benv" style="margin-top:12px"></p>
 </aside>
 </div>
 </div>
 
 <div class="tab" id="model" hidden>
-<div class="ws md">
+<div class="doc">
 <section>
-<div class="ph"><h2>Method</h2></div>
-<div class="tx">
-<h3>Data status</h3><p>Every value on these pages is computed. No airframe has been built or flown, and nothing here is test data. Parameters marked estimate have not been measured; top speed could be 10 to 20&nbsp;% lower once they are.</p>
-<h3>Flight</h3><p>A point mass in the vertical plane, integrated at 1 ms: weight, prop thrust that falls with airspeed and pack voltage, drag against the moving air, wing lift with induced drag, and a controller that holds 25 m altitude and puts spare thrust forward. Force vectors in the view share one linear scale, 10 N to 0.1 m.</p>
-<h3>Air system</h3><p>Polytropic tank blow-down, a regulator that holds its set pressure until the tank falls below it, and choked flow through the throat. Thrust is mass flow times the velocity of an ideal expansion to ambient, times a nozzle efficiency. In the section view the flow follows the nozzle area ratio until it reaches ambient pressure, and leaves the wall there.</p>
+<h2>Method</h2>
+<h3>Data status</h3><p>Every value on these pages is computed. No airframe has been built or flown, and nothing here is test data or a validated result. Parameters marked estimate have not been measured; top speed could be 10 to 20&nbsp;% lower once they are.</p>
+<h3>Flight</h3><p>A point mass in the vertical plane, integrated with explicit Euler steps of 1 ms: weight, prop thrust that falls with airspeed, pack voltage and air density, drag against the moving air, wing lift with induced drag, and a controller that holds 25 m altitude and puts spare thrust forward. Force vectors in the view share one linear scale, 10 N to 0.1 m.</p>
+<h3>Air system</h3><p>Polytropic tank blow-down, a regulator that holds its set pressure until the tank falls below it, and choked flow through the throat. Thrust is mass flow times the velocity of an ideal expansion to ambient pressure, times a nozzle efficiency. In the section view the flow follows the nozzle area ratio until it reaches ambient pressure, and leaves the wall there.</p>
+<h3>Flow around the airframe</h3><p>An analytical potential-flow model in the body frame. The fuselage is forty line sources on its axis, solved once by least squares so that no flow crosses the surface at 150 stations (residual under 3&nbsp;% of the free stream), plus a doublet in each cross-section for the crossflow. Each rotor is an actuator disc from momentum theory: a contracting slipstream inside, a sink outside. The wing is one horseshoe vortex whose circulation comes from the lift the flight model computes. Streamlines are paths through this field, integrated with the midpoint rule in 10 mm steps. Surface pressure is Bernoulli on the same field with the Prandtl–Glauert factor.</p>
+<h3>Attitude</h3><p>The flight model has no rotational inertia: pitch follows the controller at up to 2 rad/s. The pitching moment and the thrust split between rotor pairs are worked back from that motion with the pitch inertia of the component mass table, so they show what the motors would have to deliver, not a simulated rigid-body response.</p>
 <h3>Battery</h3><p>Open-circuit voltage against state of charge, a pack resistance that rises as the pack empties and ages, and prop power from momentum theory. Below 3.0 V per cell under load, power is limited.</p>
-<h3>Reference airframes</h3><p>The same airframe without the air system, and one with a solid motor of 40 N for 2 s. Matched ballasts both to the Cronus take-off mass, so only the booster differs. Own flies them at their own mass, about 1.0 kg and 1.1 kg.</p>
-<h3>Not modelled</h3><p>Crosswind, turns, battery heating, real-gas cooling and icing at the regulator, and shock losses where the nozzle flow separates. In the section view the bodies are compressed along their length; bores and the nozzle area ratio share one scale.</p>
-</div>
-<div class="ph"><h2>Governing relations</h2></div>
+<h3>Reference airframes</h3><p>The same airframe without the air system, and one with a solid motor of 40 N for 2 s. Matched mass ballasts both to the Cronus take-off mass, so only the booster differs. Own mass flies them at about 1.0 kg and 1.1 kg.</p>
+
+<h2>What each result is</h2>
+<div class="tw"><table id="btab"><thead><tr><th>Result</th><th>Kind</th><th>Basis</th></tr></thead><tbody>
+<tr><td>Flight path, forces, battery</td><td>Numerical simulation</td><td>Point-mass equations of motion, 1 ms steps</td></tr>
+<tr><td>Tank blow-down and thrust</td><td>Numerical simulation</td><td>Quasi-one-dimensional gas model, 1 ms steps</td></tr>
+<tr><td>Streamlines, flow section</td><td>Analytical model</td><td>Potential flow, integrated along each path</td></tr>
+<tr><td>Surface pressure</td><td>Analytical model</td><td>Bernoulli on the potential flow</td></tr>
+<tr><td>Rotor inflow and slipstream</td><td>Analytical model</td><td>Momentum theory, uniform over the disc</td></tr>
+<tr><td>Moment and rotor thrust split</td><td>Derived</td><td>Moment balance on the commanded pitch</td></tr>
+<tr><td>Transition marker</td><td class="est">Estimate</td><td>Flat-plate correlation, Re<sub>x</sub> = 5 × 10⁵</td></tr>
+<tr><td>Rotor speed, tip Mach number</td><td class="est">Estimate</td><td>Thrust model with an assumed 7.5 in pitch</td></tr>
+<tr><td>Jet cone, rotor blur, air streaks</td><td>Illustrative</td><td>Drawn to follow thrust, rotor state and airspeed</td></tr>
+<tr><td>Flight film</td><td>Illustrative</td><td>AI-generated render with simulated values overlaid</td></tr>
+<tr><td>Turbulence, separation, wakes</td><td class="est">Not simulated</td><td>Needs a viscous solver, see Limits</td></tr>
+</tbody></table></div>
+
+<h2>Governing relations</h2>
 <div class="eq"><span>Tank blow-down</span><code>p = p<sub>0</sub> (m/m<sub>0</sub>)<sup>n</sup> &nbsp; T = T<sub>0</sub> (m/m<sub>0</sub>)<sup>n−1</sup></code></div>
 <div class="eq"><span>Choked mass flow</span><code>ṁ = Γ p<sub>c</sub> A<sub>t</sub> / √(R T) &nbsp; Γ = 0.685 for γ = 1.4</code></div>
 <div class="eq"><span>Exit velocity</span><code>v<sub>e</sub> = η √( 2γ/(γ−1) · R T · (1 − (p<sub>a</sub>/p<sub>c</sub>)<sup>(γ−1)/γ</sup>) )</code></div>
 <div class="eq"><span>Boost thrust</span><code>F = ṁ v<sub>e</sub></code></div>
-<div class="eq"><span>Prop thrust</span><code>T = T<sub>0</sub> k² (1 − V / (V<sub>p</sub> k)) &nbsp; k = U / U<sub>ref</sub></code></div>
+<div class="eq"><span>Prop thrust</span><code>T = T<sub>0</sub> (ρ/ρ<sub>0</sub>) k² (1 − V / (V<sub>p</sub> k)) &nbsp; k = U / U<sub>ref</sub></code></div>
 <div class="eq"><span>Drag</span><code>D = q C<sub>d</sub>A + L² / (q π AR e S) &nbsp; q = ½ ρ V²</code></div>
 <div class="eq"><span>Pack voltage</span><code>U = U<sub>oc</sub>(SoC) − I R(SoC, wear)</code></div>
+<div class="eq"><span>Atmosphere</span><code>p<sub>a</sub> = p<sub>0</sub> (1 − 2.256 × 10⁻⁵ h)<sup>5.256</sup> &nbsp; ρ = ρ<sub>0</sub> (p<sub>a</sub>/p<sub>0</sub>)(T<sub>0</sub>/T)</code></div>
+<div class="eq"><span>Fuselage, axial flow</span><code>Σ σ<sub>j</sub> K<sub>ij</sub> = −U<sub>a</sub> n<sub>x,i</sub> &nbsp; (no flow through the surface)</code></div>
+<div class="eq"><span>Fuselage, crossflow</span><code>φ = U<sub>c</sub> (r + R²/r) cos θ</code></div>
+<div class="eq"><span>Rotor inflow</span><code>v<sub>i</sub> = −V/2 + √( V²/4 + T / (2 ρ A) )</code></div>
+<div class="eq"><span>Slipstream</span><code>u(s) = v<sub>i</sub> (1 + s / √(s² + R²))</code></div>
+<div class="eq"><span>Wing circulation</span><code>Γ = L / (ρ V b<sub>e</sub>) &nbsp; b<sub>e</sub> = π b / 4</code></div>
+<div class="eq"><span>Pressure coefficient</span><code>C<sub>p</sub> = (1 − (V<sub>t</sub>/V<sub>∞</sub>)²) / √(1 − M²)</code></div>
+<div class="eq"><span>Pitching moment</span><code>M = I<sub>yy</sub> θ̈ &nbsp; ΔT = M / (4 × 0.100 m)</code></div>
+
+<h2>Limits</h2>
+<p>The flow model has no viscosity. It cannot show boundary layers, separation on the tail cone, the wake, rotor swirl or blade-tip vortices, turbulence, or shock waves, and its surface pressure is not valid inside the rotor slipstreams. The drag the flight model uses is a drag-area estimate, not an integral of this pressure field. Crosswind, turns, battery heating, real-gas cooling at the regulator and shock losses in the nozzle are not modelled either. The tank is taken to start at 20&nbsp;°C whatever the outside temperature.</p>
+<h3>What higher fidelity would need</h3>
+<p>A viscous solution needs a Reynolds-averaged or scale-resolving solver such as OpenFOAM or SU2, a body-fitted mesh of roughly 5 to 20 million cells with the rotors as actuator lines or sliding meshes, and hours of workstation or cluster time for each operating point. It cannot run in a browser. Its results could be shown here as tabulated coefficients and imported field slices. Calling any of it accurate would then need wind-tunnel or flight measurements of this airframe, and none exist.</p>
 </section>
 <section>
-<div class="ph"><h2>Parameters</h2></div>
+<h2>Parameters</h2>
 <div class="tw"><table id="ptab"><thead><tr><th>Parameter</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody></tbody></table></div>
 </section>
 </div>
 </div>
 </main>
+<div id="veil" aria-hidden="true"><span id="veilt"></span></div>
+<script>/* the first page opens behind the veil too; if the scripts below fail, it lifts by itself */(function(){var v=document.getElementById("veil");v.className="in boot";setTimeout(function(){v.className=""},6000)})()</script>
 <script src="phys.js"></script>
+<script src="aero.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="model.js"></script>
 <script src="final.js"></script>
 <script src="booster.js"></script>
 </body>

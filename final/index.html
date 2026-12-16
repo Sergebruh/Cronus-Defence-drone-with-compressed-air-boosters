@@ -388,6 +388,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="br"><span>Tank pressure</span><b id="ptL">310</b><b id="ptR">310</b><i>bar</i></div>
 <div class="br"><span>Air left</span><b id="maL">137</b><b id="maR">137</b><i>g</i></div>
 <div class="br bars"><span></span><s><span id="baL"></span></s><s><span id="baR"></span></s><i></i></div>
+<div class="br"><span>Tank air</span><b id="ttL">20</b><b id="ttR">20</b><i>°C</i></div>
 <div class="br"><span>Nozzle supply</span><b id="pnL">0</b><b id="pnR">0</b><i>bar</i></div>
 <div class="br"><span>Mass flow</span><b id="mdL">0</b><b id="mdR">0</b><i>g/s</i></div>
 <div class="br"><span>Thrust</span><b id="fbL">0.0</b><b id="fbR">0.0</b><i>N</i></div>
@@ -447,7 +448,8 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="ctl"><div><label for="wind">Wind along the flight line</label><output id="windo" for="wind">Calm</output></div><input type="range" id="wind" min="-60" max="60" step="5" value="0"></div>
 <div class="ctl"><div><label for="tmp">Air temperature</label><output id="tmpo" for="tmp">20 °C</output></div><input type="range" id="tmp" min="-20" max="45" step="1" value="20"></div>
 <div class="ctl"><div><label for="elv">Field elevation</label><output id="elvo" for="elv">0 m</output></div><input type="range" id="elv" min="0" max="3000" step="100" value="0"></div>
-<div class="r"><span>Air density</span><b id="rhoo">1.200</b><i>kg/m³</i></div>
+<div class="ctl"><div><label for="hum">Relative humidity</label><output id="humo" for="hum">0 %</output></div><input type="range" id="hum" min="0" max="100" step="5" value="0"></div>
+<div class="r"><span>Air density</span><b id="rhoo">1.204</b><i>kg/m³</i></div>
 <div class="r"><span>Ambient pressure</span><b id="pao">1013</b><i>hPa</i></div>
 <div class="f" style="margin-top:8px"><button id="gust" class="btn" aria-pressed="false">Gusts</button><button id="envb" class="btn txt" disabled>Standard conditions</button></div>
 <h4>Battery wear</h4>
@@ -555,16 +557,16 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div id="bv"><canvas id="b3" role="img" aria-label="Three-dimensional cutaway of both boosters, left and right: tank, regulator, ball valve, nozzle and jet with labelled parts. Drag to orbit, scroll to zoom, select a part to frame it. The cut faces are coloured by the selected gas property."></canvas><canvas id="bc" aria-hidden="true"></canvas><p id="bnogl" hidden>The 3D view needs WebGL, which is turned off in this browser. The values, the curve below and the charts still run.</p></div>
 <div class="cap" id="bcap">
 <div data-c="all"><p>Both boosters, left in front and right behind, as they sit either side of the airframe. Each has its own tank, regulator, valve and nozzle, and both valves work from here at any zoom; Left and Right choose which one the labels, values and charts follow. Assembled. Zoom in and a quarter of each body lifts away to show the inside; zoom out and it closes again. The cut faces and the curve beneath show the selected property from the quasi-one-dimensional gas model; streaks are tracers carried at the local velocity. The valve opens and closes at any time and the flow follows it. Drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom, select a part to frame it.</p></div>
-<div data-c="tank" hidden><p>0.4 L composite bottle, one per pod. The blow-down is polytropic with n = <b id="c-n">1.25</b>, so pressure and temperature fall together as mass leaves. Gas temperature now <b id="c-tt">20 °C</b>.</p></div>
-<div data-c="reg" hidden><p>Piston regulator. Outlet pressure on the piston balances the spring stack at <b id="c-reg">40 bar</b>; the seat gap widens as tank pressure falls and is fully open below the set pressure. Gap now <b id="c-gap">closed</b>.</p></div>
-<div data-c="valve" hidden><p>Full-bore ball valve, a quarter turn in <b id="c-vs">0.10 s</b>. Its bore matches the line, so the nozzle throat is the only restriction that sets the flow.</p></div>
+<div data-c="tank" hidden><p>0.4 L composite bottle, one per pod: aluminium liner, carbon wrap. The air is a real gas (reference equation of state), and its energy balance has the enthalpy leaving and the heat the liner gives back, so it cools fast but less than it would with no walls. Gas temperature now <b id="c-tt">20 °C</b>, liner <b id="c-tw">20 °C</b>.</p></div>
+<div data-c="reg" hidden><p>Piston regulator. Outlet pressure on the piston balances the spring stack at <b id="c-reg">40 bar</b>; the seat gap widens as tank pressure falls and is fully open below the set pressure. Outlet pressure droops a little with flow and rises a little as the tank empties. The air cools as it is throttled, by <b id="c-jt">0 °C</b> now. Gap now <b id="c-gap">closed</b>.</p></div>
+<div data-c="valve" hidden><p>Full-bore ball valve, a quarter turn in <b id="c-vs">0.10 s</b>. Part open, the bore through the ball overlaps the seat port only in part, so the open area follows the turn as two overlapping circles. With the feed line it costs <b id="c-dp">0 bar</b> on the way to the nozzle now.</p></div>
 <div data-c="nozzle" hidden><p>Convergent-divergent nozzle, area ratio <b id="c-eps">4.47</b>, sized to reach ambient pressure at the exit from the set pressure. The throat chokes the flow at <b id="c-md">0 g/s</b>; the cone expands it from <b id="c-p0">40</b>&nbsp;bar to <b id="c-pe">1.01</b>&nbsp;bar at Mach&nbsp;<b id="c-me">3.05</b>, static temperature <b id="c-te">−171 °C</b>.</p></div>
 <div data-c="jet" hidden><p>Thrust = mass flow × exit velocity = <b id="c-f">0 kg/s × 0 m/s = 0 N</b>. Once the tank falls below the set pressure the cone is too long for the pressure ratio: the flow is taken to leave the wall where it reaches ambient pressure, the same ideal expansion that sets the thrust. Total impulse <b id="c-imp">135 N·s</b>.</p></div>
 </div>
 <div class="g3">
 <div><h3>Pressure<span>bar · tank (white), regulated (blue)</span></h3><div class="gc"><canvas id="g1" aria-label="Tank and regulated pressure against time"></canvas></div></div>
 <div><h3>Thrust<span>N</span></h3><div class="gc"><canvas id="g2" aria-label="Thrust against time"></canvas></div></div>
-<div><h3>Tank gas temperature<span>°C</span></h3><div class="gc"><canvas id="g3" aria-label="Tank gas temperature against time"></canvas></div></div>
+<div><h3>Temperature<span>°C · tank (white), regulator out (blue)</span></h3><div class="gc"><canvas id="g3" aria-label="Tank gas and regulator outlet temperature against time"></canvas></div></div>
 </div>
 </section>
 <aside class="pside">
@@ -577,7 +579,10 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="r"><span>Tank pressure</span><b id="d1">310.0</b><i>bar</i></div>
 <div class="r"><span>Tank gas temperature</span><b id="d2b">20</b><i>°C</i></div>
 <div class="r"><span>Air mass</span><b id="d2">273</b><i>g</i></div>
+<div class="r"><span>Tank wall temperature</span><b id="d2c">20</b><i>°C</i></div>
 <div class="r"><span>Regulated pressure</span><b id="d3">40.0</b><i>bar</i></div>
+<div class="r"><span>Air after the regulator</span><b id="d3t">20</b><i>°C</i></div>
+<div class="r"><span>Nozzle supply pressure</span><b id="d3n">0.0</b><i>bar</i></div>
 <div class="r"><span>Mass flow</span><b id="d4">0.0</b><i>g/s</i></div>
 <div class="r"><span>Exit velocity</span><b id="d5">0</b><i>m/s</i></div>
 <div class="r"><span>Thrust</span><b id="d6">0.0</b><i>N</i></div>
@@ -605,7 +610,8 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <h3>Flight</h3><p>A rigid body with six degrees of freedom: position, velocity, an attitude quaternion and the three body rates, thirteen states integrated together with fourth-order Runge–Kutta in 1 ms steps, the quaternion renormalised after each step. Forces and moments are summed about the centre of mass: weight; each of the four rotors with its own thrust, falling with airspeed, pack voltage and air density, and its reaction torque; each booster at its nozzle; and the aerodynamics, evaluated at every Runge–Kutta stage from the local air velocity, body rates included. Rotation follows Euler’s equation with the full inertia tensor and the gyroscopic term. The tensor is built from the component mass table, and the air in each tank is a separate mass that moves the centre of mass and changes the tensor as that tank empties. Force vectors in the view share one linear scale, 10 N to 0.1 m.</p>
 <h3>Flight controller</h3><p>Written for this page, not ArduPilot’s. Guidance holds 25 m and, after the climb, puts all spare thrust forward: it solves for the tilt at which full thrust plus the aerodynamic force predicted at that attitude gives the vertical force wanted. In level flight the lift changes about twenty times faster with tilt than the thrust does, which is why the solve is needed. The attitude error is taken on the rotation group, turned into a rate command limited to 2 rad/s, and a rate loop with proportional and integral terms gives the roll and pitch moments; heading uses the hold law below. A mixer gives the moments first and the collective only what is left, and each motor follows its command with a 40 ms lag.</p>
 <h3>Yaw and sideways motion</h3><p>Heading ψ, its rate r and the sideways motion are part of the same rigid body. Yaw inertia comes from the tensor above, 0.046 to 0.049 kg·m² as the air goes. The two boosters sit 80 mm either side of the axis, so uneven thrust gives a yawing moment F<sub>L</sub>(d + z<sub>cg</sub>) − F<sub>R</sub>(d − z<sub>cg</sub>), where z<sub>cg</sub> is how far the centre of mass has moved toward the fuller tank. Once the nose is off the direction of travel the airframe slips sideways through the air at the angle β. Each 20 mm strip of fuselage and pod then makes a crossflow drag, the nose, the pod noses and the boattails add slender-body side forces, and the four fins add lift that stalls at 20°. Those forces turn the velocity toward the nose, so the path bends later and less than the heading: attitude, velocity and path are three separate states here. The flight controller holds the heading by running one side's rotors harder than the other's, which is a model of that control, limited to half the full rotor thrust on the 100 mm arm, and gives yaw priority over forward thrust. It can be switched off in the Boosters panel to see the airframe alone.</p>
-<h3>Air system</h3><p>Two identical boosters, each with its own 0.4 L tank, regulator, valve and nozzle, simulated separately, so one can run dry while the other is full. Intensity scales the pressure the regulator feeds to that nozzle, which a proportional regulator or a partly open valve could do; it is a simplification, as the real hardware drawn is an on/off ball valve. For each: polytropic tank blow-down, a regulator that holds its set pressure until the tank falls below it, and choked flow through the throat. Thrust is mass flow times the velocity of an ideal expansion to ambient pressure, times a nozzle efficiency. In the propulsion cutaway the flow follows the nozzle area ratio until it reaches ambient pressure, and leaves the wall there.</p>
+<h3>Air system</h3><p>Two identical boosters, each with its own 0.4 L tank, regulator, valve and nozzle, simulated separately, so one can run dry while the other is full. Each tank is filled to 310 bar at 20&nbsp;°C, then takes the outside temperature. The air is a real gas: compressibility and internal energy come from the reference equation of state for air (Lemmon and others, 2000), tabulated with CoolProp and interpolated, within 0.1&nbsp;% of the equation over the range the tank sees. The tank’s energy balance has the enthalpy that leaves and the heat the aluminium liner gives back, by natural convection inside (a turbulent vertical-surface correlation), with the carbon wrap and the air in the pod behind it. The regulator holds its set pressure less a droop with flow and plus a small rise as the tank empties, with a 20 ms response, and the air cools as it is throttled at constant enthalpy. The ball valve’s open area follows its turn, two overlapping circles, and with the feed line it is a restriction in series with the nozzle throat; the pressure between them is solved so the same mass flows through both. Intensity is the opening the servo turns the valve to. The nozzle has a fixed area ratio: under-expanded it gives momentum plus pressure thrust at the exit; over-expanded the flow is taken to leave the wall where it reaches ambient pressure, as drawn in the cutaway. A discharge coefficient and a velocity efficiency cover the losses.</p>
+<h3>Atmosphere</h3><p>Pressure at the field elevation from the standard atmosphere, temperature as set, and moist-air density from the partial pressure of water vapour (Buck’s saturation formula) at the set humidity. 0&nbsp;% is the standard dry atmosphere, 1.204&nbsp;kg/m³ at 20&nbsp;°C and sea level. Gravity is the standard 9.80665&nbsp;m/s².</p>
 <h3>Flow around the airframe</h3><p>An analytical potential-flow model in the body frame. The fuselage is forty line sources on its axis, solved once by least squares so that no flow crosses the surface at 150 stations (residual under 3&nbsp;% of the free stream), plus a doublet in each cross-section for the crossflow. Each rotor is an actuator disc from momentum theory: a contracting slipstream inside, a sink outside. The wing is one horseshoe vortex whose circulation comes from the lift the flight model computes. Streamlines are paths through this field, integrated with the midpoint rule in 10 mm steps. Surface pressure is Bernoulli on the same field with the Prandtl–Glauert factor.</p>
 <h3>Attitude</h3><p>Roll, pitch and yaw are all rigid-body responses. The pitching moment and the rotor thrusts in the panels are the simulated ones, after the mixer and the motor lag. Left out: the rotors’ own spin inertia (the two pairs turn opposite ways, so most of it cancels), the slipstream over the wing, the change of inertia while it changes (the tensor is updated each step, its rate is not), and any bounce on landing, as the ground is a rigid stand.</p>
 <h3>Battery</h3><p>Open-circuit voltage against state of charge, a pack resistance that rises as the pack empties and ages, and prop power from momentum theory. Below 3.0 V per cell under load, power is limited.</p>
@@ -617,7 +623,10 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="tw"><table id="btab"><thead><tr><th>Result</th><th>Kind</th><th>Basis</th></tr></thead><tbody>
 <tr><td>Flight path, attitude, forces, battery</td><td>Numerical simulation</td><td>Rigid-body equations, six degrees of freedom, Runge–Kutta 4 in 1 ms steps</td></tr>
 <tr><td>Flight controller</td><td>Model of control</td><td>Guidance, attitude and rate loops written for this page; not ArduPilot</td></tr>
-<tr><td>Tank blow-down and thrust</td><td>Numerical simulation</td><td>Quasi-one-dimensional gas model, 1 ms steps</td></tr>
+<tr><td>Tank blow-down and thrust</td><td>Numerical simulation</td><td>Real-gas energy balance with wall heat, regulator, valve and line in series with the nozzle, 1 ms steps</td></tr>
+<tr><td>Air properties</td><td>Reference data</td><td>Tabulated from the Lemmon 2000 equation of state with CoolProp; interpolation checked against it</td></tr>
+<tr><td>Tank wall heat transfer</td><td class="est">Estimate</td><td>Natural-convection correlation and estimated liner and wrap masses; not measured for this tank</td></tr>
+<tr><td>Regulator droop and rise, line losses</td><td class="est">Estimate</td><td>Typical values, not this regulator’s data sheet</td></tr>
 <tr><td>Streamlines, flow section</td><td>Analytical model</td><td>Potential flow, integrated along each path</td></tr>
 <tr><td>Surface pressure</td><td>Analytical model</td><td>Bernoulli on the potential flow</td></tr>
 <tr><td>Rotor inflow and slipstream</td><td>Analytical model</td><td>Momentum theory, uniform over the disc</td></tr>
@@ -625,7 +634,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <tr><td>Each booster’s pressure, flow, thrust, air left</td><td>Numerical simulation</td><td>The gas model run separately for each side</td></tr>
 <tr><td>Projected paths</td><td>Numerical simulation</td><td>The flight model run 5 s ahead from a copy of the state</td></tr>
 <tr><td>Fin size and stall at 20°</td><td class="est">Estimate</td><td>Sized so one booster turns the airframe without spinning it; flat-plate lift slope, not tested</td></tr>
-<tr><td>Booster intensity</td><td class="est">Simplified</td><td>Scales the nozzle supply pressure; the drawn valve is on/off</td></tr>
+<tr><td>Booster intensity</td><td>Numerical simulation</td><td>The servo’s valve opening; open area from the ball geometry, an idealisation of the real port shape</td></tr>
 <tr><td>Rotor thrusts and moments</td><td>Numerical simulation</td><td>Mixer output after a 40 ms motor lag; the lag is an estimate</td></tr>
 <tr><td>Transition marker</td><td class="est">Estimate</td><td>Flat-plate correlation, Re<sub>x</sub> = 5 × 10⁵</td></tr>
 <tr><td>Rotor speed, tip Mach number</td><td class="est">Estimate</td><td>Thrust model with an assumed 7.5 in pitch</td></tr>
@@ -641,14 +650,17 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 </tbody></table></div>
 
 <h2>Governing relations</h2>
-<div class="eq"><span>Tank blow-down</span><code>p = p<sub>0</sub> (m/m<sub>0</sub>)<sup>n</sup> &nbsp; T = T<sub>0</sub> (m/m<sub>0</sub>)<sup>n−1</sup></code></div>
-<div class="eq"><span>Choked mass flow</span><code>ṁ = Γ p<sub>c</sub> A<sub>t</sub> / √(R T) &nbsp; Γ = 0.685 for γ = 1.4</code></div>
-<div class="eq"><span>Exit velocity</span><code>v<sub>e</sub> = η √( 2γ/(γ−1) · R T · (1 − (p<sub>a</sub>/p<sub>c</sub>)<sup>(γ−1)/γ</sup>) )</code></div>
-<div class="eq"><span>Boost thrust</span><code>F = ṁ v<sub>e</sub></code></div>
+<div class="eq"><span>Tank, mass and energy</span><code>ṁ<sub>t</sub> = −ṁ &nbsp; U̇ = −ṁ h(ρ, T) + h<sub>i</sub> A (T<sub>w</sub> − T) &nbsp; p = Z(ρ, T) ρ R T</code></div>
+<div class="eq"><span>Inside heat transfer</span><code>Nu = 0.13 Ra<sup>1/3</sup> &nbsp; h<sub>i</sub> = 0.13 k (g β ΔT ρ² c<sub>p</sub> / (μ k))<sup>1/3</sup></code></div>
+<div class="eq"><span>Regulator</span><code>p<sub>c</sub> = p<sub>set</sub> + k<sub>s</sub>(p<sub>0</sub> − p<sub>t</sub>) − k<sub>d</sub> ṁ &nbsp; h(p<sub>c</sub>, T<sub>c</sub>) = h(p<sub>t</sub>, T)</code></div>
+<div class="eq"><span>Valve and line</span><code>ṁ = A<sub>e</sub> p<sub>c</sub> ψ(p<sub>n</sub>/p<sub>c</sub>) / √(R T<sub>c</sub>) &nbsp; A<sub>e</sub><sup>−2</sup> = (C<sub>v</sub> A<sub>v</sub>(θ))<sup>−2</sup> + K A<sub>b</sub><sup>−2</sup></code></div>
+<div class="eq"><span>Choked mass flow</span><code>ṁ = C<sub>d</sub> Γ p<sub>n</sub> A<sub>t</sub> / √(R T<sub>c</sub>) &nbsp; Γ = 0.685 for γ = 1.4</code></div>
+<div class="eq"><span>Exit velocity</span><code>v<sub>e</sub> = η √( 2γ/(γ−1) · R T · (1 − (p<sub>a</sub>/p<sub>n</sub>)<sup>(γ−1)/γ</sup>) )</code></div>
+<div class="eq"><span>Boost thrust</span><code>F = ṁ v<sub>e</sub> &nbsp; under-expanded: F = ṁ u<sub>e</sub> + (p<sub>e</sub> − p<sub>a</sub>) A<sub>e</sub></code></div>
 <div class="eq"><span>Prop thrust</span><code>T = T<sub>0</sub> (ρ/ρ<sub>0</sub>) k² (1 − V / (V<sub>p</sub> k)) &nbsp; k = U / U<sub>ref</sub></code></div>
 <div class="eq"><span>Drag</span><code>D = q C<sub>d</sub>A + L² / (q π AR e S) &nbsp; q = ½ ρ V²</code></div>
 <div class="eq"><span>Pack voltage</span><code>U = U<sub>oc</sub>(SoC) − I R(SoC, wear)</code></div>
-<div class="eq"><span>Atmosphere</span><code>p<sub>a</sub> = p<sub>0</sub> (1 − 2.256 × 10⁻⁵ h)<sup>5.256</sup> &nbsp; ρ = ρ<sub>0</sub> (p<sub>a</sub>/p<sub>0</sub>)(T<sub>0</sub>/T)</code></div>
+<div class="eq"><span>Atmosphere</span><code>p<sub>a</sub> = p<sub>0</sub> (1 − 2.256 × 10⁻⁵ h)<sup>5.256</sup> &nbsp; ρ = (p<sub>a</sub> − p<sub>v</sub>)/(R<sub>d</sub> T) + p<sub>v</sub>/(R<sub>v</sub> T)</code></div>
 <div class="eq"><span>Fuselage, axial flow</span><code>Σ σ<sub>j</sub> K<sub>ij</sub> = −U<sub>a</sub> n<sub>x,i</sub> &nbsp; (no flow through the surface)</code></div>
 <div class="eq"><span>Fuselage, crossflow</span><code>φ = U<sub>c</sub> (r + R²/r) cos θ</code></div>
 <div class="eq"><span>Rotor inflow</span><code>v<sub>i</sub> = −V/2 + √( V²/4 + T / (2 ρ A) )</code></div>
@@ -665,7 +677,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="eq"><span>Motor lag</span><code>τ Ṫ<sub>i</sub> = T<sub>c,i</sub> − T<sub>i</sub> &nbsp; τ = 40 ms</code></div>
 
 <h2>Limits</h2>
-<p>The flow model has no viscosity. It cannot show boundary layers, separation on the tail cone, the wake, rotor swirl or blade-tip vortices, turbulence, or shock waves, and its surface pressure is not valid inside the rotor slipstreams. The drag the flight model uses is a drag-area estimate, not an integral of this pressure field. Crosswind, the rotors’ spin inertia and gyroscopic moments, the slipstream over the wing, the potential-flow layers at sideslip (they assume the air comes straight along the axis), plume interaction with the fins, battery heating, real-gas cooling at the regulator and shock losses in the nozzle are not modelled either. The tank is taken to start at 20&nbsp;°C whatever the outside temperature.</p>
+<p>The flow model has no viscosity. It cannot show boundary layers, separation on the tail cone, the wake, rotor swirl or blade-tip vortices, turbulence, or shock waves, and its surface pressure is not valid inside the rotor slipstreams. The drag the flight model uses is a drag-area estimate, not an integral of this pressure field. Crosswind, the rotors’ spin inertia and gyroscopic moments, the slipstream over the wing, the potential-flow layers at sideslip (they assume the air comes straight along the axis), plume interaction with the fins, battery heating, heat picked up in the feed line, real-gas effects inside the nozzle (it expands the air as an ideal gas from the supply state) and shock losses in the nozzle are not modelled either. Near the end of a blow-down the tank air comes within reach of its dew line, and the jet’s exit state is below it: the model flags that but does not condense the air, so the jet may carry fog that it does not account for.</p>
 <h3>What higher fidelity would need</h3>
 <p>A viscous solution needs a Reynolds-averaged or scale-resolving solver such as OpenFOAM or SU2, a body-fitted mesh of roughly 5 to 20 million cells with the rotors as actuator lines or sliding meshes, and hours of workstation or cluster time for each operating point. It cannot run in a browser. Its results could be shown here as tabulated coefficients and imported field slices. Calling any of it accurate would then need wind-tunnel or flight measurements of this airframe, and none exist.</p>
 </section>
@@ -678,6 +690,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 </main>
 <div id="veil" aria-hidden="true"><div id="veilc"><span id="veilt">CRONUS</span><img id="veilm" src="cronus-logo-white.svg" alt="" width="489" height="384"></div></div>
 <script>/* the first page opens behind the veil too; if the scripts below fail, it lifts by itself */(function(){var v=document.getElementById("veil");v.className="in boot";setTimeout(function(){v.className=""},6000)})()</script>
+<script src="airprops.js"></script>
 <script src="phys.js"></script>
 <script src="aero.js"></script>
 <script src="lap.js"></script>

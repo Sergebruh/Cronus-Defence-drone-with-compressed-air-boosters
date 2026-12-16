@@ -74,18 +74,19 @@ const fill=i=>i.style.setProperty('--p',((i.value-i.min)/(i.max-i.min)*100).toFi
 const fillAll=()=>qa('input[type=range]').forEach(fill);
 qa('input[type=range]').forEach(i=>i.addEventListener('input',()=>fill(i)));
 // atmosphere: wind along the flight line (km/h, negative is a headwind) acts at once; temperature and elevation restart the flight
-const windI=el('wind'),gustB=el('gust'),tmpI=el('tmp'),elvI=el('elv'),envB=el('envb');
+const windI=el('wind'),gustB=el('gust'),tmpI=el('tmp'),elvI=el('elv'),humI=el('hum'),envB=el('envb');
 const windTxt=k=>{const a=Math.abs(Math.round(k));return a<1?'Calm':a+' km/h '+(k<0?'headwind':'tailwind')};
 let envT=0;
-const envOut=()=>{text('windo',windTxt(+windI.value));text('tmpo',fmt(P.tempC)+' °C');text('elvo',fmt(P.elev)+' m');text('rhoo',fmt(P.rho,3));text('pao',fmt(P.pa/100));
- envB.disabled=+windI.value===0&&!env.gust&&P.tempC===Ph.ENV0.tempC&&P.elev===Ph.ENV0.elev;
+const envOut=()=>{text('windo',windTxt(+windI.value));text('tmpo',fmt(P.tempC)+' °C');text('elvo',fmt(P.elev)+' m');text('humo',fmt(P.rh*100)+' %');text('rhoo',fmt(P.rho,3));text('pao',fmt(P.pa/100));
+ envB.disabled=+windI.value===0&&!env.gust&&P.tempC===Ph.ENV0.tempC&&P.elev===Ph.ENV0.elev&&P.rh===Ph.ENV0.rh;
  text('benv',`Atmosphere, set on the Flight page: ${fmt(P.tempC)} °C, ${fmt(P.pa/100)} hPa, ${fmt(P.rho,3)} kg/m³.`)};
 const envSet=o=>{Ph.set(o);reset();params();envOut();clearTimeout(envT);envT=setTimeout(()=>window.dispatchEvent(new Event('dart-env')),220)};
 windI.addEventListener('input',()=>{env.w=+windI.value/3.6;envOut();poke()});
 gustB.addEventListener('click',()=>{env.gust=!env.gust;gustB.setAttribute('aria-pressed',env.gust);envOut()});
 tmpI.addEventListener('input',()=>envSet({tempC:+tmpI.value}));
 elvI.addEventListener('input',()=>envSet({elev:+elvI.value}));
-envB.addEventListener('click',()=>{windI.value=0;env.w=0;env.gust=false;gustB.setAttribute('aria-pressed','false');tmpI.value=Ph.ENV0.tempC;elvI.value=Ph.ENV0.elev;fillAll();envSet(Ph.ENV0)});
+humI.addEventListener('input',()=>envSet({rh:+humI.value/100}));
+envB.addEventListener('click',()=>{windI.value=0;env.w=0;env.gust=false;gustB.setAttribute('aria-pressed','false');tmpI.value=Ph.ENV0.tempC;elvI.value=Ph.ENV0.elev;humI.value=Ph.ENV0.rh*100;fillAll();envSet(Ph.ENV0)});
 // reference mass and battery wear restart the flight
 const rwCap=()=>text('rwcap',match?`Both carry ballast up to the Cronus take-off mass of ${fmt(S.m,2)} kg, so only the booster differs.`:`Flown at their own mass: ${fmt(RIV[0].s.m,2)} kg without a booster, ${fmt(RIV[1].s.m,2)} kg with the solid motor.`);
 qa('[data-rw]').forEach(b=>b.addEventListener('click',()=>{match=b.dataset.rw==='1';press('[data-rw]',b);reset();rwCap()}));
@@ -136,9 +137,13 @@ const params=()=>{const m0=Ph.mair0,De='Design',B='Build plan',E='Estimate',C='D
  ['Air system'],
  ['Tank volume, each of two',fmt(P.tankL,1),'L',De],['Tank fill pressure',fmt(P.tankBar),'bar',De],['Regulator set pressure',fmt(P.regBar),'bar',De],['Nozzle throat diameter, each',fmt(P.throatMm,2),'mm',De],
  ['Nozzle exit diameter',fmt(P.throatMm*Math.sqrt(4.47),2),'mm',C],['Air charge, both tanks',fmt(m0*1000),'g',C],['Compressibility at fill pressure',fmt(P.Z,2),'',C],
- ['Blow-down exponent',fmt(P.n,2),'',E],['Nozzle velocity efficiency',fmt(P.eta,2),'',E],['Valve opening time',fmt(P.valveS,2),'s',E],
+ ['Nozzle velocity efficiency',fmt(P.eta,2),'',E],['Nozzle throat discharge coefficient',fmt(P.Cd,2),'',E],['Nozzle exit Mach number',fmt(P.Me,2),'',C],
+ ['Valve opening time',fmt(P.valveS,2),'s',E],['Valve and feed line bore',fmt(P.boreMm,2),'mm',De],['Valve port discharge coefficient',fmt(P.Cdv,2),'',E],['Feed line loss coefficient',fmt(P.Kline,1),'',E],
+ ['Regulator droop at full flow',fmt(P.kDroop*0.047/1e5,1),'bar',E],['Regulator rise over the blow-down',fmt(P.kSPE*(P.tankBar-P.regBar),1),'bar',E],['Regulator response time',fmt(P.tauReg*1000),'ms',E],
+ ['Tank inside area',fmt(P.Ain*1e4),'cm²',C],['Liner, aluminium',fmt(P.mLiner*1000)+' g, '+fmt(P.cLiner),'J/(kg·K)',E],['Wrap, carbon',fmt(P.mWrap*1000)+' g, '+fmt(P.cWrap),'J/(kg·K)',E],
+ ['Liner to wrap conductance',fmt(P.Gwall),'W/K',E],['Tank outside to pod air',fmt(P.hOut),'W/(m²·K)',E],
  ['Atmosphere'],
- ['Air temperature',fmt(P.tempC),'°C',St],['Field elevation',fmt(P.elev),'m',St],['Ambient pressure',fmt(P.pa/100),'hPa',C],['Air density',fmt(P.rho,3),'kg/m³',C],['Speed of sound',fmt(P.aS),'m/s',C],
+ ['Air temperature',fmt(P.tempC),'°C',St],['Relative humidity',fmt(P.rh*100),'%',St],['Field elevation',fmt(P.elev),'m',St],['Ambient pressure',fmt(P.pa/100),'hPa',C],['Air density',fmt(P.rho,3),'kg/m³',C],['Speed of sound',fmt(P.aS),'m/s',C],
  ...(window.CronusLap?(()=>{const Cc=window.CronusLap.course();let k=0;for(let i=0;i<Cc.n;i++)k=Math.max(k,Cc.kap[i]);
   return[['Race course'],['Course length',fmt(Cc.L),'m',De],['Gates','9','',De],['Tightest turn radius',fmt(1/k),'m',C],['Load limit',fmt(window.CronusLap.NMAX),'g',E]]})():[]),
  ['Reference solid motor'],
@@ -180,8 +185,8 @@ const ui=dt=>{
   text('e-vi',fmt(vi,1));text('e-vw',fmt(S.Tp>0.2?AS.Vax+2*vi:0,1));text('e-dl',fmt(S.Tp/P.Aprop));text('e-rpm',fmt(Math.round(D.rpm/100)*100));text('e-tm',fmt(D.tipM,2));
   text('e-cl',q>1?fmt(S.L/(q*P.S),2):'–');text('e-g',fmt(Math.abs(AS.G),2))}
  else if(ptab==='air'){const dg=57.2958,sg=x=>(x>0.05?'+':'')+fmt(Math.abs(x)<0.05?0:x,1);
-  S.B.forEach((b,i)=>{const sd=i?'R':'L',vs=b.valve>=1?(b.md>0.0005?'open':'open · empty'):b.valve>0?(b.fired?'opening':'closing'):b.mair<=Ph.mair1*0.01?'empty':'closed';
-   text('bv'+sd,vs);el('bv'+sd).classList.toggle('on',b.valve>0);text('pt'+sd,fmt(b.Pt/1e5));text('ma'+sd,fmt(b.mair*1000));el('ba'+sd).style.width=(b.mair/Ph.mair1*100).toFixed(1)+'%';
+  S.B.forEach((b,i)=>{const sd=i?'R':'L',vs=b.valve>0&&b.fired&&b.valve>=b.vt-1e-9?(b.md>0.0005?(b.vt<1?fmt(b.vt*100)+' % open':'open'):'open · empty'):b.valve>0?(b.fired?'opening':'closing'):b.mair<=Ph.mair1*0.01?'empty':'closed';
+   text('bv'+sd,vs);el('bv'+sd).classList.toggle('on',b.valve>0);text('pt'+sd,fmt(b.Pt/1e5));text('tt'+sd,fmt(b.Tt-273.15));text('ma'+sd,fmt(b.mair*1000));el('ba'+sd).style.width=(b.mair/Ph.mair1*100).toFixed(1)+'%';
    text('pn'+sd,fmt(b.Pn/1e5,1));text('md'+sd,fmt(b.md*1000));text('fb'+sd,fmt(b.Fb,1))});
   const V=Math.hypot(S.vx,S.vz),tr=V>0.5&&S.launched?Math.atan2(S.vz,S.vx)*dg:0;
   text('y-f',fmt(S.Fb,1));text('y-ax',fmt(S.launched?S.ax:0,1));text('y-az',sg(S.launched?S.az:0));

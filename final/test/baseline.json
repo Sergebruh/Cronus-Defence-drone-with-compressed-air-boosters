@@ -1,54 +1,54 @@
 {
- "recorded": "2026-12-16T22:33:53.462Z",
+ "recorded": "2026-12-16T22:57:56.487Z",
  "note": "model as of the dual-booster release; regression reference, not a validated result",
  "cases": {
   "cruise_props": {
-   "peak_kmh": 264.89865,
-   "x_m": 1130.462629,
-   "y_m": 24.981699,
-   "soc": 0.509407
+   "peak_kmh": 264.851288,
+   "x_m": 1130.761226,
+   "y_m": 24.981569,
+   "soc": 0.508709
   },
   "boost_both": {
-   "peak_kmh": 376.389503,
-   "x_m": 1235.200549,
-   "y_m": 24.947334,
-   "soc": 0.579494,
-   "mair_g": 4.881026
+   "peak_kmh": 357.66708,
+   "x_m": 1220.398279,
+   "y_m": 24.974877,
+   "soc": 0.567715,
+   "mair_g": 1.090655
   },
   "boost_left_hold": {
-   "peak_kmh": 304.182034,
-   "x_m": 1111.189539,
-   "z_m": 202.653401,
-   "psi_max_deg": 34.985112,
-   "psi_end_deg": 2.21918
+   "peak_kmh": 298.289424,
+   "x_m": 1132.048792,
+   "z_m": 133.173987,
+   "psi_max_deg": 25.093658,
+   "psi_end_deg": 1.131171
   },
   "boost_right_hold": {
-   "peak_kmh": 304.182034,
-   "x_m": 1111.189539,
-   "z_m": -202.653401,
-   "psi_max_deg": -34.985112,
-   "psi_end_deg": -2.21918
+   "peak_kmh": 298.289424,
+   "x_m": 1132.048792,
+   "z_m": -133.173987,
+   "psi_max_deg": -25.093658,
+   "psi_end_deg": -1.131171
   },
   "boost_left_free": {
-   "x_m": 539.264322,
-   "z_m": 1.792256,
-   "psi_end_deg": 49.994817
+   "x_m": 649.538921,
+   "z_m": 167.222842,
+   "psi_end_deg": 49.93046
   },
   "rival_solid": {
-   "peak_kmh": 342.964832,
-   "x_m": 1193.38573
+   "peak_kmh": 342.984887,
+   "x_m": 1193.639677
   },
   "booster_one": {
-   "charge_g": 136.536389,
-   "impulse_Ns": 67.356132,
-   "peak_N": 26.386903,
-   "burn_s": 3.547
+   "charge_g": 132.325472,
+   "impulse_Ns": 57.334379,
+   "peak_N": 23.459144,
+   "burn_s": 4.939
   },
   "race": {
-   "air_lap_s": 24.057596,
-   "solid_lap_s": 25.258837,
-   "none_lap_s": 26.613078,
-   "v0_kmh": 186.166504
+   "air_lap_s": 24.291962,
+   "solid_lap_s": 25.223464,
+   "none_lap_s": 26.57794,
+   "v0_kmh": 186.4865
   }
  }
 }

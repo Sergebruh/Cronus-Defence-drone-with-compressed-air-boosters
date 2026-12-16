@@ -17,7 +17,7 @@ const DT=0.005,T0=-0.3;let H=[],FL=[],TEND=0,MD0=0,X0=0,V0=0,PERF={};
 const build=()=>{H=[];FL=[];PA=P.pa;
  {const s={mair:Ph.mair1,valve:0,fired:false,imp:0};let t=T0,tail=0;
   for(let i=0;i<8000;i++){if(t>=0)s.fired=true;for(let k=0;k<5;k++)Ph.airB(s,0.001);
-   H.push({t,Pt:s.Pt,Tt:s.Tt,Pc:s.Pc,md:s.md,ve:s.ve,Fb:s.Fb,m:s.mair,valve:s.valve,imp:s.imp});
+   H.push({t,Pt:s.Pt,Tt:s.Tt,Pc:s.Pc,Tc:s.Tc,Pn:s.Pn,Tw:s.Tw,md:s.md,ve:s.ve,Fb:s.Fb,m:s.mair,valve:s.valve,imp:s.imp});
    t+=DT;if(s.valve>=1&&s.md===0&&++tail>60)break}}
  TEND=H[H.length-1].t;MD0=(H.find(h=>h.valve>=1)||H[H.length-1]).md;
  // the same blow-down flown by the flight physics: a 10 s cruise on the props, then the valve opens at t = 0
@@ -55,14 +55,17 @@ const flowH=x=>{const h=hAt(x);return x<SEP?h:x>740?HSEP+h-EXITH:Math.min(h,HSEP
 
 // ---------- the gas state at a station x for a blow-down sample st: static pressure, static temperature, Mach number, velocity ----------
 // o.j is how much of the jet is left at x (0 outside the jet or with no flow)
-const sample=(x,st,o)=>{const Tt=st.Tt,v=st.valve,Pt=st.Pt,Pc=st.Pc;o.j=0;
+const sample=(x,st,o)=>{const T0=st.Tt,v=st.valve,Pt=st.Pt,Pc=st.Pc,Tc=st.Tc==null?T0:st.Tc;o.j=0;let Tt=T0;
  if(x<282){o.p=Pt;o.T=Tt;o.M=0;o.u=0;return o}
- const pd=Math.max(PA,v*Pc),ch=st.md>0&&pd>1.9*PA;   // stagnation pressure after the valve; choked while it is well above ambient
+ // stagnation pressure at the nozzle, after the valve and feed line; choked while it is well above ambient
+ const pd=st.md>0&&st.Pn>0?st.Pn:Math.max(PA,v>0?Pc:PA),ch=st.md>0&&pd>1.9*PA;
  if(x<343){const M=ch?nx(x).M*v*Pc/Pt:0;o.p=Pt;o.T=Tt;o.M=M;o.u=M*Math.sqrt(ga*Rg*Tt);return o}
  if(x<351){ // the regulator seat throttles tank pressure down to the set pressure; sonic in the gap while the ratio is above about 1.9
   const s=(x-343)/8,Mg=ch?Math.min(1,Math.sqrt(5*(Math.pow(Pt/Pc,0.2857)-1)))*Math.min(1,v*4):0,M=Math.max(4*s*(1-s)*Mg,ch?nx(351).M*v*s:0);
-  o.p=Pt*Math.pow(Pc/Pt,s);o.T=Tt/(1+0.2*M*M);o.M=M;o.u=M*Math.sqrt(ga*Rg*o.T);return o}
- if(x<512){const n=nx(x),M=ch?n.M*v:0;o.p=Pc/Math.pow(1+0.2*M*M,3.5);o.T=Tt/(1+0.2*M*M);o.M=M;o.u=M*Math.sqrt(ga*Rg*o.T);return o}
+  Tt=T0+(Tc-T0)*s;o.p=Pt*Math.pow(Pc/Pt,s);o.T=Tt/(1+0.2*M*M);o.M=M;o.u=M*Math.sqrt(ga*Rg*o.T);return o}
+ // after the seat the air is at the regulator outlet temperature (cooled by throttling); the valve and line take Pc down to pd
+ Tt=Tc;
+ if(x<512){const n=nx(x),M=ch?n.M*Math.min(1,v):0,pl=Pc+(pd-Pc)*clamp((x-351)/161,0,1);o.p=pl/Math.pow(1+0.2*M*M,3.5);o.T=Tt/(1+0.2*M*M);o.M=M;o.u=M*Math.sqrt(ga*Rg*o.T);return o}
  if(!ch){o.p=v>0?pd:PA;o.T=v>0?Tt:293;o.M=0;o.u=0;return o}
  const Ms=SEP<=740?Math.sqrt(5*(Math.pow(pd/PA,0.2857)-1)):EXIT.M;   // Mach number of the stream once it has left the wall
  if(x<=740){const loss=1-(1-P.eta)*clamp((x-648)/(Math.min(SEP,740)-648),0,1);
@@ -114,7 +117,7 @@ const fill=()=>{fillOne(TR[0]);fillOne(TR[1])};
 let stage='all',gap=0,tL=0,LH=[],LS=null,flowing=false,side=0;const speed=0.2,PI=Math.PI,SD=[{},{}];
 // the two lines sit side by side across the view: left (z = 0) nearest the default camera, right behind it, as they sit on the airframe
 const ZS=300,ZO=[0,-ZS];
-const snapOf=(d)=>({t:d.tL,Pt:d.LS.Pt,Tt:d.LS.Tt,Pc:d.LS.Pc,md:d.LS.md,ve:d.LS.ve,Fb:d.LS.Fb,m:d.LS.mair,valve:d.LS.valve,imp:d.LS.imp});
+const snapOf=(d)=>({t:d.tL,Pt:d.LS.Pt,Tt:d.LS.Tt,Pc:d.LS.Pc,Tc:d.LS.Tc,Pn:d.LS.Pn,Tw:d.LS.Tw,md:d.LS.md,ve:d.LS.ve,Fb:d.LS.Fb,m:d.LS.mair,valve:d.LS.valve,imp:d.LS.imp});
 const snap=()=>snapOf(SD[side]);
 const show=i=>{side=i;const d=SD[i];LS=d.LS;tL=d.tL;LH=d.LH;gap=d.gap};
 const resetOne=d=>{d.LS={mair:Ph.mair1,valve:0,fired:false,imp:0};Ph.airB(d.LS,0);d.tL=0;d.gap=0;d.flow=false;d.LH=[];d.LH.push(snapOf(d))};
@@ -523,7 +526,7 @@ const distribution=st=>{const F=FIELDS[field],y0=HV+24,y1=Hh-(W>=720?18:8),h=y1-
 
 // ---------- time histories ----------
 const nice=v=>{const e=Math.pow(10,Math.floor(Math.log10(v))),m=v/e;return[1,1.5,2,2.5,3,4,5,6,8,10].find(c=>m<=c)*e};
-const charts=[[el('g1'),[['Pt',1e-5,C.ink],['Pc',1e-5,C.blue]],()=>[0,nice(P.tankBar*1.02)],4],[el('g2'),[['Fb',1,C.ink]],()=>[0,nice(PERF.pk*1.05)],4],[el('g3'),[['Tt',1,C.ink,-273.15]],()=>[-200,50],5]];
+const charts=[[el('g1'),[['Pt',1e-5,C.ink],['Pc',1e-5,C.blue]],()=>[0,nice(P.tankBar*1.02)],4],[el('g2'),[['Fb',1,C.ink]],()=>[0,nice(PERF.pk*1.05)],4],[el('g3'),[['Tt',1,C.ink,-273.15],['Tc',1,C.blue,-273.15]],()=>[-200,50],5]];
 const drawCharts=()=>{for(const[c,series,rng,nt]of charts){const w=c.clientWidth,h=c.clientHeight;if(!w)continue;
  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);g.font='10px '+MONO;g.textBaseline='middle';
@@ -545,12 +548,12 @@ const drawCharts=()=>{for(const[c,series,rng,nt]of charts){const w=c.clientWidth
 const text=(id,v)=>{const e=el(id);if(e&&e.textContent!==v)e.textContent=v};
 const perf=()=>{text('k-pk',num(PERF.pk,1));text('k-treg',num(PERF.treg,2));text('k-tb',num(PERF.tb,2));text('k-imp',num(PERF.imp,1));
  text('k-isp',num(PERF.imp/(PERF.m0*9.81),1));text('k-m0',num(PERF.m0*1000));text('k-v0',num(V0*3.6));text('k-vp',num(PERF.vp*3.6));text('k-dv','+'+num((PERF.vp-V0)*3.6));
- text('c-eps',num(EPS,2));text('c-imp',num(PERF.imp)+' N·s');text('c-n',num(P.n,2));text('c-vs',num(P.valveS,2)+' s');text('c-reg',num(P.regBar)+' bar')};
+ text('c-eps',num(EPS,2));text('c-imp',num(PERF.imp)+' N·s');text('c-vs',num(P.valveS,2)+' s');text('c-reg',num(P.regBar)+' bar')};
 const readouts=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,on=st.md>0,ex=sample(740,st,{});
- text('d0',num(tL,2));text('d1',num(bar,1));text('d2',num(st.m*1000));text('d2b',num(st.Tt-273.15));text('d3',num(pc,1));
+ text('d0',num(tL,2));text('d1',num(bar,1));text('d2',num(st.m*1000));text('d2b',num(st.Tt-273.15));text('d2c',num((st.Tw==null?st.Tt:st.Tw)-273.15,1));text('d3',num(pc,1));text('d3t',num((st.Tc==null?st.Tt:st.Tc)-273.15));text('d3n',num((st.Pn||0)/1e5,1));
  text('d4',num(st.md*1000,1));text('d5',num(st.ve));text('d6',num(st.Fb,1));text('d6b',num(st.imp,1));
- text('c-tt',num(st.Tt-273.15)+' °C');text('c-gap',gap<0.15?'closed':num(gap/7*100)+' % open');
- text('c-md',num((on?st.md:MD0)*1000)+' g/s');text('c-p0',num(pc));text('c-pe',num(ex.p/1e5,2));text('c-me',num(ex.M,2));text('c-te',num(ex.T-273.15)+' °C');
+ text('c-tt',num(st.Tt-273.15)+' °C');text('c-tw',num((st.Tw==null?st.Tt:st.Tw)-273.15,1)+' °C');text('c-jt',num(st.Tt-(st.Tc==null?st.Tt:st.Tc))+' °C');text('c-dp',num(on?(st.Pc-st.Pn)/1e5:0,1)+' bar');text('c-gap',gap<0.15?'closed':num(gap/7*100)+' % open');
+ text('c-md',num((on?st.md:MD0)*1000)+' g/s');text('c-p0',num(on&&st.Pn?st.Pn/1e5:pc,1));text('c-pe',num(ex.p/1e5,2));text('c-me',num(ex.M,2));text('c-te',num(ex.T-273.15)+' °C');
  text('c-f',num(st.md,3)+' kg/s × '+num(st.ve)+' m/s = '+num(st.Fb,1)+' N')};
 
 // ---------- one frame ----------

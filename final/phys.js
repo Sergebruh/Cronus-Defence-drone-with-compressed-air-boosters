@@ -8,7 +8,8 @@
 // Prop, wing and drag numbers match the earlier sim; masses come from the build plan.
 // The air around it (density, ambient pressure, speed of sound) follows the outside temperature and the field elevation.
 (function(root){
-const g=9.81,R=287,ga=1.4;
+const g=9.80665,ga=1.4;   // standard gravity; gamma of air for the nozzle (ideal-gas expansion below 60 bar)
+const AP=typeof module!=='undefined'?require('./airprops.js'):root.CronusAirProps,RA=AP.R,R=RA;
 const Gam=Math.sqrt(ga)*Math.pow(2/(ga+1),(ga+1)/(2*(ga-1)));
 const P={
   mDry:1.174,       // everything except the two tanks, their regulators and the air (component table in model.js)
@@ -52,8 +53,23 @@ const P={
   rateKi:40,iwMax:0.6,// rate loop integral gain, 1/s^2, and its limit, rad (controller design choice)
   tauFa:0.5,        // time constant of the guidance estimate of the aerodynamic force, s (controller design choice)
   thMax:1.92,       // most tilt the guidance asks for, rad (110 degrees from vertical; controller design choice)
-  Z:1.08,           // real-gas compressibility at the fill pressure, set in setup()
-  n:1.25,           // polytropic blowdown exponent (guess)
+  Z:1.11,           // real-gas compressibility at the fill pressure and 20 C, set in setup() from the property table
+  rh:0,             // relative humidity of the outside air, 0..1 (setting; 0 is the standard dry atmosphere)
+  // ---- air system, per booster (thermodynamic model) ----
+  rIn:0.024,        // tank inner radius, m (0.4 L in a 48 mm bore)
+  mLiner:0.10,cLiner:900,  // aluminium liner mass, kg, and specific heat, J/(kg K) (estimate)
+  mWrap:0.13,cWrap:1000,   // carbon overwrap mass and specific heat (estimate)
+  Gwall:16,         // conductance liner to the middle of the wrap, W/K (0.6 W/(m K) carbon, 1.5 mm, 0.04 m^2; estimate)
+  hOut:10,Aout:0.045,      // outside of the tank to the air in the pod, W/(m^2 K), and area, m^2 (estimate)
+  hInK:1,           // multiplier on the inside natural-convection coefficient (1 = the correlation; for sensitivity studies)
+  kSPE:0.0056,      // regulator supply-pressure effect: outlet rise per unit fall of tank pressure (estimate, 1.5 bar over the blow-down)
+  kDroop:4.3e6,     // regulator droop with flow, Pa per kg/s (estimate, 2 bar at 47 g/s)
+  tauReg:0.02,      // regulator outlet response time, s (estimate)
+  boreMm:4.57,      // ball valve and feed line bore, mm (1/4 in tube, 0.035 in wall)
+  Kline:2.3,        // feed line loss coefficient: tube friction, entry, two fittings and the turn into the nozzle (estimate)
+  Cdv:0.9,          // ball valve port discharge coefficient (estimate)
+  Cd:0.98,          // nozzle throat discharge coefficient (estimate for a rounded convergent entry)
+  eps:4.47,         // nozzle exit to throat area ratio (design)
   eta:0.92,         // nozzle velocity efficiency (guess)
   valveS:0.10,      // ball valve opening time, s (guess)
   tempC:20,elev:0,  // outside air temperature, deg C, and field elevation, m
@@ -78,16 +94,24 @@ let At,Vt,mair0,At1,mair1,ST=[];
 // Z rises with fill pressure: about 1.0 up to 100 bar and 1.08 at 310 bar, at room temperature
 function setup(){
   // standard-atmosphere pressure at the field elevation; density is 1.2 kg/m^3 at 20 C and sea level, as before
-  P.pa=101325*Math.pow(1-2.25577e-5*P.elev,5.25588);P.Ta=273.15+P.tempC;P.rho=1.2*(P.pa/101325)*(293.15/P.Ta);
+  P.pa=101325*Math.pow(1-2.25577e-5*P.elev,5.25588);P.Ta=273.15+P.tempC;
+  // moist air: water vapour at the relative humidity (Buck's saturation pressure) displaces dry air, which lowers density
+  P.pv=P.rh*611.21*Math.exp((18.678-P.tempC/234.5)*(P.tempC/(257.14+P.tempC)));P.rho=(P.pa-P.pv)/(287.05*P.Ta)+P.pv/(461.5*P.Ta);
   P.aS=Math.sqrt(ga*R*P.Ta);P.mu=1.716e-5*Math.pow(P.Ta/273.15,1.5)*383.55/(P.Ta+110.4); // speed of sound, Sutherland viscosity
   At1=Math.PI*Math.pow(P.throatMm/2000,2);At=P.nB*At1;Vt=P.tankL/1000;P.Z=1+0.08*Math.pow(Math.max(0,(P.tankBar-100)/210),1.5);
-  mair1=P.tankBar*1e5*Vt/(R*293)/P.Z;mair0=P.nB*mair1;
+  // each tank is filled to the fill pressure at 20 C (the fill station), then soaks to the outside temperature
+  const rf=gas.rho(P.tankBar*1e5,293.15);P.Z=gas.Z(rf,293.15);mair1=rf*Vt;mair0=P.nB*mair1;
+  // tank inside: a cylinder of the bore below holding the tank volume; valve bore and feed line as equivalent areas
+  P.Ain=2*Math.PI*P.rIn*(Vt/(Math.PI*P.rIn*P.rIn))+2*Math.PI*P.rIn*P.rIn;
+  P.Abore=Math.PI*Math.pow(P.boreMm/2000,2);P.Aline=P.Abore/Math.sqrt(P.Kline);
+  // nozzle exit Mach number for the area ratio (supersonic branch) and the exit-to-supply pressure ratio
+  {let M=3;for(let i=0;i<40;i++){const f=Math.pow((1+0.2*M*M)/1.2,3)/M-P.eps,d=(Math.pow((1+0.2*M*M)/1.2,3)/M*(-1/M+1.2*M/(1+0.2*M*M)));M-=f/d}P.Me=M;P.peR=Math.pow(1+0.2*M*M,-3.5)}
   // crossflow strips along the body, 20 mm long: station (m from the nose) and drag area of the body plus the two pods
   ST=[];for(let x=0.01;x<0.54;x+=0.02){const mm=x*1000,rb=mm<70?47.5*Math.sqrt(1-Math.pow(1-mm/70,2)):mm<430?47.5:47.5-(mm-430)/110*34.5,
     rp=mm<178||mm>505?0:mm<218?32*Math.sqrt(1-Math.pow(1-(mm-178)/40,2)):mm<452?32:32-(mm-452)/53*22.5;
     ST.push(x,P.CdX*0.02*(2*rb+2*0.6*2*rp)/1000)}}
-setup();
-const BASE={tankBar:P.tankBar,regBar:P.regBar,throatMm:P.throatMm},ENV0={tempC:P.tempC,elev:P.elev};
+P.g=g;
+const BASE={tankBar:P.tankBar,regBar:P.regBar,throatMm:P.throatMm},ENV0={tempC:P.tempC,elev:P.elev,rh:P.rh};
 function set(o){Object.assign(P,o);setup()}
 // typical LiPo open-circuit voltage per cell against state of charge
 const OC=[[0,3.27],[0.05,3.5],[0.1,3.62],[0.2,3.7],[0.3,3.74],[0.4,3.77],[0.5,3.8],[0.6,3.84],[0.7,3.9],[0.8,3.98],[0.9,4.08],[1,4.2]];
@@ -100,7 +124,7 @@ function windAt(env,t){if(!env||!env.w)return 0;return env.w*(env.gust?1+0.3*Mat
 // 'solid' swaps the tank for a solid rocket motor
 // bal is ballast: with match on, a rival carries dead weight so it leaves the stand at the Dart's take-off mass.
 function massOf(s){return P.mDry+s.bal+(s.kind==='air'?P.tankKg+s.mair:s.kind==='solid'?P.solidCase+s.sprop:0)}
-function booster(sd,sg){return{sd,sg,mair:mair1,valve:0,fired:false,k:1,Pt:P.tankBar*1e5,Pc:P.regBar*1e5,Pn:0,Tt:293,md:0,ve:0,Fb:0,imp:0,tFire:null}}
+function booster(sd,sg){const b={sd,sg,mair:mair1,valve:0,fired:false,k:1,md:0,ve:0,Fb:0,imp:0,tFire:null};initTank(b,1);return b}
 function init(o){const a=P.ages[(o&&o.age)||0],kind=(o&&o.kind)||'air';
   const own=kind==='air'?P.tankKg+mair0:kind==='solid'?P.solidCase+P.solidProp:0,bal=o&&o.match?P.tankKg+mair0-own:0;
   return{kind,bal,sprop:P.solidProp,sburn:P.solidBurn,t:0,m:P.mDry+bal+own,x:0,y:P.y0,vx:0,vy:0,vax:0,vay:0,w:0,th:0,launched:false,tl:0,
@@ -117,28 +141,107 @@ function wire(s){if(s.B)Object.defineProperty(s,'fired',{get(){return s.B[0].fir
 const init0=init;init=o=>wire(init0(o));
 function clone(s){const c=Object.assign({},s);for(const k of['q','om','iw','Tr','Faw','FaF','Mb','Ma','Mc'])if(s[k])c[k]=s[k].slice();if(s.B){delete c.fired;c.B=s.B.map(b=>Object.assign({},b));wire(c)}return c}
 
-// tank, regulator, valve and nozzle. Works on any state that has mair, valve, fired and imp; k (0..1, default 1) is the
-// valve setting: a part-open valve meters the regulated air, so the nozzle sees k times the regulator pressure (simplified).
-function airCore(s,dt,m0,A){
-  s.Pt=Math.pow(s.mair/m0,P.n)*P.tankBar*1e5; s.Tt=293*Math.pow(s.mair/m0,P.n-1);
-  s.Pc=Math.min(s.Pt,P.regBar*1e5);
-  // the valve turns open while fired is set and turns back shut when it is cleared (the boost firmware can close it early)
-  if(s.fired)s.valve=Math.min(1,s.valve+dt/P.valveS);else if(s.valve>0)s.valve=Math.max(0,s.valve-dt/P.valveS);
-  s.md=0;s.ve=0;s.Fb=0;
-  const pa=P.pa,Pn=(s.k==null?1:s.k)*s.Pc;s.Pn=s.valve>0?Pn:0;
-  if(s.valve>0&&Pn>2*pa&&s.mair>1e-4*m0/mair0){
-    const cstar=Math.sqrt(R*s.Tt)/Gam;
-    s.md=s.valve*Pn*A/cstar;                    // choked flow through the throat
-    s.ve=Math.sqrt(2*ga/(ga-1)*R*s.Tt*(1-Math.pow(pa/Pn,(ga-1)/ga)))*P.eta;
-    s.Fb=s.md*s.ve; s.mair=Math.max(0,s.mair-s.md*dt);
-  }
-  s.imp+=s.Fb*dt;
+// ---------- real-gas air ----------
+// Compressibility Z and internal energy u of dry air on a density x temperature grid, from the reference equation of state
+// (airprops.js, written by tools/air_table.py with CoolProp), interpolated bilinearly: under 0.05 % in Z and 15 J/kg in u
+// against the equation itself over 150 to 360 K and up to 440 kg/m^3.
+function lerp2(tab,ga1,ga2,a,b){const[a0,da,na]=ga1,[b0,db,nb]=ga2;let x=(a-a0)/da,y=(b-b0)/db;
+  x=x<0?0:x>na-1.000001?na-1.000001:x;y=y<0?0:y>nb-1.000001?nb-1.000001:y;
+  const i=x|0,j=y|0,fx=x-i,fy=y-j,k=i*nb+j;
+  return tab[k]*(1-fx)*(1-fy)+tab[k+nb]*fx*(1-fy)+tab[k+1]*(1-fx)*fy+tab[k+nb+1]*fx*fy}
+// Below about 132 K the air can cross its dew line. The table holds the gas phase only (smooth, and metastable inside the
+// two-phase dome): the model does not condense the air, it flags the state (supersat) so the pages can say so.
+const SAT=AP.sat,TSAT=SAT.T[0]+SAT.T[1]*(SAT.T[2]-1);
+function satAt(T,o){let x=(T-SAT.T[0])/SAT.T[1];x=x<0?0:x>SAT.T[2]-1.000001?SAT.T[2]-1.000001:x;const i=x|0,f=x-i;
+  for(const k of['rv','rl','uv','ul','pv'])o[k]=SAT[k][i]*(1-f)+SAT[k][i+1]*f;return o}
+const SO={};
+const gas={
+  R:RA,
+  Zg:(r,T)=>lerp2(AP.Z,AP.rho,AP.T,r,T),ug:(r,T)=>lerp2(AP.u,AP.rho,AP.T,r,T),
+  u:(r,T)=>gas.ug(r,T),
+  p:(r,T)=>gas.Zg(r,T)*r*RA*T,
+  Z:(r,T)=>gas.Zg(r,T),
+  h:(r,T)=>gas.ug(r,T)+gas.Zg(r,T)*RA*T,
+  // supersaturation: pressure over the dew pressure at that temperature (above 1 the vapour could condense)
+  supersat(p,T){if(T>=TSAT)return 0;satAt(T,SO);return p/SO.pv},
+  // saturation (dew) temperature at a pressure, for the condensation flags; NaN above the critical region
+  Tdew(p){if(p>=SAT.pv[SAT.T[2]-1])return NaN;let lo=0,hi=SAT.T[2]-1;while(hi-lo>1){const m=(lo+hi)>>1;if(SAT.pv[m]<p)lo=m;else hi=m}
+    if(p<=SAT.pv[0])return SAT.T[0];return SAT.T[0]+SAT.T[1]*(lo+(p-SAT.pv[lo])/(SAT.pv[hi]-SAT.pv[lo]))},
+  mu:(r,T)=>lerp2(AP.mu,AP.rho1,AP.T1,r,T),k:(r,T)=>lerp2(AP.k,AP.rho1,AP.T1,r,T),
+  cp:(r,T)=>lerp2(AP.cp,AP.rho1,AP.T1,r,T),beta:(r,T)=>lerp2(AP.beta,AP.rho1,AP.T1,r,T),
+  // temperature from density and internal energy: u rises with T at fixed density, so a safeguarded Newton search
+  T(r,u,Tg){let lo=AP.T[0],hi=AP.T[0]+AP.T[1]*(AP.T[2]-1),T=Math.min(hi,Math.max(lo,Tg||293));
+    for(let i=0;i<60;i++){const f=gas.u(r,T)-u;if(f>0)hi=T;else lo=T;const d=(gas.u(r,T+0.05)-gas.u(r,T-0.05))/0.1;
+      let Tn=d>1?T-f/d:(lo+hi)/2;if(!(Tn>lo&&Tn<hi))Tn=(lo+hi)/2;if(Math.abs(Tn-T)<1e-7){T=Tn;break}T=Tn}return T},
+  // density of the gas phase from pressure and temperature
+  rho(p,T,rg){let r=rg||p/(RA*T);for(let i=0;i<20;i++){const f=gas.Zg(r,T)*r*RA*T-p,d=(gas.Zg(r+0.05,T)*(r+0.05)-gas.Zg(Math.max(0,r-0.05),T)*Math.max(0,r-0.05))*RA*T/(r+0.05-Math.max(0,r-0.05));
+    const dr=-f/d;r+=dr;if(r<1e-6)r=1e-6;if(Math.abs(dr)<1e-10*r)break}return r},
+  // temperature after isenthalpic throttling (regulator) to pressure p from enthalpy h, gas phase
+  throttle(h,p,Tg){let T=Tg||293,r=gas.rho(p,T);
+    for(let i=0;i<12;i++){r=gas.rho(p,T,r);const hh=(rr,TT)=>gas.ug(rr,TT)+gas.Zg(rr,TT)*RA*TT,f=hh(r,T)-h,r2=gas.rho(p,T+0.1,r),d=(hh(r2,T+0.1)-hh(r,T))/0.1;
+      const dT=-f/(d>1?d:1004);T+=dT;if(Math.abs(dT)<1e-6)break}return T},
+  inRange:(r,T)=>T>=AP.T[0]&&T<=AP.T[0]+AP.T[1]*(AP.T[2]-1)&&r<=AP.rho[1]*(AP.rho[2]-1)};
+// isentropic flow function of an orifice or throat: mass flow = A p0 psi(p/p0) / sqrt(R T0) (ideal gas, gamma 1.4)
+const RCRIT=Math.pow(2/(ga+1),ga/(ga-1));
+function psiF(r){return r<=RCRIT?Gam:r>=1?0:Math.sqrt(2*ga/(ga-1)*(Math.pow(r,2/ga)-Math.pow(r,(ga+1)/ga)))}
+// open area of the ball valve as a fraction of its bore: the bore through the ball slides across the seat port as the ball
+// turns, two equal circles whose centres part by 2 r sin(theta), closed at 90 degrees (theta = (1 - opening) x 90 degrees)
+function valveFrac(phi){if(phi<=0)return 0;if(phi>=1)return 1;const d=2*Math.sin((1-phi)*Math.PI/2);if(d>=2)return 0;
+  return(2*Math.acos(d/2)-d/2*Math.sqrt(4-d*d))/Math.PI}
+// natural convection inside the tank: turbulent vertical-surface correlation Nu = 0.13 Ra^(1/3), so h does not depend on size
+function hIn(r,T,Tw){const dT=Math.abs(Tw-T);if(dT<1e-6||r<1e-3)return 0;const Tf=(T+Tw)/2;
+  const k=gas.k(r,Tf),mu=gas.mu(r,Tf),cp=gas.cp(r,Tf),b=Math.abs(gas.beta(r,Tf));
+  return P.hInK*0.13*k*Math.cbrt(g*b*dT*r*r*cp/(mu*k))}
+// the nozzle supply pressure: the valve and feed line in series with the nozzle throat, solved so that the same mass flows
+// through both (bisection on the pressure between them)
+function flowSolve(Pc,T0,phi,nT,o){const sq=Math.sqrt(RA*T0),Av=P.Cdv*nT*P.Abore*valveFrac(phi);o.md=0;o.Pn=0;if(Av<=0||Pc<=P.pa)return o;
+  const Ae=1/Math.sqrt(1/(Av*Av)+1/Math.pow(nT*P.Aline,2)),An=P.Cd*nT*At1;
+  let lo=P.pa,hi=Pc;for(let i=0;i<40;i++){const pn=(lo+hi)/2,f=Ae*Pc*psiF(pn/Pc)-An*pn*psiF(P.pa/pn);if(f>0)lo=pn;else hi=pn}
+  o.Pn=(lo+hi)/2;o.md=An*o.Pn*psiF(P.pa/o.Pn)/sq;return o}
+// thrust of a fixed-geometry convergent-divergent nozzle (area ratio P.eps). Under-expanded: momentum plus pressure thrust at
+// the exit. Over-expanded: the flow leaves the wall where it reaches ambient pressure (as drawn in the cutaway), so thrust
+// is the expansion to ambient. Velocities times the nozzle velocity efficiency.
+function thrustOf(md,Pn,T0,nT,o){o.F=0;o.ve=0;o.pe=P.pa;o.Te=T0;if(md<=0)return o;const cpA=ga*RA/(ga-1),pa=P.pa;
+  if(Pn*RCRIT<pa){o.ve=P.eta*Math.sqrt(2*cpA*T0*(1-Math.pow(pa/Pn,(ga-1)/ga)));o.Te=T0*Math.pow(pa/Pn,(ga-1)/ga);o.F=md*o.ve;return o}
+  const pe=Pn*P.peR;o.pe=pe;
+  if(pe>=pa){const Te=T0/(1+0.2*P.Me*P.Me),ue=P.eta*P.Me*Math.sqrt(ga*RA*Te);o.Te=Te;o.F=md*ue+(pe-pa)*nT*At1*P.eps;o.ve=o.F/md}
+  else{o.ve=P.eta*Math.sqrt(2*cpA*T0*(1-Math.pow(pa/Pn,(ga-1)/ga)));o.Te=T0*Math.pow(pa/Pn,(ga-1)/ga);o.F=md*o.ve}
+  return o}
+const FO={},TO={};
+// tank, wall, regulator, valve, feed line and nozzle, for nT identical tanks lumped together (1: one booster, 2: both).
+// Works on any state that has mair, valve, fired and imp; the rest is filled in on the first call. k (0..1, default 1) is
+// the valve opening the servo is commanded to while fired is set.
+function initTank(s,nT){const V=nT*Vt,r=s.mair/V,T=P.Ta;s.Tt=T;s.Tw=T;s.Tf=T;s.U=s.mair*gas.u(r,T);s.U0=s.U;s.m0=s.mair;
+  s.Pt=gas.p(r,T);s.Pc=Math.min(s.Pt,P.regBar*1e5);s.Tc=T;s.Qin=0;s.Hout=0;s.Pn=0;s.md=0;s.Te=T;s.pe=P.pa;if(s.valve==null)s.valve=0}
+function airCore(s,dt,nT){
+  if(s.U==null)initTank(s,nT);
+  const V=nT*Vt,m=s.mair,r=m/V;
+  const T=m>1e-9?gas.T(r,s.U/m,s.Tt):s.Tt;s.Tt=T;s.Pt=m>1e-9?gas.p(r,T):0;const ht=m>1e-9?gas.h(r,T):0;s.rhoT=r;
+  if(m>1e-9&&!gas.inRange(r,T))s.gasFault='tank air outside the property table';
+  // heat from the liner into the air, and the two wall layers: aluminium liner, carbon wrap, outside air
+  const Qg=hIn(r,T,s.Tw)*nT*P.Ain*(s.Tw-T);s.hIn=hIn(r,T,s.Tw);
+  const Gl=nT*P.Gwall*(s.Tf-s.Tw),Qo=nT*P.hOut*P.Aout*(P.Ta-s.Tf);
+  // regulator: set pressure, rising as the supply falls and drooping with flow, followed with a short lag; never above the tank
+  const Pcs=Math.min(s.Pt,P.regBar*1e5+P.kSPE*(P.tankBar*1e5-s.Pt)-P.kDroop*s.md/nT);
+  s.Pc+=(Pcs-s.Pc)*(1-Math.exp(-dt/P.tauReg));if(s.Pc>s.Pt)s.Pc=s.Pt;
+  // the servo turns the ball toward the commanded opening at the valve's full-travel rate
+  const tgt=s.fired?(s.k==null?1:s.k):0;s.vt=tgt;
+  if(s.valve<tgt)s.valve=Math.min(tgt,s.valve+dt/P.valveS);else if(s.valve>tgt)s.valve=Math.max(tgt,s.valve-dt/P.valveS);
+  // the air cools through the regulator at constant enthalpy (Joule-Thomson), then reaches the nozzle
+  s.Tc=m>1e-9&&s.Pc>0?gas.throttle(ht,s.Pc,s.Tc||T):T;
+  s.md=0;s.ve=0;s.Fb=0;s.Pn=0;s.pe=P.pa;s.Te=s.Tc;
+  if(s.valve>0&&m>1e-6*nT&&s.Pc>P.pa*1.02){flowSolve(s.Pc,s.Tc,s.valve,nT,FO);
+    s.md=Math.min(FO.md,m/dt);s.Pn=FO.Pn;thrustOf(s.md,s.Pn,s.Tc,nT,TO);s.Fb=TO.F;s.ve=TO.ve;s.pe=TO.pe;s.Te=TO.Te}
+  // the jet's exit state against air's dew line: above 1 it could condense (fog in the jet; not modelled)
+  s.jetSat=s.md>0?gas.supersat(Math.max(s.pe,P.pa),s.Te):0;s.tankSat=s.mair>0?gas.supersat(s.Pt,s.Tt):0;
+  s.mair=Math.max(0,m-s.md*dt);s.U=s.mair>0?s.U+(-s.md*ht+Qg)*dt:0;
+  s.Tw+=(-Qg+Gl)/(nT*P.mLiner*P.cLiner)*dt;s.Tf+=(-Gl+Qo)/(nT*P.mWrap*P.cWrap)*dt;
+  s.Qin+=Qg*dt;s.Hout+=s.md*ht*dt;s.imp+=s.Fb*dt;
 }
-// both boosters as one (they are identical, so this is the same as firing both at once)
-function air(s,dt){airCore(s,dt,mair0,At)}
+function air(s,dt){airCore(s,dt,P.nB)}
 // one booster on its own
-function airB(b,dt){airCore(b,dt,mair1,At1)}
-
+function airB(b,dt){airCore(b,dt,1)}
+setup();
 // the earlier model (point mass in the vertical plane, kinematic pitch, one yaw degree of freedom), kept for comparison
 function stepLegacy(s,dt,env){
   if(s.dead){return}
@@ -226,6 +329,7 @@ function stepLegacy(s,dt,env){
   // invalid-state guard: a non-finite or unphysical state stops the run and names the cause instead of drawing nonsense
   const bad=![s.x,s.y,s.z,s.vx,s.vy,s.vz,s.psi,s.r,s.th,s.soc].every(Number.isFinite)?'non-finite state':
     s.kind==='air'&&s.B.some(b=>!(b.mair>=0)||!(b.Pt>=0))?'negative air mass or pressure':
+    s.kind==='air'&&s.B.some(b=>b.gasFault)?s.B.find(b=>b.gasFault).gasFault:
     Math.hypot(s.vx,s.vy,s.vz)>P.aS?'speed above the speed of sound, outside the model':null;
   if(bad){s.fault=bad;s.dead=true}
 }
@@ -398,11 +502,12 @@ function step(s,dt,env){
   if(s.soc<=0.02)s.dead=true;
   const bad=![s.x,s.y,s.z,s.vx,s.vy,s.vz,s.psi,s.th,s.soc,...s.q,...s.om].every(Number.isFinite)?'non-finite state':
     s.kind==='air'&&s.B.some(b=>!(b.mair>=0)||!(b.Pt>=0))?'negative air mass or pressure':
+    s.kind==='air'&&s.B.some(b=>b.gasFault)?s.B.find(b=>b.gasFault).gasFault:
     Math.hypot(s.vx,s.vy,s.vz)>P.aS?'speed above the speed of sound, outside the model':null;
   if(bad){s.fault=bad;s.dead=true}
 }
 
-const api={P,BASE,ENV0,set,init:o=>init(o),step,stepLegacy,air,airB,clone,windAt,ocvCell,rigid:{deriv:rbDeriv,rk4:rbRK4,qFromBasis,basis:qBasis,inertia,aero}};
+const api={P,BASE,ENV0,set,init:o=>init(o),step,stepLegacy,air,airB,clone,windAt,ocvCell,rigid:{deriv:rbDeriv,rk4:rbRK4,qFromBasis,basis:qBasis,inertia,aero},gas,valveFrac,thermo:{flowSolve,thrustOf,hIn,psiF,initTank}};
 Object.defineProperty(api,'mair0',{get:()=>mair0,enumerable:true});Object.defineProperty(api,'mair1',{get:()=>mair1,enumerable:true});
 if(typeof module!=='undefined')module.exports=api; else root.DartPhys=api;
 })(this);

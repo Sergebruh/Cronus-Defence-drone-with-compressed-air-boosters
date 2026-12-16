@@ -35,12 +35,41 @@ for(const cmd of['both','L']){const a=flight({cmd,tCmd:10,tEnd:20}),b=flight({cm
  check('symmetry, both boosters give no yaw or drift',Math.abs(Bo.z_m)<1e-9&&Math.abs(Bo.psi_max_deg)<1e-9,`z ${Bo.z_m}, psi ${Bo.psi_max_deg}`)}
 // 5. determinism: two identical runs give identical states
 {const a=flight({cmd:'L',tCmd:3,tEnd:8}),b=flight({cmd:'L',tCmd:3,tEnd:8});check('determinism, repeated run identical',a.x_m===b.x_m&&a.z_m===b.z_m&&a.psi_end_deg===b.psi_end_deg)}
-// 6. analytical: choked mass flow of the first step equals the textbook relation
-{const b={mair:Ph.mair1,valve:1,fired:true,imp:0};Ph.airB(b,1e-6);const ga=1.4,Rg=287,G=Math.sqrt(ga)*Math.pow(2/(ga+1),(ga+1)/(2*(ga-1)));
- const md=P.regBar*1e5*Math.PI*Math.pow(P.throatMm/2000,2)*G/Math.sqrt(Rg*293);check('analytical, choked mass flow at the set pressure',Math.abs(b.md-md)/md<0.01,`${(b.md*1000).toFixed(3)} vs ${(md*1000).toFixed(3)} g/s`)}
-// 7. analytical: the ideal exit velocity matches the isentropic expansion formula
-{const b={mair:Ph.mair1,valve:1,fired:true,imp:0};Ph.airB(b,1e-6);const ga=1.4,Rg=287;
- const ve=Math.sqrt(2*ga/(ga-1)*Rg*293*(1-Math.pow(P.pa/(P.regBar*1e5),(ga-1)/ga)))*P.eta;check('analytical, exit velocity (isentropic, times efficiency)',Math.abs(b.ve-ve)/ve<0.002,`${b.ve.toFixed(2)} vs ${ve.toFixed(2)} m/s`)}
+// 6. analytical: on the first step with the valve open, the mass flow through the nozzle throat equals the choked-flow
+// relation at the nozzle supply pressure and the regulator outlet temperature, and the valve and feed line pass the same flow
+{const b={mair:Ph.mair1,valve:1,fired:true,imp:0};Ph.airB(b,1e-6);const ga=1.4,Rg=Ph.gas.R,G=Math.sqrt(ga)*Math.pow(2/(ga+1),(ga+1)/(2*(ga-1)));
+ const At=Math.PI*Math.pow(P.throatMm/2000,2),mdN=P.Cd*At*b.Pn*G/Math.sqrt(Rg*b.Tc);
+ const Av=P.Cdv*P.Abore*Ph.valveFrac(1),Ae=1/Math.sqrt(1/(Av*Av)+1/(P.Aline*P.Aline)),mdV=Ae*b.Pc*Ph.thermo.psiF(b.Pn/b.Pc)/Math.sqrt(Rg*b.Tc);
+ check('analytical, choked mass flow at the nozzle supply pressure; valve and line pass the same flow',Math.abs(b.md-mdN)/mdN<1e-6&&Math.abs(mdV-mdN)/mdN<1e-6,`${(b.md*1000).toFixed(3)} vs ${(mdN*1000).toFixed(3)} (throat) and ${(mdV*1000).toFixed(3)} g/s (valve), supply ${(b.Pn/1e5).toFixed(2)} bar`)}
+// 7. analytical: the exit velocity matches the isentropic expansion formula (over-expanded at this pressure, so to ambient)
+{const b={mair:Ph.mair1,valve:1,fired:true,imp:0};Ph.airB(b,1e-6);const ga=1.4,Rg=Ph.gas.R;
+ const ve=Math.sqrt(2*ga/(ga-1)*Rg*b.Tc*(1-Math.pow(P.pa/b.Pn,(ga-1)/ga)))*P.eta;check('analytical, exit velocity (isentropic, times efficiency)',b.Pn*P.peR<P.pa&&Math.abs(b.ve-ve)/ve<1e-9,`${b.ve.toFixed(2)} vs ${ve.toFixed(2)} m/s`)}
+// 7b. nozzle exit Mach number satisfies the area-Mach relation for the design area ratio
+{const M=P.Me,eps=Math.pow((1+0.2*M*M)/1.2,3)/M;check('analytical, exit Mach number from the area ratio',Math.abs(eps/P.eps-1)<1e-9&&M>1,`M ${M.toFixed(4)}, area ratio ${eps.toFixed(5)} vs ${P.eps}`)}
+// ---------- thermodynamics against the reference equation of state ----------
+// Reference values computed with CoolProp 8.1.0 (Lemmon et al. 2000 air equation of state; HumidAir for moist air).
+// 7c. compressibility at the fill state
+{const r=Ph.gas.rho(310e5,293.15),Z=Ph.gas.Z(r,293.15);check('real gas, compressibility at 310 bar and 20 °C',Math.abs(Z-1.113623)<0.002,`Z ${Z.toFixed(4)} vs 1.1136 (reference)`)}
+// 7d. adiabatic tank (no wall heat): the gas left in the tank follows the isentrope from the fill state
+{const h0=P.hInK;Ph.set({hInK:0,tempC:20});const b={mair:Ph.mair1,valve:0,fired:true,imp:0},ref=[[200e5,259.689],[100e5,212.958],[40e5,162.020],[20e5,131.272]];const got=[];let k=0;
+ for(let i=0;i<20000&&k<ref.length;i++){const p0=b.Pt;Ph.airB(b,0.0005);if(i>0&&b.Pt<=ref[k][0]&&p0>ref[k][0]){const f=(p0-ref[k][0])/(p0-b.Pt);got.push([ref[k][1],b.Tt]);k++}}
+ Ph.set({hInK:h0});const e=Math.max(...got.map(([a,c])=>Math.abs(a-c)));
+ check('real gas, adiabatic blow-down follows the isentrope (200, 100, 40, 20 bar)',got.length===4&&e<1.0,got.map(([a,c])=>`${c.toFixed(1)}/${a.toFixed(1)} K`).join(', '))}
+// 7e. regulator throttling at constant enthalpy (Joule-Thomson cooling)
+{const G=Ph.gas,c=[[310e5,293.15,259.930],[150e5,230,198.931]];const e=c.map(([p,T,ref])=>{const r=G.rho(p,T);return[G.throttle(G.h(r,T),40e5,T),ref]});
+ check('real gas, Joule-Thomson cooling through the regulator to 40 bar',e.every(([a,b])=>Math.abs(a-b)<0.5),e.map(([a,b])=>`${a.toFixed(2)} vs ${b.toFixed(2)} K`).join(', '))}
+// 7f. energy bookkeeping over a full blow-down with wall heat: U0 + Q in - H out = U end
+{const b={mair:Ph.mair1,valve:0,fired:true,imp:0};for(let i=0;i<8000;i++)Ph.airB(b,0.001);const r=Math.abs(b.U0+b.Qin-b.Hout-b.U)/Math.abs(b.U0);
+ check('energy balance, tank over a full blow-down',r<1e-9&&b.Qin>0,`residual ${r.toExponential(2)} of the initial energy, heat in ${b.Qin.toFixed(0)} J`)}
+// 7g. the wall heat warms the gas: at 40 bar the tank air is warmer than on the isentrope, and the liner has cooled
+{const b={mair:Ph.mair1,valve:0,fired:true,imp:0};let T40=0;for(let i=0;i<8000&&!T40;i++){const p0=b.Pt;Ph.airB(b,0.001);if(b.Pt<=40e5&&p0>40e5)T40=b.Tt}
+ check('heat transfer direction, gas warmer than adiabatic and liner cooler than ambient',T40>162.02&&b.Tw<P.Ta,`${T40.toFixed(1)} K vs 162.0 K adiabatic, liner ${(b.Tw-273.15).toFixed(1)} °C`)}
+// 7h. moist air density
+{const c=[[20,0.5,1.199359],[35,0.8,1.126649]],got=c.map(([t,rh,ref])=>{Ph.set({tempC:t,rh});return[P.rho,ref]});Ph.set({tempC:20,rh:0});
+ check('atmosphere, moist air density (20 °C 50 %, 35 °C 80 %)',got.every(([a,b])=>Math.abs(a/b-1)<0.001),got.map(([a,b])=>`${a.toFixed(4)} vs ${b.toFixed(4)}`).join(', '))}
+// 7i. ball valve open area: 0 closed, 1 open, rising with the turn
+{let mono=true,prev=-1;for(let i=0;i<=100;i++){const f=Ph.valveFrac(i/100);if(f<prev-1e-12)mono=false;prev=f}const d=2*Math.sin(Math.PI/4),half=(2*Math.acos(d/2)-d/2*Math.sqrt(4-d*d))/Math.PI;
+ check('valve, open area from the ball geometry',Ph.valveFrac(0)===0&&Ph.valveFrac(1)===1&&mono&&Math.abs(Ph.valveFrac(0.5)-half)<1e-12,`half turn ${(Ph.valveFrac(0.5)*100).toFixed(1)} % of the bore`)}
 // 8. state stays finite and physical through every case above
 {const a=flight({cmd:'L',tCmd:5,tEnd:30,hold:false});check('invalid-state, free left boost for 25 s stays finite',a.finite===1&&!a.s.fault,a.s.fault||'')}
 // 9. force balance in level cruise: holding 25 m, the mean vertical acceleration over 12 to 20 s is near zero

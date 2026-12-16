@@ -66,6 +66,9 @@ document.addEventListener('keydown',e=>{if(tab!=='flight'||e.repeat||e.metaKey||
  if(e.key==='1')side(0);else if(e.key==='3')side(1);else if(e.key==='2')both()});
 // intensity: the valve setting of each booster, live
 [['kL',0],['kR',1]].forEach(([id,i])=>{const inp=el(id);inp.addEventListener('input',()=>{const v=+inp.value/100;text(id+'v',fmt(v*100));onCmd();KB[i]=v;S.B[i].k=v;poke()})});
+// fuselage drag source: the OpenFOAM table or the handbook method (both stay on the Model page)
+qa('[data-fs]').forEach(b=>b.addEventListener('click',()=>{envSet({fuseCfd:+b.dataset.fs});qa('[data-fs]').forEach(q=>q.setAttribute('aria-pressed',q===b))}));
+if(!Ph.cfd){P.fuseCfd=0;qa('[data-fs]').forEach(b=>{b.disabled=true;b.setAttribute('aria-pressed',b.dataset.fs==='0')})}
 qa('[data-yh]').forEach(b=>b.addEventListener('click',()=>{onCmd();P.yawHold=b.dataset.yh==='1';qa('[data-yh]').forEach(q=>q.setAttribute('aria-pressed',q===b));poke()}));
 el('rs').addEventListener('click',()=>reset());
 qa('[data-ts]').forEach(b=>b.addEventListener('click',()=>{ts=+b.dataset.ts;press('[data-ts]',b)}));
@@ -124,7 +127,7 @@ const params=()=>{const m0=Ph.mair0,De='Design',B='Build plan',E='Estimate',C='D
  ['Wing area',fmt(P.S*1e4),'cm²',De],['Wing aspect ratio',fmt(P.AR),'',De],['Wing lift coefficient',fmt(P.CL,2),'',E],
  ['Cruise altitude held',fmt(P.hT),'m',De],
  ['Drag build-up at 250 km/h, jets off'],
- ...(()=>{const L=[];const t=Ph.dragBuild(250/3.6,[0,0],L);return L.map(([n,a])=>[n,fmt(a*1e4,1)+' ('+fmt(a/t*100)+' %)','cm²',E])})(),
+ ...(()=>{const L=[];const t=Ph.dragBuild(250/3.6,[0,0],L);return L.map(([n,a])=>[n,fmt(a*1e4,1)+' ('+fmt(a/t*100)+' %)','cm²',/CFD/.test(n)?'CFD':E])})(),
  ['Arms: diameter, exposed length, crossflow drag coefficient',fmt(P.armD*1000)+' mm, '+fmt(P.armL*1000)+' mm, '+fmt(P.CdArm,1),'',E],['Motor bells: diameter, drag coefficient',fmt(P.motD*1000)+' mm, '+fmt(P.CdMot,1),'',E],
  ['Interference factors: pods, wing, fins',fmt(P.Qpod,2)+' / '+fmt(P.Qwing,2)+' / '+fmt(P.Qfin,2),'',E],['Wetted area: fuselage, each pod',fmt(P.SwB*1e4)+' / '+fmt(P.SwP*1e4),'cm²',C],
  ['Flight controller'],
@@ -191,6 +194,7 @@ const ui=dt=>{
   // component drag build-up at the current airspeed, with the base of a firing pod filled by its jet
   const Vd=Math.max(1,V),tot=Ph.dragBuild(Vd,S.B?[S.B[0].Fb>0,S.B[1].Fb>0]:[0,0],DBL);
   if(!dbRows){const host=el('e-db');dbRows=DBL.map(([n])=>{const r=document.createElement('div');r.className='r sub';r.innerHTML='<span></span><b></b><i>cm²</i>';r.firstChild.textContent=n;host.appendChild(r);return r.children[1]})}
+  DBL.forEach(([n],i)=>{const l=dbRows[i].previousSibling;if(l.textContent!==n)l.textContent=n});
   DBL.forEach(([,a],i)=>{const t=fmt(a*1e4,1)+'  ·  '+fmt(a/tot*100)+' %';if(dbRows[i].textContent!==t)dbRows[i].textContent=t});
   text('e-cda',fmt(tot*1e4,1));text('e-dn',fmt(q*tot,1))}
  else if(ptab==='air'){const dg=57.2958,sg=x=>(x>0.05?'+':'')+fmt(Math.abs(x)<0.05?0:x,1);
@@ -839,4 +843,33 @@ params();envOut();rwCap();fillAll();showP('air');
 {const n=location.hash.slice(1);want=TABS.includes(n)?n:'cronus';apply(want);
  requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>veil.classList.remove('in','boot'),reduce?200:420)))}
 requestAnimationFrame(loop);
+// Model page: the OpenFOAM fuselage study, every number read from cfd.js (written from the runs by tools/cfd_table.py)
+{const C=Ph.cfd,tx=(id,v)=>{const e=el(id);if(e)e.textContent=v},cda=()=>tx('cda250',fmt(Ph.dragBuild(250/3.6,[0,0],null)*1e4));
+ cda();window.addEventListener('dart-env',cda);
+ if(!C){tx('cfd-s','The OpenFOAM table (cfd.js) did not load, so the handbook value is in use.')}
+ else{const G=C.gci,e=x=>{const k=Math.floor(Math.log10(x)),m=x/Math.pow(10,k);return fmt(m,1)+' × 10'+String(k).replace('-','⁻').replace(/\d/g,d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d])};
+  const row=(tb,cells)=>{const r=document.createElement('tr');cells.forEach(c=>{const d=document.createElement('td');d.textContent=c;r.appendChild(d)});el(tb).querySelector('tbody').appendChild(r)};
+  G.cells.forEach((n,i)=>row('cfdg',[['Coarse','Medium','Fine'][i],n.toLocaleString('en-GB'),fmt(G.CdA[i]*1e4,2),fmt(G.Fp[i],3),fmt(G.Fv[i],3),e(G.res[i].p)]));
+  // handbook value for the same body (fuselage friction item plus its base) at each table speed
+  const hb=V=>{const o=P.fuseCfd;P.fuseCfd=0;const L=[];Ph.dragBuild(V,[0,0],L);P.fuseCfd=o;const b=L.find(x=>x[0]==='Base areas')[1];
+   const M=V/P.aS,cdb=0.139+0.419*Math.pow(M-0.161,2),aP=Math.PI*0.0095*0.0095;return L[0][1]+b-cdb*2*aP};
+  C.V.forEach((V,i)=>row('cfdv',[fmt(V),fmt(C.CdA[i]*1e4,2),fmt(hb(V)*1e4,2),fmt(C.Fp[i]/(C.Fp[i]+C.Fv[i])*100)+' %',fmt(C.yplus[i][1]),e(C.res[i].p)]));
+  const pc=x=>fmt(x*100,1)+' %';
+  tx('cfd-s',`At 70 m/s the drag area falls from ${fmt(G.CdA[0]*1e4,2)} to ${fmt(G.CdA[2]*1e4,2)} cm² over the three meshes`+
+   (G.monotonic?`, converging monotonically with an observed order of ${fmt(G.p,2)}. Richardson extrapolation gives ${fmt(G.extrapolated*1e4,2)} cm², and the grid convergence index is ${pc(G.gciFine)} on the finest mesh, which the speed table uses, and ${pc(G.gciMedium)} on the medium one; the ratio of the two, ${fmt(G.asymptotic,2)}, ${Math.abs(G.asymptotic-1)<0.1?'is close to 1, so the meshes are in the asymptotic range':'is not close to 1, so the meshes may not yet be in the asymptotic range'}. `:
+   ', not monotonically, so no order or extrapolation is claimed. ')+
+   `${fmt((G.Fp[0]-G.Fp[2])/((G.Fp[0]+G.Fv[0])-(G.Fp[2]+G.Fv[2]))*100)} % of that change is in the pressure force; the friction changes by ${pc(Math.abs(G.Fv[2]-G.Fv[0])/G.Fv[2])}. Each run stopped when the residuals fell below 10⁻⁶ for pressure and 10⁻⁷ for the others, or at its iteration limit; over the last 200 iterations of any run the drag area moved by ${C.spread<0.0005?'under 0.05 %':'at most '+pc(C.spread)}. The base pressure coefficient averages ${C.cpBase>=0?'+':''}${fmt(C.cpBase,2)}.`);
+  // Cp along the body: OpenFOAM points against the analytical model on the same x
+  const sv=el('cfdcp'),W=640,H=205,x0=44,x1=628,y0=22,y1=150,cMin=-0.6,cMax=1,X=x=>x0+(x1-x0)*x/0.54,Y=c=>y0+(y1-y0)*(cMax-c)/(cMax-cMin);
+  const st=Aero.mk();st.Ua=70;st.V=70;st.Vax=70;st.a=P.aS;st.rho=P.rho;st.nu=P.mu/P.rho;
+  let h='';for(const c of[-0.5,0,0.5,1]){h+=`<line x1="${x0}" x2="${x1}" y1="${Y(c)}" y2="${Y(c)}" stroke="${c===0?'rgba(255,255,255,.22)':'rgba(255,255,255,.07)'}"/><text x="${x0-6}" y="${Y(c)+3.5}" text-anchor="end">${fmt(c,1)}</text>`}
+  for(let x=0;x<=0.54001;x+=0.1)h+=`<text x="${X(x)}" y="${y1+14}" text-anchor="middle">${fmt(x*1000)}</text>`;
+  h+=`<text class="ax" x="${x1}" y="${y1+14}" text-anchor="end" dy="11">mm from the nose</text><text class="ax" x="${x0-30}" y="9">C<tspan dy="2" font-size="8">p</tspan></text>`;
+  let pa='';for(let i=0;i<=270;i++){const x=Math.min(0.5395,0.0005+i*0.002),c=Math.max(cMin,Math.min(cMax,Aero.cp(st,x,0)));pa+=(i?'L':'M')+X(x).toFixed(1)+' '+Y(c).toFixed(1)}
+  let pb='';C.cp70.forEach((q,i)=>{pb+=(i?'L':'M')+X(q[0]).toFixed(1)+' '+Y(Math.max(cMin,Math.min(cMax,q[2]))).toFixed(1)});
+  // body outline under the plot, x to scale, radius exaggerated 1.6 times
+  const yb=y1+44;let pr='';for(let i=0;i<=108;i++){const x=i*0.005;pr+=(i?'L':'M')+X(x).toFixed(1)+' '+(yb-Aero.Rb(Math.min(x,0.5399))*1000*0.42).toFixed(1)}
+  h+=`<path d="${pr}" fill="none" stroke="rgba(255,255,255,.35)"/><line x1="${X(0)}" x2="${X(0.54)}" y1="${yb}" y2="${yb}" stroke="rgba(255,255,255,.12)" stroke-dasharray="3 3"/>`;
+  h+=`<path d="${pa}" fill="none" stroke="#f4f7fb" stroke-width="1.2" opacity=".8"/><path d="${pb}" fill="none" stroke="#3d95ff" stroke-width="1.6"/>`;
+  sv.innerHTML=h}}
 }

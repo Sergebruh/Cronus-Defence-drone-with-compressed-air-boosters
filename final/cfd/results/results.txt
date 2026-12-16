@@ -1,0 +1,47 @@
+# post.py output, last three written steps of each run (time, pressure force, friction force, total, drag area, y+ min-median-max)
+## r2_70
+2300 Fpress 0.6476 N Fvisc 1.6729 N total 2.3205 N CdA 7.867 cm2 y+ 4.4-33.2-50.3
+2400 Fpress 0.6480 N Fvisc 1.6728 N total 2.3208 N CdA 7.868 cm2 y+ 4.4-33.2-50.3
+2500 Fpress 0.6487 N Fvisc 1.6726 N total 2.3213 N CdA 7.869 cm2 y+ 4.4-33.2-50.3
+final initial residuals: Ux 3.0125219e-07 Uy 2.6876235e-06 p 2.9946457e-06 k 4.8627899e-07 omega 1.6479037e-07 
+## r3_70
+600 Fpress 0.5073 N Fvisc 1.6517 N total 2.1591 N CdA 7.319 cm2 y+ 5.0-27.9-43.2
+700 Fpress 0.5073 N Fvisc 1.6517 N total 2.1591 N CdA 7.319 cm2 y+ 5.0-27.9-43.2
+766 Fpress 0.5073 N Fvisc 1.6517 N total 2.1591 N CdA 7.319 cm2 y+ 5.0-27.9-43.2
+final initial residuals: Ux 7.9318817e-09 Uy 6.8338164e-08 p 1.5701962e-07 k 9.5668195e-08 omega 5.8914649e-09 
+## r4_70
+3800 Fpress 0.4307 N Fvisc 1.6372 N total 2.0678 N CdA 7.010 cm2 y+ 2.8-23.6-37.0
+3900 Fpress 0.4307 N Fvisc 1.6372 N total 2.0678 N CdA 7.010 cm2 y+ 2.8-23.6-37.0
+4000 Fpress 0.4307 N Fvisc 1.6372 N total 2.0678 N CdA 7.010 cm2 y+ 2.8-23.6-37.0
+final initial residuals: Ux 9.8789256e-10 Uy 1.0016953e-08 p 8.8077461e-06 k 9.9044725e-10 omega 9.7760117e-10 
+## r4_40
+1800 Fpress 0.1622 N Fvisc 0.5958 N total 0.7579 N CdA 7.869 cm2 y+ 2.0-14.2-22.7
+1900 Fpress 0.1622 N Fvisc 0.5958 N total 0.7579 N CdA 7.869 cm2 y+ 2.0-14.2-22.7
+2000 Fpress 0.1622 N Fvisc 0.5958 N total 0.7579 N CdA 7.869 cm2 y+ 2.0-14.2-22.7
+final initial residuals: Ux 2.5896838e-09 Uy 6.8874073e-09 p 1.8998595e-05 k 9.900179e-10 omega 9.5966058e-10 
+## r4_100
+1800 Fpress 0.8259 N Fvisc 3.1290 N total 3.9549 N CdA 6.570 cm2 y+ 3.4-32.5-50.6
+1900 Fpress 0.8259 N Fvisc 3.1290 N total 3.9549 N CdA 6.570 cm2 y+ 3.4-32.5-50.6
+2000 Fpress 0.8259 N Fvisc 3.1290 N total 3.9549 N CdA 6.570 cm2 y+ 3.4-32.5-50.6
+final initial residuals: Ux 9.5259267e-10 Uy 7.4492691e-09 p 2.4982834e-05 k 9.9535909e-10 omega 9.5671422e-10 
+## checkMesh m2
+    cells:            14853
+    Mesh non-orthogonality Max: 85.377059 average: 8.2041926
+   *Number of severely non-orthogonal (> 70 degrees) faces: 29.
+  <<Writing 29 non-orthogonal faces to set nonOrthoFaces
+    Max skewness = 2.93736 OK.
+Mesh OK.
+## checkMesh m3
+    cells:            27798
+    Mesh non-orthogonality Max: 84.424779 average: 8.4776918
+   *Number of severely non-orthogonal (> 70 degrees) faces: 24.
+  <<Writing 24 non-orthogonal faces to set nonOrthoFaces
+    Max skewness = 2.9457255 OK.
+Mesh OK.
+## checkMesh m4
+    cells:            52613
+    Mesh non-orthogonality Max: 82.74489 average: 9.9112137
+   *Number of severely non-orthogonal (> 70 degrees) faces: 23.
+  <<Writing 23 non-orthogonal faces to set nonOrthoFaces
+    Max skewness = 2.9135269 OK.
+Mesh OK.

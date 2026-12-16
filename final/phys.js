@@ -10,6 +10,8 @@
 (function(root){
 const g=9.80665,ga=1.4;   // standard gravity; gamma of air for the nozzle (ideal-gas expansion below 60 bar)
 const AP=typeof module!=='undefined'?require('./airprops.js'):root.CronusAirProps,RA=AP.R,R=RA;
+// fuselage drag from the OpenFOAM study (cfd.js, written by tools/cfd_table.py from the runs in cfd/); null if not loaded
+const CFD=typeof module!=='undefined'?(()=>{try{return require('./cfd.js')}catch(e){return null}})():(root.CronusCFD||null);
 const Gam=Math.sqrt(ga)*Math.pow(2/(ga+1),(ga+1)/(2*(ga-1)));
 const P={
   mDry:1.174,       // everything except the two tanks, their regulators and the air (component table in model.js)
@@ -27,6 +29,7 @@ const P={
   motD:0.034,CdMot:0.6,  // four motor bells, diameter, m, and drag coefficient on their frontal area (behind the prop hubs)
   AfootCd:0.0004,   // four TPU feet and leg ends, drag area together, m^2 (estimate)
   leak:0.05,        // leakage, gaps and protuberances, share of the total (estimate)
+  fuseCfd:1,        // 1: fuselage drag (with its base) from the OpenFOAM table, 0: from the handbook method
   CdAside:0.06,     // drag area broadside to the airflow, m^2 (guess)
   S:0.035,CL:0.5,AR:3, // stub wing
   nB:2,tankL:0.4,tankBar:310,regBar:40,throatMm:2.5, // per booster: tank volume L, throat mm (two together match the old 0.8 L, 3.5 mm)
@@ -139,9 +142,19 @@ function dragBuild(V,jets,list){const M=Math.max(0.01,V/P.aS),nu=P.mu/P.rho,cfK=
     ['Wing',cf(P.cWing)*ffW*P.Qwing*P.S*(1.977+0.52*P.tcWing)],['Fins, four',cf(P.cFin)*ffF*P.Qfin*8*0.0074],
     ['Arms, broadside',4*P.CdArm*P.armD*P.armL],['Motor bells',4*P.CdMot*Math.PI*P.motD*P.motD/4],['Feet and leg ends',P.AfootCd],
     ['Base areas',cdb*(aBase+(jets&&jets[0]?0:aPod)+(jets&&jets[1]?0:aPod))]];
+  // OpenFOAM fuselage: the table covers the body with its own 26 mm base, so that base leaves the base-area item; outside the
+  // computed speeds the table's end value is scaled with the handbook trend (skin friction with Reynolds number)
+  if(P.fuseCfd&&CFD){const hb=v=>{const Mv=Math.max(0.01,v/P.aS),cK=Math.pow(1+0.144*Mv*Mv,-0.65),Re=Math.max(1e4,v*0.54/nu);
+      return 0.455/Math.pow(Math.log10(Re),2.58)*cK*ffB*P.SwB+(0.139+0.419*Math.pow(Mv-0.161,2))*aBase};
+    it[0]=['Fuselage and base, CFD',cfdFuse(V,hb)];it[7][1]-=cdb*aBase}
   let t=0;for(const[,a]of it)t+=a;const lk=t*P.leak/(1-P.leak);t+=lk;
   if(list){list.length=0;for(const[n,a]of it)list.push([n,a]);list.push(['Leakage, protuberances',lk])}
   return t}
+// fuselage drag area from the table at airspeed V: linear in the logarithm of speed between computed points, the end values
+// scaled by the handbook trend hb outside them
+function cfdFuse(V,hb){const T=CFD.V,C=CFD.CdA,n=T.length;
+  if(V<=T[0])return C[0]*hb(Math.max(1,V))/hb(T[0]);if(V>=T[n-1])return C[n-1]*hb(V)/hb(T[n-1]);
+  let i=0;while(V>T[i+1])i++;const f=Math.log(V/T[i])/Math.log(T[i+1]/T[i]);return C[i]+(C[i+1]-C[i])*f}
 const JET=[0,0];let CDA_STEP=null;   // the step sets the drag area once from its starting airspeed (it changes little in 1 ms)
 P.g=g;
 const BASE={tankBar:P.tankBar,regBar:P.regBar,throatMm:P.throatMm},ENV0={tempC:P.tempC,elev:P.elev,rh:P.rh};
@@ -542,7 +555,7 @@ function step(s,dt,env){
   if(bad){s.fault=bad;s.dead=true}
 }
 
-const api={P,BASE,ENV0,set,init:o=>init(o),step,stepLegacy,air,airB,clone,windAt,ocvCell,rigid:{deriv:rbDeriv,rk4:rbRK4,qFromBasis,basis:qBasis,inertia,aero},gas,valveFrac,dragBuild,thermo:{flowSolve,thrustOf,hIn,psiF,initTank}};
+const api={P,BASE,ENV0,set,init:o=>init(o),step,stepLegacy,air,airB,clone,windAt,ocvCell,rigid:{deriv:rbDeriv,rk4:rbRK4,qFromBasis,basis:qBasis,inertia,aero},gas,valveFrac,dragBuild,cfd:CFD,thermo:{flowSolve,thrustOf,hIn,psiF,initTank}};
 Object.defineProperty(api,'mair0',{get:()=>mair0,enumerable:true});Object.defineProperty(api,'mair1',{get:()=>mair1,enumerable:true});
 if(typeof module!=='undefined')module.exports=api; else root.DartPhys=api;
 })(this);

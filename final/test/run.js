@@ -109,6 +109,24 @@ const Ek=(y,I)=>{const w=y.slice(10,13);let e=0;for(let i=0;i<3;i++)for(let j=0;
 {const I=[[0.015,0,0],[0,0.04,0],[0,0,0.049]],c=cfg(I,[0,0,0.01]);let y=[0,0,0,0,0,0,1,0,0,0,0,0,0];for(let i=0;i<2000;i++)y=RB.rk4(y,c,0.001);
  const r=y[12],ex=0.01/0.049*2,ang=2*Math.atan2(y[9],y[6]),ea=0.5*0.01/0.049*4;
  check('6-DOF, constant yaw moment: rate and angle match M/I t and M/(2I) t^2',Math.abs(r-ex)<1e-9&&Math.abs(ang-ea)<1e-9,`rate ${r.toFixed(6)} vs ${ex.toFixed(6)} rad/s, angle ${ang.toFixed(6)} vs ${ea.toFixed(6)} rad`)}
+// 7l. OpenFOAM fuselage table: at each computed speed the drag item is the table value, the fuselage base leaves the base item,
+// and switching to the handbook restores the handbook item
+{const C=Ph.cfd;if(!C)check('OpenFOAM table loaded',false,'cfd.js missing');else{let ok=true,msg=[];const o=P.fuseCfd;
+ C.V.forEach((V,i)=>{P.fuseCfd=1;const L=[];Ph.dragBuild(V,[0,0],L);P.fuseCfd=0;const H=[];Ph.dragBuild(V,[0,0],H);
+  const M=V/P.aS,cdb=0.139+0.419*Math.pow(M-0.161,2),aB=Math.PI*0.013*0.013;
+  const e1=Math.abs(L[0][1]/C.CdA[i]-1),e2=Math.abs((H[7][1]-L[7][1])/(cdb*aB)-1);ok=ok&&e1<1e-12&&e2<1e-9&&H[0][0]==='Fuselage';msg.push(`${V} m/s ${(L[0][1]*1e4).toFixed(2)} vs ${(H[0][1]*1e4+cdb*aB*1e4).toFixed(2)} cm²`)});
+ P.fuseCfd=o;Ph.set({});check('OpenFOAM fuselage table in the build-up: table values at computed speeds, base not counted twice',ok,msg.join(', '))}}
+// 7m. grid study bookkeeping: the order, extrapolate and GCI in cfd.js follow from its own mesh sizes and drag areas
+{const C=Ph.cfd;if(C){const G=C.gci,[f3,f2,f1]=G.CdA,r21=Math.sqrt(G.cells[2]/G.cells[1]),r32=Math.sqrt(G.cells[1]/G.cells[0]),e21=f2-f1,e32=f3-f2;
+ let p=Math.abs(Math.log(Math.abs(e32/e21)))/Math.log(r21);for(let i=0;i<50;i++){const s=e32/e21>0?1:-1;p=Math.abs(Math.log(Math.abs(e32/e21))+Math.log((Math.pow(r21,p)-s)/(Math.pow(r32,p)-s)))/Math.log(r21)}
+ const g=1.25*Math.abs(e21/f1)/(Math.pow(r21,p)-1),ext=(Math.pow(r21,p)*f1-f2)/(Math.pow(r21,p)-1);
+ check('OpenFOAM grid study: observed order, extrapolate and GCI reproduce from the stored mesh results',Math.abs(p-G.p)<1e-9&&Math.abs(g-G.gciFine)<1e-12&&Math.abs(ext-G.extrapolated)<1e-15,
+  `order ${p.toFixed(3)}, GCI fine ${(g*100).toFixed(2)} %, extrapolated ${(ext*1e4).toFixed(3)} cm², monotonic ${G.monotonic}`)}}
+// 7n. two independent flow models on the same body: OpenFOAM surface pressure against the analytical source model, from 20 mm
+// behind the nose to the start of the boattail (an inter-model comparison, not a validation)
+{let A=null;try{A=require(path.join(__dirname,'..','aero.js'))}catch(e){}const C=Ph.cfd;if(A&&C){const st=A.mk();st.Ua=70;st.V=70;st.Vax=70;st.a=1e9;
+ let mx=0,ss=0,n=0;for(const q of C.cp70){if(q[0]<0.02||q[0]>0.41)continue;const d=q[2]-A.cp(st,q[0],0);mx=Math.max(mx,Math.abs(d));ss+=d*d;n++}
+ check('OpenFOAM vs analytical flow model, surface pressure on the nose and parallel body within 0.06',mx<0.06,`max difference ${mx.toFixed(3)}, rms ${Math.sqrt(ss/n).toFixed(3)} over ${n} faces`)}}
 // 14. attitude quaternion stays unit length through a whole boosted flight
 {const s=Ph.init({kind:'air'});s.launched=true;let dq=0;for(let i=0;i<20000;i++){if(i===10000)s.B[0].fired=true;Ph.step(s,0.001,{w:0});dq=Math.max(dq,Math.abs(norm(s.q)-1))}
  check('6-DOF, attitude quaternion stays unit length (left boost flight)',dq<1e-12,`max error ${dq.toExponential(2)}`)}

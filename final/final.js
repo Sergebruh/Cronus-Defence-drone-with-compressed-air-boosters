@@ -97,19 +97,17 @@ const showP=n=>{if(n!=='part')pprev=n;ptab=n;qa('[data-p]').forEach(b=>b.setAttr
 qa('[data-p]').forEach(b=>b.addEventListener('click',()=>showP(b.dataset.p)));
 
 // ---------- derived quantities: attitude dynamics, mass properties, rotor state and the flow field inputs ----------
-// The flight model has no rotational inertia, so the moment is worked back from the pitch motion it commands.
+// The flight model is a rigid body: pitch rate, rotor thrusts and moments come straight from its state.
 const D={q:0,qd:0,M:0,thP:0,split:[0.25,0.25,0.25,0.25],dT:0,m:1.89,cg:260,I:0.0316,lam:0,rpm:0,tipM:0,xtr:-1,cpm:0};
 const AS=Aero.mk();
-const ARMY=0.1004;                              // rotor hubs sit 142 mm out at 45 degrees: 100.4 mm either side of the pitch axis
 const derive=dts=>{
- if(dts>1e-5){const a=Math.min(1,dts/0.04),qr=(S.th-D.thP)/dts,qn=D.q+(qr-D.q)*a;D.qd+=((qn-D.q)/dts-D.qd)*a;D.q=qn;D.thP=S.th}
- D.M=D.I*D.qd;
- // four rotors, two each side of the pitch axis: a thrust difference dT per rotor gives a moment of 4 dT x 0.1004 m
- const Tp=S.Tp;D.dT=Tp>0.5?clamp(D.M/(4*ARMY),-Tp/4,Tp/4):0;const d=Tp>0.5?D.dT/Tp:0;
- D.split[0]=D.split[3]=0.25+d;D.split[1]=D.split[2]=0.25-d;
+ // signs as the pitch angle: positive tilts the nose forward (down in level flight)
+ D.q=S.launched?-S.om[1]:0;D.M=S.launched?-S.Mc[1]:0;
+ // the four rotor thrusts, reordered into the flow model's rotor numbering (its y is up in level flight, its z the left side)
+ const Tp=S.Tp,R=S.Tr;if(Tp>0.2&&S.launched){D.split[0]=R[2]/Tp;D.split[1]=R[1]/Tp;D.split[2]=R[0]/Tp;D.split[3]=R[3]/Tp}else D.split.fill(0.25);
  Aero.fromFlight(AS,S,P,D.split)};
 const cpScan=()=>{let m=0;if(AS.V<1)return 0;for(let i=1;i<24;i++)for(let j=0;j<4;j++)m=Math.min(m,Aero.cp(AS,Aero.LB*i/24,j*Math.PI/2));return m};
-const slow=()=>{const mp=Mdl.massProps(S.mair);D.m=mp.m;D.cg=mp.cg;D.I=mp.Iyy;
+const slow=()=>{const mp=Ph.rigid.inertia(S,S.m);D.m=S.m;D.cg=mp.xcg*1000;D.I=mp.I[1][1];
  // rotor speed from the thrust model: T = T0 (rho/rho0) k^2 (1 - V/(Vp k)), solved for the speed ratio k
  const T0=P.T0*P.rho/1.2,j=S.Vinf/P.Vp;D.lam=S.Tp>0.2?(j+Math.sqrt(j*j+4*S.Tp/T0))/2:0;
  const n=D.lam*P.Vp/(P.pitchIn*0.0254);D.rpm=n*60;D.tipM=Math.hypot(2*Math.PI*n*P.Rprop,S.Vinf)/P.aS;
@@ -119,11 +117,14 @@ const slow=()=>{const mp=Mdl.massProps(S.mair);D.m=mp.m;D.cg=mp.cg;D.I=mp.Iyy;
 const params=()=>{const m0=Ph.mair0,De='Design',B='Build plan',E='Estimate',C='Derived',St='Setting',f=Mdl.massProps(m0),e0=Mdl.massProps(0),rows=[
  ['Airframe'],
  ['Take-off mass',fmt(P.mDry+P.tankKg+m0,2),'kg',C],['Airframe, battery and electronics',fmt(P.mDry,2),'kg',B],['Two tanks and regulators',fmt(P.tankKg,2),'kg',B],
- ['Centre of gravity from nose, full / empty',fmt(f.cg)+' / '+fmt(e0.cg),'mm',C],['Pitch inertia, full tank',fmt(f.Iyy,4),'kg·m²',C],['Yaw inertia, full / empty',fmt(f.Iyaw,4)+' / '+fmt(e0.Iyaw,4),'kg·m²',C],
+ ['Centre of gravity from nose, full / empty',fmt(f.cg)+' / '+fmt(e0.cg),'mm',C],['Inertia, roll / pitch / yaw, full tanks',(()=>{const st=Ph.init({kind:'air'}),I=Ph.rigid.inertia(st,st.m).I;return fmt(I[0][0],4)+' / '+fmt(I[1][1],4)+' / '+fmt(I[2][2],4)})(),'kg·m²',C],['Yaw inertia, full / empty',(()=>{const st=Ph.init({kind:'air'}),a=Ph.rigid.inertia(st,st.m).I[2][2];st.B.forEach(b=>b.mair=0);return fmt(a,4)+' / '+fmt(Ph.rigid.inertia(st,st.m-m0).I[2][2],4)})(),'kg·m²',C],
  ['Length, nose to nozzle exit','540','mm',De],['Fuselage diameter','95','mm',De],['Rotor diameter','178','mm',De],
  ['Drag area, nose-on',fmt(P.CdA*1e4),'cm²',E],['Drag area, broadside',fmt(P.CdAside*1e4),'cm²',E],
  ['Wing area',fmt(P.S*1e4),'cm²',De],['Wing aspect ratio',fmt(P.AR),'',De],['Wing lift coefficient',fmt(P.CL,2),'',E],
- ['Cruise altitude held',fmt(P.hT),'m',De],['Pitch rate limit',fmt(P.tiltRate,1),'rad/s',E],
+ ['Cruise altitude held',fmt(P.hT),'m',De],
+ ['Flight controller'],
+ ['Roll and pitch rate limit',fmt(P.tiltRate,1),'rad/s',De],['Attitude gain',fmt(P.attKp,1),'1/s',De],['Rate loop gains, P / I',fmt(P.rateKp)+' / '+fmt(P.rateKi),'1/s, 1/s²',De],
+ ['Motor response time constant',fmt(P.tauM*1000),'ms',E],['Rotor reaction torque per newton of thrust',fmt(P.kQ*1000),'mm',E],['Most tilt asked for',fmt(P.thMax*57.2958),'°',De],
  ['Yaw and sideways motion'],
  ['Booster offset from the axis, each side',fmt(P.dB*1000),'mm',De],['Fin area, each of four','74','cm²',E],['Fin stall angle','20','°',E],
  ['Rotor arm for heading control',fmt(P.armZ*1000),'mm',De],['Heading controller gains, P / D',fmt(P.yawKp,1)+' / '+fmt(P.yawKd,1),'',E],
@@ -170,8 +171,8 @@ const ui=dt=>{
   const FV={g:S.m*9.81,d:S.D,l:S.L,t:S.Tp,b:S.Fb};
   for(const k in FV){text('v-'+k,fmt(FV[k],1));fbar[k].style.width=Math.min(100,FV[k]/110*100)+'%'}
   text('v-w',(S.Dw>0.05?'+':'')+fmt(Math.abs(S.Dw)<0.05?0:S.Dw,1));text('v-m',fmt(S.m,2));text('v-a',fmt(S.launched?S.ax:0,1));
-  text('a-th',fmt(S.th*57.2958,1));text('a-q',fmt(D.q*57.2958));text('a-m',fmt(D.M,2));
-  text('a-t1',fmt(S.Tp*D.split[0],1));text('a-t2',fmt(S.Tp*D.split[1],1));text('a-cg',fmt(D.cg,1));text('a-i',fmt(D.I,4))}
+  text('a-th',fmt(S.th*57.2958,1));text('a-ph',fmt((S.phi||0)*57.2958,1));text('a-q',fmt(D.q*57.2958));text('a-m',fmt(D.M,2));
+  text('a-t1',fmt((S.Tr[2]+S.Tr[3])/2,1));text('a-t2',fmt((S.Tr[0]+S.Tr[1])/2,1));text('a-cg',fmt(D.cg,1));text('a-i',fmt(D.I,4))}
  else if(ptab==='aero'){const V=AS.V,q=0.5*P.rho*V*V,vi=(AS.vi[0]+AS.vi[1]+AS.vi[2]+AS.vi[3])/4;
   text('e-v',fmt(V,1));text('e-ma',fmt(V/P.aS,2));text('e-q',fmt(q));text('e-re',fmt(V*Aero.LB/AS.nu/1e6,2));
   text('e-aoa',V>3?fmt(Math.atan2(Math.abs(AS.Uy),Math.abs(AS.Ua))*57.2958,1):'–');
@@ -299,6 +300,10 @@ const drawMark=(m,v)=>{const c=m.cvs.getContext('2d');c.clearRect(0,0,256,80);c.
 if(document.fonts&&document.fonts.load)Promise.all([document.fonts.load('500 44px "Hanken Grotesk"'),document.fonts.load('500 11px "Hanken Grotesk"')]).then(()=>{marks.forEach(m=>{m.v=null});drawChart();poke()}).catch(()=>{});
 
 // airframes: attitude group (world position and pitch) > millimetre frame > body with the centre of gravity at the origin
+// attitude of a drawn airframe from the flight state's quaternion: the frame's x is the nose, its y the top in level flight
+// (the body's -z) and its z the right wing (the body's y)
+const oM=new T.Matrix4(),oX=new T.Vector3(),oY=new T.Vector3(),oZ=new T.Vector3();
+const orient=(g,st)=>{const B=Ph.rigid.basis(st.q);oX.fromArray(B[0]);oY.fromArray(B[2]).negate();oZ.fromArray(B[1]);g.quaternion.setFromRotationMatrix(oM.makeBasis(oX,oY,oZ))};
 const mkFrame=o=>{const att=new T.Group(),piv=new T.Group(),body=new T.Group();piv.scale.setScalar(0.001);piv.rotation.y=PI;body.position.x=-260;att.add(piv);piv.add(body);sc.add(att);
  const m=Mdl.build(T,o);body.add(m.root);return{att,body,m}};
 const own=mkFrame({throatMm:P.throatMm}),att=own.att,body=own.body,model=own.m;
@@ -358,7 +363,7 @@ const placeTag=(tag,x,y,z,txt,on)=>{tip.set(x,y,z).project(cam);const ok=on&&tip
 const rvB=el('rv');rvB.addEventListener('click',()=>{showRiv=!showRiv;rvB.setAttribute('aria-pressed',showRiv);poke()});
 const farOf=p=>clamp((cam.position.distanceTo(p)-9)/8,0,1);
 const kmh=q=>fmt(Math.hypot(q.vx,q.vy)*3.6)+' km/h';
-const rivals=dt=>{for(const r of RIV){const q=r.s,g=r.f.att;g.visible=showRiv&&ex<0.2;g.position.set(q.x,q.y,r.z);g.rotation.z=PI/2-q.th;
+const rivals=dt=>{for(const r of RIV){const q=r.s,g=r.f.att;g.visible=showRiv&&ex<0.2;g.position.set(q.x,q.y,r.z);orient(g,q);
   const spin=q.launched&&!q.dead&&!S.dead;for(const p of r.f.m.props){if(spin)p.g.rotation.x+=p.d*dt*ts*(reduce?4:38);p.disc.visible=spin&&!reduce}
   if(r.fl){r.fl.visible=q.Fb>1;flM.opacity=q.Fb>1?.5:0}
   follows(r.tr,q,showRiv,farOf(g.position));
@@ -408,8 +413,8 @@ const pathLine=(col,op,dashed)=>{const a=new Float32Array(NPT*3),g=new T.BufferG
  const m=dashed?new T.LineDashedMaterial({color:LC(col),dashSize:0.6,gapSize:0.45,transparent:true,opacity:op,depthWrite:false,toneMapped:false}):lineM(col,op);
  const l=new T.Line(g,m);l.frustumCulled=false;l.visible=false;l.renderOrder=6;sc.add(l);return{a,g,l,n:0}};
 const before=pathLine(INK,0.6,true),ahead=pathLine(BLUE2,0.95,false);
-const predict=(q,o)=>{const g=Ph.clone(q),A=o.a,h=0.004;let n=0;
- for(let i=0;i<=1250&&n<NPT;i++){if(i%8===0){A[n*3]=g.x;A[n*3+1]=g.y;A[n*3+2]=g.z;n++}if(g.dead)break;Ph.step(g,h,env)}
+const predict=(q,o)=>{const g=Ph.clone(q),A=o.a,h=0.008;let n=0;
+ for(let i=0;i<=625&&n<NPT;i++){if(i%4===0){A[n*3]=g.x;A[n*3+1]=g.y;A[n*3+2]=g.z;n++}if(g.dead)break;Ph.step(g,h,env)}
  o.n=n;o.g.setDrawRange(0,n);o.g.attributes.position.needsUpdate=true;o.g.computeBoundingSphere();if(o.l.material.isLineDashedMaterial)o.l.computeLineDistances()};
 let beforeOn=false,aheadT=0;
 onCmd=()=>{if(S.launched||S.fired){predict(S,before);beforeOn=true}aheadT=0};
@@ -689,7 +694,7 @@ new ResizeObserver(size).observe(view);size();
 render3d=(dt,ms)=>{
  if(!VW)return;
  const sf=clamp(1-(S.y-P.y0)/0.4,0,1),e0=ex;
- att.position.set(S.x,S.y+0.2*ex*sf,S.z);att.rotation.set(0,-S.psi,PI/2-S.th);
+ att.position.set(S.x,S.y+0.2*ex*sf,S.z);orient(att,S);
  camera(dt);
  // exploded view: zooming in on the airframe in Inspect separates the components; zooming out puts them back
  const dC=cam.position.distanceTo(att.position),eT=L.ex&&camMode==='free'&&!homing?1-sstep(1.05,1.45,dC):0;

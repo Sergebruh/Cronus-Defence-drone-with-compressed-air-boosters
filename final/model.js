@@ -45,10 +45,19 @@ const LOGO='M232.00 383.31C232.00 382.93 231.83 382.31 231.62 381.92C231.42 381.
 // to the wings) about it, kg m^2, with mair kg of air in the two tanks together
 function massProps(mair){
   let m=mair*1000,mx=m*AIRX;for(const p of PARTS){m+=p.mass;mx+=p.mass*p.x}
-  const cg=mx/m,ma=mair*1000,lx=(AIRX-cg)*(AIRX-cg)+TANKLEN*TANKLEN/20;let I=ma*lx,J=ma*(lx+PODZ*PODZ);
-  for(const p of PARTS){const ax=(p.x-cg)*(p.x-cg)+(p.len||0)*(p.len||0)/12,ry=p.ry||0,rz=p.rz||0;
-   I+=p.mass*(ax+ry*ry);J+=p.mass*(ax+ry*ry/2+rz*rz)}
-  return{m:m/1000,cg,Iyy:I*1e-9,Iyaw:J*1e-9}}
+  const cg=mx/m,ma=mair*1000,lx=(AIRX-cg)*(AIRX-cg)+TANKLEN*TANKLEN/20;let I=ma*lx;
+  for(const p of PARTS){const ax=(p.x-cg)*(p.x-cg)+(p.len||0)*(p.len||0)/12,ry=p.ry||0;I+=p.mass*(ax+ry*ry)}
+  // the full diagonal tensor in the body frame (x along the fuselage, y toward the right wing, z completing the set), about
+  // the CG. ry is a part's offset on each of the two X-layout axes (motors at 100, 100 mm: 142 mm out), so it counts on both
+  // of the axes across the body; rz is its sideways offset; RAD gives each part's own spread about the fuselage axis.
+  let Ix=ma*(PODZ*PODZ+27.5*27.5/2),Iz=ma*(lx+PODZ*PODZ);
+  for(const p of PARTS){const ax=(p.x-cg)*(p.x-cg)+(p.len||0)*(p.len||0)/12,ry=p.ry||0,rz=p.rz||0,rr=RAD[p.id]||0;
+   Ix+=p.mass*(2*ry*ry+rz*rz+rr*rr);Iz+=p.mass*(ax+ry*ry+rz*rz)}
+  // Iyaw is kept for the pages that read it; it is the same axis as Izz
+  return{m:m/1000,cg,Iyy:I*1e-9,Izz:Iz*1e-9,Iyaw:Iz*1e-9,Ixx:Ix*1e-9}}
+// radius of gyration of each part about its own axis along the fuselage, mm (estimates: shells as thin walls, solid parts as
+// cylinders, the wing panel as its 116 mm span spread, props as rods of 178 mm)
+const RAD={shell:47.5,nose:30,tail:30,batt:22,chassis:30,ring:47,podL:30,podR:30,tankL:23,tankR:23,regL:18,regR:18,wing:34,prop:51,motor:14,pitot:2};
 
 function build(T,o){
 o=o||{};const lite=!!o.lite,PI=Math.PI;

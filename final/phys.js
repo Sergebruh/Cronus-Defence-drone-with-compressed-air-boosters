@@ -34,6 +34,24 @@ const P={
   Nr:0.001,         // yaw damping from the props, N m per (m/s x rad/s) (estimate)
   yawKp:4,yawKd:0.6,// flight controller heading hold gains, N m per rad and per rad/s (estimate)
   yawHold:true,     // controller holds the heading it had when the boost started
+  // ---- six-degree-of-freedom model (step) ----
+  // mass properties with the tanks empty (tank hardware in, no air), from the component table in model.js: CG station from
+  // the nose, m, and the principal inertias about it, kg m^2: roll (about the fuselage axis), pitch (about the wing axis),
+  // yaw (about the axis normal to the wings). Products of inertia are zero for the symmetric airframe; the air in two
+  // unequally full tanks adds its own.
+  xcg0:0.28291,I0:[0.013244,0.038949,0.046097],
+  xAir:0.306,rTank:0.0275,lTank:0.217,
+  xRot:0.150,       // rotor disc station from the nose, m
+  kQ:0.02,          // rotor reaction torque per unit thrust, N m per N (estimate for a 7 x 7.5 in prop)
+  tauM:0.04,        // motor and rotor thrust time constant, s (estimate)
+  xWing:0.273,      // wing quarter-chord station, m
+  bWing:0.448,      // wing tip to tip, m
+  aStall:0.244,     // wing stall angle, rad (14 deg, estimate); beyond it a flat-plate normal force, CN = 1.8 sin(alpha)
+  attKp:6,rateKp:15,// attitude loop, 1/s: rate command per rad of error; rate loop, 1/s (moment = inertia x gain x rate error)
+  xNoz:0.507,       // nozzle exit station, m
+  rateKi:40,iwMax:0.6,// rate loop integral gain, 1/s^2, and its limit, rad (controller design choice)
+  tauFa:0.5,        // time constant of the guidance estimate of the aerodynamic force, s (controller design choice)
+  thMax:1.92,       // most tilt the guidance asks for, rad (110 degrees from vertical; controller design choice)
   Z:1.08,           // real-gas compressibility at the fill pressure, set in setup()
   n:1.25,           // polytropic blowdown exponent (guess)
   eta:0.92,         // nozzle velocity efficiency (guess)
@@ -90,11 +108,14 @@ function init(o){const a=P.ages[(o&&o.age)||0],kind=(o&&o.kind)||'air';
   Tp:0,L:0,D:0,Dw:0,ax:0,a:1,vi:0,Vinf:0,Tmax:0,
   cap:P.capAh*a[0],R0:P.Rpack*a[1],soc:1,I:0,Vb:P.cells*4.2,ocv:P.cells*4.2,Pel:0,lim:1,cut:1,dead:false,
   z:0,vz:0,az:0,psi:0,r:0,rd:0,psiRef:0,beta:0,Fe:0,Nb:0,Na:0,Nfc:0,Nmax:0,zcg:0,Iz:0,
-  B:kind==='air'?[booster('L',-1),booster('R',1)]:null}}
+  B:kind==='air'?[booster('L',-1),booster('R',1)]:null,
+  // six-degree-of-freedom state: attitude quaternion (body to world, w x y z), body rates (roll, pitch, yaw: about the
+  // fuselage axis, the right wing and the axis normal to both), the four rotor thrusts, the last aerodynamic force (world)
+  q:Q_STAND.slice(),om:[0,0,0],iw:[0,0],Tr:[0,0,0,0],Faw:[0,0,0],FaF:[0,0,0],phi:0,Mb:[0,0,0],Ma:[0,0,0],Mc:[0,0,0],alpha:0,contacts:0}}
 // both boosters together: setting fired opens or closes both valves, reading it says whether either is commanded open
 function wire(s){if(s.B)Object.defineProperty(s,'fired',{get(){return s.B[0].fired||s.B[1].fired},set(v){for(const b of s.B)b.fired=!!v},enumerable:true});return s}
 const init0=init;init=o=>wire(init0(o));
-function clone(s){const c=Object.assign({},s);if(s.B){delete c.fired;c.B=s.B.map(b=>Object.assign({},b));wire(c)}return c}
+function clone(s){const c=Object.assign({},s);for(const k of['q','om','iw','Tr','Faw','FaF','Mb','Ma','Mc'])if(s[k])c[k]=s[k].slice();if(s.B){delete c.fired;c.B=s.B.map(b=>Object.assign({},b));wire(c)}return c}
 
 // tank, regulator, valve and nozzle. Works on any state that has mair, valve, fired and imp; k (0..1, default 1) is the
 // valve setting: a part-open valve meters the regulated air, so the nozzle sees k times the regulator pressure (simplified).
@@ -118,7 +139,8 @@ function air(s,dt){airCore(s,dt,mair0,At)}
 // one booster on its own
 function airB(b,dt){airCore(b,dt,mair1,At1)}
 
-function step(s,dt,env){
+// the earlier model (point mass in the vertical plane, kinematic pitch, one yaw degree of freedom), kept for comparison
+function stepLegacy(s,dt,env){
   if(s.dead){return}
   const m=massOf(s), W=m*g, rho=P.rho; s.m=m;
   if(s.kind==='air'){let mt=0,Fb=0,md=0,imp=0,Pt=0,Pc=0,Tt=0,v=0;
@@ -207,7 +229,180 @@ function step(s,dt,env){
     Math.hypot(s.vx,s.vy,s.vz)>P.aS?'speed above the speed of sound, outside the model':null;
   if(bad){s.fault=bad;s.dead=true}
 }
-const api={P,BASE,ENV0,set,init:o=>init(o),step,air,airB,clone,windAt,ocvCell};
+// ================= six-degree-of-freedom rigid body =================
+// Frames. World: x along the flight line, y up, z to the right of the flight line (right-handed). Body: x out of the nose
+// along the fuselage (the thrust axis), y toward the right wing, z = x cross y (down in level flight, forward when standing).
+// q rotates body vectors into the world. Body rates w = (p, q, r) about body x, y, z; positive r turns the nose to the right.
+// The rigid-body equations are integrated with classical fourth-order Runge-Kutta in 1 ms steps: forces and moments from the
+// rotors, the boosters and the controller are held over each step (they change at the 1 ms control rate); aerodynamic forces
+// are evaluated at every stage, so they follow the motion inside the step. The quaternion is renormalised after each step.
+const qmul=(a,b)=>[a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],
+  a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]];
+// rotation matrix columns: body x, y, z axes in world coordinates
+function qBasis(q){const[w,x,y,z]=q;return[[1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y)],[2*(x*y-w*z),1-2*(x*x+z*z),2*(y*z+w*x)],[2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)]]}
+const toW=(B,v)=>[B[0][0]*v[0]+B[1][0]*v[1]+B[2][0]*v[2],B[0][1]*v[0]+B[1][1]*v[1]+B[2][1]*v[2],B[0][2]*v[0]+B[1][2]*v[1]+B[2][2]*v[2]];
+const toB=(B,v)=>[B[0][0]*v[0]+B[0][1]*v[1]+B[0][2]*v[2],B[1][0]*v[0]+B[1][1]*v[1]+B[1][2]*v[2],B[2][0]*v[0]+B[2][1]*v[1]+B[2][2]*v[2]];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+// quaternion from three orthonormal body axes given in world coordinates (Shepperd's method)
+function qFromBasis(X,Y,Z){const m00=X[0],m10=X[1],m20=X[2],m01=Y[0],m11=Y[1],m21=Y[2],m02=Z[0],m12=Z[1],m22=Z[2],t=m00+m11+m22;let q;
+  if(t>0){const S=Math.sqrt(t+1)*2;q=[0.25*S,(m21-m12)/S,(m02-m20)/S,(m10-m01)/S]}
+  else if(m00>m11&&m00>m22){const S=Math.sqrt(1+m00-m11-m22)*2;q=[(m21-m12)/S,0.25*S,(m01+m10)/S,(m02+m20)/S]}
+  else if(m11>m22){const S=Math.sqrt(1+m11-m00-m22)*2;q=[(m02-m20)/S,(m01+m10)/S,0.25*S,(m12+m21)/S]}
+  else{const S=Math.sqrt(1+m22-m00-m11)*2;q=[(m10-m01)/S,(m02+m20)/S,(m12+m21)/S,0.25*S]}
+  const n=Math.hypot(...q);return q.map(v=>v/n)}
+// standing on its tail legs: nose up, right wing along world z
+const Q_STAND=qFromBasis([0,1,0],[0,0,1],[1,0,0]);
+function inv3(I){const[a,b,c]=I[0],[d,e,f]=I[1],[g,h,k]=I[2],A=e*k-f*h,B=-(d*k-f*g),C=d*h-e*g,det=a*A+b*B+c*C;
+  return[[A/det,-(b*k-c*h)/det,(b*f-c*e)/det],[B/det,(a*k-c*g)/det,-(a*f-c*d)/det],[C/det,-(a*h-b*g)/det,(a*e-b*d)/det]]}
+const mv3=(M,v)=>[M[0][0]*v[0]+M[0][1]*v[1]+M[0][2]*v[2],M[1][0]*v[0]+M[1][1]*v[1]+M[1][2]*v[2],M[2][0]*v[0]+M[2][1]*v[1]+M[2][2]*v[2]];
+// mass properties now: CG in body coordinates relative to the empty-tank CG, and the inertia tensor about the current CG.
+// The airframe without air is the empty-tank table (ballast on a rival sits at the CG); each tank's air is a solid cylinder.
+function inertia(s,m){const mE=m-(s.B?s.B[0].mair+s.B[1].mair:0),pts=[];
+  if(s.B)s.B.forEach((b,i)=>pts.push([b.mair,[-(P.xAir-P.xcg0),i?P.dB:-P.dB,0]]));
+  let c=[0,0,0];for(const[mi,r]of pts){c[0]+=mi*r[0]/m;c[1]+=mi*r[1]/m}
+  const I=[[P.I0[0],0,0],[0,P.I0[1],0],[0,0,P.I0[2]]];
+  const add=(mi,r,lx,lr)=>{const d=[r[0]-c[0],r[1]-c[1],r[2]-c[2]],dd=dot(d,d);
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)I[i][j]+=mi*((i===j?dd:0)-d[i]*d[j]);I[0][0]+=lx;I[1][1]+=lr;I[2][2]+=lr};
+  add(mE,[0,0,0],0,0);
+  for(const[mi,r]of pts)add(mi,r,mi*P.rTank*P.rTank/2,mi*(3*P.rTank*P.rTank+P.lTank*P.lTank)/12);
+  return{c,I,Ii:inv3(I),xcg:P.xcg0+(-c[0])}}
+const CLA=2*Math.PI*3/(2+Math.sqrt(9+4)); // wing lift slope for aspect ratio 3, per rad (Helmbold's equation)
+// aerodynamic force and moment on the body, in body coordinates, from the air velocity in body coordinates and the rates.
+// Crossflow drag on 20 mm strips of body and pods, slender-body and fin terms (P.LAT) in both cross directions, axial drag
+// on the nose-on drag area, and the wing: linear lift to the stall, then a flat-plate normal force, with induced drag.
+function aero(va,w,xcg,out){const rho=P.rho,u=va[0],V=Math.hypot(va[0],va[1],va[2]);let F0=-0.5*rho*P.CdA*V*u,F1=0,F2=0,M0=0,M1=0,M2=0;
+  for(let i=0;i<ST.length;i+=2){const x=xcg-ST[i],vy=va[1]+w[2]*x,vz=va[2]-w[1]*x,un=Math.hypot(vy,vz),k=-0.5*rho*ST[i+1]*un;
+    const fy=k*vy,fz=k*vz;F1+=fy;F2+=fz;M1-=x*fz;M2+=x*fy}
+  const Vx=Math.abs(u);
+  for(const[xs,C,st]of P.LAT){const x=xcg-xs,vy=va[1]+w[2]*x,vz=va[2]-w[1]*x,un=Math.hypot(vy,vz);let k=-0.5*rho*C*Vx;
+    if(st&&un>1e-9){const b=Math.atan2(un,Vx);if(b>st)k*=Math.tan(st)/Math.tan(b)}
+    const fy=k*vy,fz=k*vz;F1+=fy;F2+=fz;M1-=x*fz;M2+=x*fy}
+  // wing, at its quarter chord, in the plane of body x and z
+  const xw=xcg-P.xWing,uw=u,ww=va[2]-w[1]*xw,Vw=Math.hypot(uw,ww);let L=0,al=0;
+  if(Vw>0.5){al=Math.atan2(ww,uw);const q=0.5*rho*Vw*Vw*P.S;let CL,CD;
+    if(Math.abs(al)<P.aStall){CL=CLA*al;CD=CL*CL/(Math.PI*P.AR*0.8)}else{CL=0.9*Math.sin(2*al);CD=1.8*Math.sin(al)*Math.sin(al)}
+    L=q*CL;const lx=ww/Vw,lz=-uw/Vw,dx=-uw/Vw,dz=-ww/Vw,fx=L*lx+q*CD*dx,fz=L*lz+q*CD*dz;F0+=fx;F2+=fz;M1+=-(xw*fz)}
+  // roll damping of the wing (strip theory over the span)
+  M0+=-0.5*rho*V*P.S*CLA*P.bWing*P.bWing/12*w[0];
+  out.F=[F0,F1,F2];out.M=[M0,M1,M2];out.L=L;out.al=al;return out}
+// derivatives of the rigid-body state y = [x,y,z, vx,vy,vz, q0..q3, p,q,r] (world position and velocity, attitude, body rates)
+// for body force Fb and moment Mb held over the step; aerodynamics added at each evaluation
+const AO={};
+function rbDeriv(y,c){const q=[y[6],y[7],y[8],y[9]],w=[y[10],y[11],y[12]],B=qBasis(q);
+  let F=c.Fb.slice(),M=c.Mb.slice();
+  if(c.aero){const va=toB(B,[y[3]-c.wind,y[4],y[5]]);aero(va,w,c.xcg,AO);for(let i=0;i<3;i++){F[i]+=AO.F[i];M[i]+=AO.M[i]}
+    // the aerodynamic forces act on the centre line; with the CG off it across the body (unequal tanks) they add a moment
+    const m2=cross([0,c.rc[1],c.rc[2]],AO.F);for(let i=0;i<3;i++)M[i]-=m2[i]}
+  const Fw=toW(B,F),Iw=mv3(c.I,w),gyro=cross(w,Iw),wd=mv3(c.Ii,[M[0]-gyro[0],M[1]-gyro[1],M[2]-gyro[2]]);
+  const qd=qmul(q,[0,w[0],w[1],w[2]]);
+  return[y[3],y[4],y[5],Fw[0]/c.m,Fw[1]/c.m-g,Fw[2]/c.m,0.5*qd[0],0.5*qd[1],0.5*qd[2],0.5*qd[3],wd[0],wd[1],wd[2]]}
+function rbRK4(y,c,h){const k1=rbDeriv(y,c),y2=y.map((v,i)=>v+h/2*k1[i]),k2=rbDeriv(y2,c),y3=y.map((v,i)=>v+h/2*k2[i]),k3=rbDeriv(y3,c),
+  y4=y.map((v,i)=>v+h*k3[i]),k4=rbDeriv(y4,c);const o=y.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));
+  const n=Math.hypot(o[6],o[7],o[8],o[9]);for(let i=6;i<10;i++)o[i]/=n;return o}
+// vertical force (world y) of full thrust plus the aerodynamics if the body sat at tilt th, wings level, heading psiRef
+const AV={};
+function vertF(th,pr,vaw,xcg,T){const sT=Math.sin(th),cT=Math.cos(th),cR=Math.cos(pr),sR=Math.sin(pr);
+  const X=[cR*sT,cR*cT,sR],Y=[-sR*sT,-sR*cT,cR],Z=cross(X,Y);aero([dot(vaw,X),dot(vaw,Y),dot(vaw,Z)],[0,0,0],xcg,AV);
+  return T*X[1]+AV.F[0]*X[1]+AV.F[1]*Y[1]+AV.F[2]*Z[1]}
+// rotor layout: (y, z) on the body, spin direction (+1: reaction torque along +x)
+const ROT=[[1,1,1],[-1,1,-1],[-1,-1,1],[1,-1,-1]];
+function step(s,dt,env){
+  if(s.dead){return}
+  const m=massOf(s),W=m*g,rho=P.rho;s.m=m;
+  // boosters: each tank, regulator, valve and nozzle stepped on its own
+  let FL=0,FR=0;
+  if(s.kind==='air'){let mt=0,Fb=0,md=0,imp=0,Pt=0,Pc=0,Tt=0,v=0;
+    for(const b of s.B){airB(b,dt);mt+=b.mair;Fb+=b.Fb;md+=b.md;imp+=b.imp;Pt+=b.Pt/2;Pc+=b.Pc/2;Tt+=b.Tt/2;v=Math.max(v,b.valve)}
+    s.mair=mt;s.Fb=Fb;s.md=md;s.imp=imp;s.Pt=Pt;s.Pc=Pc;s.Tt=Tt;s.valve=v;s.ve=md>0?Fb/md:0;FL=s.B[0].Fb;FR=s.B[1].Fb}
+  else{s.md=0;s.ve=0;s.Fb=0;
+    if(s.kind==='solid'&&s.fired&&s.sburn>0){s.Fb=P.solidThrust;s.sprop=Math.max(0,s.sprop-P.solidProp/P.solidBurn*dt);s.sburn-=dt;s.imp+=s.Fb*dt}}
+  const w=windAt(env,s.t);s.w=w;
+  s.ocv=P.cells*ocvCell(s.soc);const Rb=packR(s);s.Vb=Math.max(1,s.ocv-s.I*Rb);
+  s.cut=Math.pow(s.Vb/Math.max(1,P.cells*4.2-s.I*s.R0),2)*s.lim;
+  if(!s.launched){
+    s.Tp=0;s.L=0;s.D=0.5*rho*w*w*P.CdAside;s.Dw=s.D;s.vax=-w;s.vay=0;s.vi=0;s.Vinf=0;s.Tmax=0;
+    s.Pel=P.Pidle;s.I=P.Pidle/s.Vb;s.soc=Math.max(0,s.soc-s.I*dt/3600/s.cap);
+    if(s.Fb-W>0){s.launched=true}else{s.t+=dt;s.ax=0;s.a=1;return}}
+  s.tl+=dt;
+  const MP=inertia(s,m),xcg=MP.xcg,rc=MP.c;s.zcg=rc[1];s.Iz=MP.I[2][2];s.Ixx=MP.I[0][0];s.Iyy=MP.I[1][1];
+  const B=qBasis(s.q),X=B[0],wb=s.om;
+  const vaw=[s.vx-w,s.vy,s.vz],vab=toB(B,vaw),Va=Math.hypot(...vab);s.vax=vaw[0];s.vay=vaw[1];
+  // props: thrust and pitch speed scale with pack voltage; the inflow is the air speed along the thrust axis
+  const kV=s.Vb/P.Vref,Vinf=Math.max(0,vab[0]);
+  if(s.Vb<P.cells*P.Vcut)s.lim=Math.max(0.15,s.lim-1.5*dt);else if(s.Vb>P.cells*P.Vcut+0.6)s.lim=Math.min(1,s.lim+0.2*dt);
+  const Tmax=P.T0*(rho/1.2)*kV*kV*Math.max(0,1-Vinf/(P.Vp*kV))*s.lim,T1=Tmax/4;
+  // ---- guidance: the force the props should give (as before: hold 25 m, then all spare thrust forward) ----
+  // the aerodynamic force the guidance plans around is a filtered estimate (time constant P.tauFa), as a flight controller's
+  // estimator would give; feeding back the instantaneous lift makes the attitude and lift loops fight each other
+  const kf=1-Math.exp(-dt/P.tauFa);for(let i=0;i<3;i++)s.FaF[i]+=(s.Faw[i]-s.FaF[i])*kf;const Fa=s.FaF;
+  const vyT=Math.max(-5,Math.min(6,0.7*(P.hT-s.y))),need=W+m*2.5*(vyT-s.vy);
+  const Fv=Math.max(0,Math.min(Tmax*0.999,need-Math.max(0,Fa[1])));
+  const climb=s.y<P.hT*0.55&&s.tl<6,Fhm=Math.sqrt(Math.max(0,Tmax*Tmax-Fv*Fv));
+  const Fh=climb?Math.max(-Fhm,Math.min(Fhm,-Fa[0]-m*2*s.vx)):Fhm;
+  let thD=Tmax<0.5?Math.PI/2:Math.atan2(Fh,Math.max(Fv,1e-6)),Tc=Math.min(Tmax,Math.hypot(Fv,Fh));
+  // in wing-borne flight the lift changes with the attitude far faster than the thrust does (about 9 N per degree at
+  // 250 km/h against 0.4 N for the thrust), so after the climb the guidance solves for the tilt at which full thrust plus
+  // the predicted aerodynamic force gives the vertical force wanted (two Newton steps from the last answer)
+  if(!climb&&Tmax>=0.5){const fv=th=>vertF(th,s.psiRef,vaw,xcg,Tmax)-need;let x=s.thG==null?thD:s.thG;
+    for(let k=0;k<2;k++){const f0=fv(x),d=(fv(x+0.005)-f0)/0.005;if(Math.abs(d)>1e-6)x-=Math.max(-0.2,Math.min(0.2,f0/d));x=Math.max(0,Math.min(P.thMax,x))}
+    thD=x;Tc=Tmax}
+  s.thG=thD;
+  // desired attitude: thrust axis tilted thD from vertical toward +x, wings level, turned psiRef about the wing normal
+  const sT=Math.sin(thD),cT=Math.cos(thD),cR=Math.cos(s.psiRef),sR=Math.sin(s.psiRef),X0=[sT,cT,0],Y0=[0,0,1];
+  const Xd=[cR*X0[0]+sR*Y0[0],cR*X0[1]+sR*Y0[1],cR*X0[2]+sR*Y0[2]],Yd=[-sR*X0[0]+cR*Y0[0],-sR*X0[1]+cR*Y0[1],-sR*X0[2]+cR*Y0[2]],Zd=cross(Xd,Yd);
+  // attitude error on SO(3): e = 1/2 vee(Rd^T R - R^T Rd), in body axes
+  const Bd=[Xd,Yd,Zd],RdR=(i,j)=>dot(Bd[i],B[j]);
+  const e=[0.5*(RdR(2,1)-RdR(1,2)),0.5*(RdR(0,2)-RdR(2,0)),0.5*(RdR(1,0)-RdR(0,1))];
+  // roll and pitch: rate command limited to the pitch rate limit, then a rate loop; yaw: the heading-hold law
+  const I=MP.I,Iw=mv3(I,wb),gy=cross(wb,Iw),wr=[0,0];
+  for(let k=0;k<2;k++)wr[k]=Math.max(-P.tiltRate,Math.min(P.tiltRate,-P.attKp*e[k]));
+  // rate loop: proportional plus integral (the integral carries the steady aerodynamic moment), clamped against wind-up
+  for(let k=0;k<2;k++){s.iw[k]=Math.max(-P.iwMax,Math.min(P.iwMax,s.iw[k]+(wr[k]-wb[k])*dt))}
+  const Mx=I[0][0]*(P.rateKp*(wr[0]-wb[0])+P.rateKi*s.iw[0])+gy[0],My=I[1][1]*(P.rateKp*(wr[1]-wb[1])+P.rateKi*s.iw[1])+gy[1];
+  const Mz=P.yawHold?-P.yawKp*e[2]-P.yawKd*wb[2]:0;
+  // mixer: moments first, then as much of the collective as fits between zero and full thrust on every rotor
+  const a=P.armZ,mi=ROT.map(([y,z,sp])=>My*z/(4*a)-Mz*y/(4*a)+Mx*sp/(4*P.kQ));
+  let lo=Math.max(...mi.map(v=>-v)),hi=Math.min(...mi.map(v=>T1-v));
+  if(lo>hi){const sp=Math.max(...mi)-Math.min(...mi),k=sp>0?T1/sp:0;for(let i=0;i<4;i++)mi[i]*=k;lo=Math.max(...mi.map(v=>-v));hi=Math.min(...mi.map(v=>T1-v))}
+  const c=Math.max(lo,Math.min(hi,Tc/4));
+  for(let i=0;i<4;i++){const tc=Math.max(0,Math.min(T1,c+mi[i]));s.Tr[i]+=(tc-s.Tr[i])*(1-Math.exp(-dt/P.tauM));if(s.Tr[i]>T1)s.Tr[i]=T1}
+  // forces and moments held over the step: rotors and boosters, about the current CG
+  let Fx=FL+FR+(s.kind==='solid'?s.Fb:0),Mb=[0,0,0],Mr=[0,0,0],Tsum=0;const xr=xcg-P.xRot,xn=xcg-P.xNoz;
+  ROT.forEach(([y,z,sp],i)=>{const T=s.Tr[i];Tsum+=T;const r=[xr,y*a-rc[1],z*a-rc[2]],mm=cross(r,[T,0,0]);
+    Mr[0]+=mm[0]+sp*P.kQ*T;Mr[1]+=mm[1];Mr[2]+=mm[2]});
+  Fx+=Tsum;
+  [[FL,-P.dB],[FR,P.dB]].forEach(([F,y])=>{if(!F)return;const mm=cross([xn,y-rc[1],-rc[2]],[F,0,0]);for(let i=0;i<3;i++)Mb[i]+=mm[i]});
+  const C={Fb:[Fx,0,0],Mb:[Mr[0]+Mb[0],Mr[1]+Mb[1],Mr[2]+Mb[2]],m,I,Ii:MP.Ii,aero:true,wind:w,xcg,rc};
+  const y0=[s.x,s.y,s.z,s.vx,s.vy,s.vz,...s.q,...wb],y1=rbRK4(y0,C,dt);
+  // what the panels show, from the state at the start of the step
+  aero(vab,wb,xcg,AO);const Faw=toW(B,AO.F);s.Faw=Faw;s.alpha=AO.al;s.Ma=AO.M.slice();s.Mb=Mb;s.Mc=Mr;
+  s.Nb=Mb[2];s.Na=AO.M[2];s.Nfc=Mr[2];s.Nmax=2*a*T1;s.Fe=AO.F[1];s.L=Math.abs(AO.L);
+  const vu=Va>0.01?vaw.map(v=>v/Va):[0,0,0];s.D=-dot(Faw,vu);s.Dw=0.5*rho*P.CdA*(Va*Va-(s.vx*s.vx+s.vy*s.vy+s.vz*s.vz));
+  s.beta=Va>0.5?Math.asin(Math.max(-1,Math.min(1,-vab[1]/Va))):0;
+  // state update
+  const vx0=s.vx,vy0=s.vy,vz0=s.vz;
+  [s.x,s.y,s.z,s.vx,s.vy,s.vz]=y1;s.q=y1.slice(6,10);s.om=y1.slice(10,13);
+  s.ax=(s.vx-vx0)/dt;s.ay=(s.vy-vy0)/dt;s.az=(s.vz-vz0)/dt;s.rd=(s.om[2]-wb[2])/dt;
+  // ground: the legs stand on the floor; touching it stops the motion into it and the rotation (rigid stand)
+  if(s.y<P.y0){s.y=P.y0;if(s.vy<0)s.vy=0;s.vx=0;s.vz=0;s.om=[0,0,0];s.iw=[0,0];s.contacts++}
+  // angles the pages read, from the new attitude: th = thrust axis from vertical toward +x, psi = turn about the wing normal
+  // (heading in cruise, a sideways lean standing), phi = roll about the thrust axis from wings level
+  const Bn=qBasis(s.q),Xn=Bn[0],Yn=Bn[1];s.psi=Math.asin(Math.max(-1,Math.min(1,Xn[2])));s.th=Math.atan2(Xn[0],Xn[1]);
+  const cp=Math.cos(s.psi),sn=Math.sin(s.th),cs=Math.cos(s.th),sp2=Math.sin(s.psi),Yr=[-sn*sp2,-cs*sp2,cp];
+  s.phi=Math.atan2(dot(cross(Yr,Yn),Xn),dot(Yr,Yn));s.r=s.om[2];
+  s.a=Math.hypot(s.ax,s.ay+g,s.az)/g;s.Tp=Tsum;s.t+=dt;
+  // battery: momentum-theory prop power over a fixed efficiency
+  const vi=-Vinf/2+Math.sqrt(Vinf*Vinf/4+Tsum/(2*rho*P.Aprop));s.vi=vi;s.Vinf=Vinf;s.Tmax=Tmax;
+  s.Pel=Tsum*(Vinf+vi)/P.etaP+P.Pidle;s.I+=(s.Pel/s.Vb-s.I)*Math.min(1,dt/0.03);s.soc=Math.max(0,s.soc-s.I*dt/3600/s.cap);
+  if(s.soc<=0.02)s.dead=true;
+  const bad=![s.x,s.y,s.z,s.vx,s.vy,s.vz,s.psi,s.th,s.soc,...s.q,...s.om].every(Number.isFinite)?'non-finite state':
+    s.kind==='air'&&s.B.some(b=>!(b.mair>=0)||!(b.Pt>=0))?'negative air mass or pressure':
+    Math.hypot(s.vx,s.vy,s.vz)>P.aS?'speed above the speed of sound, outside the model':null;
+  if(bad){s.fault=bad;s.dead=true}
+}
+
+const api={P,BASE,ENV0,set,init:o=>init(o),step,stepLegacy,air,airB,clone,windAt,ocvCell,rigid:{deriv:rbDeriv,rk4:rbRK4,qFromBasis,basis:qBasis,inertia,aero}};
 Object.defineProperty(api,'mair0',{get:()=>mair0,enumerable:true});Object.defineProperty(api,'mair1',{get:()=>mair1,enumerable:true});
 if(typeof module!=='undefined')module.exports=api; else root.DartPhys=api;
 })(this);

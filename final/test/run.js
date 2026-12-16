@@ -43,8 +43,39 @@ for(const cmd of['both','L']){const a=flight({cmd,tCmd:10,tEnd:20}),b=flight({cm
  const ve=Math.sqrt(2*ga/(ga-1)*Rg*293*(1-Math.pow(P.pa/(P.regBar*1e5),(ga-1)/ga)))*P.eta;check('analytical, exit velocity (isentropic, times efficiency)',Math.abs(b.ve-ve)/ve<0.002,`${b.ve.toFixed(2)} vs ${ve.toFixed(2)} m/s`)}
 // 8. state stays finite and physical through every case above
 {const a=flight({cmd:'L',tCmd:5,tEnd:30,hold:false});check('invalid-state, free left boost for 25 s stays finite',a.finite===1&&!a.s.fault,a.s.fault||'')}
-// 9. hover balance: at rest in the air the props carry the weight
-{const s=Ph.init({});s.launched=true;s.y=25;for(let i=0;i<4000;i++)Ph.step(s,0.001,{w:0});check('force balance, holding altitude: vertical acceleration small',Math.abs(s.ay)<0.5,`ay ${s.ay.toFixed(3)} m/s2`)}
+// 9. force balance in level cruise: holding 25 m, the mean vertical acceleration over 12 to 20 s is near zero
+{const s=Ph.init({});s.launched=true;let ay=0,n=0,dy=0;for(let i=0;i<20000;i++){Ph.step(s,0.001,{w:0});if(i>=12000){ay+=s.ay;n++;dy=Math.max(dy,Math.abs(s.y-P.hT))}}
+ ay/=n;check('force balance, level cruise at 25 m: mean vertical acceleration',Math.abs(ay)<0.05&&dy<0.5,`mean ay ${ay.toFixed(4)} m/s2, height error up to ${dy.toFixed(3)} m`)}
 // 10. the invalid-state guard trips on a corrupted state and stops the run
 {const s=Ph.init({});s.launched=true;s.vx=NaN;Ph.step(s,0.001,{w:0});check('invalid-state guard trips on a non-finite state',s.dead&&s.fault==='non-finite state',s.fault||'no fault')}
+// ---------- six-degree-of-freedom checks ----------
+const G=Ph.P.g||9.81,RB=Ph.rigid,norm=v=>Math.hypot(...v);
+const Ib=[[0.015,0.0004,0],[0.0004,0.040,0],[0,0,0.049]],inv=(()=>{const s=Ph.init({kind:'none'});return RB.inertia(s,1)})();
+function cfg(I,M){const d=I[0][0]*(I[1][1]*I[2][2]-I[1][2]*I[2][1])-I[0][1]*(I[1][0]*I[2][2]-I[1][2]*I[2][0])+I[0][2]*(I[1][0]*I[2][1]-I[1][1]*I[2][0]);
+ const c=(i,j)=>{const r=[0,1,2].filter(k=>k!==j),q=[0,1,2].filter(k=>k!==i);return((i+j)%2?-1:1)*(I[r[0]][q[0]]*I[r[1]][q[1]]-I[r[0]][q[1]]*I[r[1]][q[0]])};
+ return{Fb:[0,0,0],Mb:M||[0,0,0],m:2,I,Ii:[0,1,2].map(i=>[0,1,2].map(j=>c(i,j)/d)),aero:false,wind:0,xcg:0.28,rc:[0,0,0]}}
+const Hw=(y,I)=>{const B=RB.basis(y.slice(6,10)),w=y.slice(10,13),h=[0,1,2].map(i=>I[i][0]*w[0]+I[i][1]*w[1]+I[i][2]*w[2]);return[0,1,2].map(k=>B[0][k]*h[0]+B[1][k]*h[1]+B[2][k]*h[2])};
+const Ek=(y,I)=>{const w=y.slice(10,13);let e=0;for(let i=0;i<3;i++)for(let j=0;j<3;j++)e+=w[i]*I[i][j]*w[j];return e/2};
+// 11. torque-free tumbling: rotational energy and angular momentum (world) are invariants; RK4 at 1 ms over 20 s
+{const c=cfg(Ib);let y=[0,0,0,0,0,0,1,0,0,0,0.3,4,0.5];const E0=Ek(y,Ib),H0=Hw(y,Ib);for(let i=0;i<20000;i++)y=RB.rk4(y,c,0.001);
+ const dE=Math.abs(Ek(y,Ib)-E0)/E0,dH=norm(Hw(y,Ib).map((v,i)=>v-H0[i]))/norm(H0);
+ check('6-DOF, torque-free body conserves energy and angular momentum (20 s, near the unstable middle axis)',dE<1e-6&&dH<1e-6,`energy ${dE.toExponential(2)}, momentum ${dH.toExponential(2)} relative`)}
+// 12. free fall: no forces but gravity, RK4 integrates the parabola exactly
+{const c=cfg(Ib);let y=[0,100,0,10,0,0,1,0,0,0,0,0,0];for(let i=0;i<3000;i++)y=RB.rk4(y,c,0.001);
+ const ey=Math.abs(y[1]-(100-0.5*G*9)),ex=Math.abs(y[0]-30);check('6-DOF, free fall matches the closed form',ey<1e-9&&ex<1e-9,`height error ${ey.toExponential(2)} m`)}
+// 13. a constant moment about a principal axis spins the body up at M/I
+{const I=[[0.015,0,0],[0,0.04,0],[0,0,0.049]],c=cfg(I,[0,0,0.01]);let y=[0,0,0,0,0,0,1,0,0,0,0,0,0];for(let i=0;i<2000;i++)y=RB.rk4(y,c,0.001);
+ const r=y[12],ex=0.01/0.049*2,ang=2*Math.atan2(y[9],y[6]),ea=0.5*0.01/0.049*4;
+ check('6-DOF, constant yaw moment: rate and angle match M/I t and M/(2I) t^2',Math.abs(r-ex)<1e-9&&Math.abs(ang-ea)<1e-9,`rate ${r.toFixed(6)} vs ${ex.toFixed(6)} rad/s, angle ${ang.toFixed(6)} vs ${ea.toFixed(6)} rad`)}
+// 14. attitude quaternion stays unit length through a whole boosted flight
+{const s=Ph.init({kind:'air'});s.launched=true;let dq=0;for(let i=0;i<20000;i++){if(i===10000)s.B[0].fired=true;Ph.step(s,0.001,{w:0});dq=Math.max(dq,Math.abs(norm(s.q)-1))}
+ check('6-DOF, attitude quaternion stays unit length (left boost flight)',dq<1e-12,`max error ${dq.toExponential(2)}`)}
+// 15. the inertia tensor used in flight agrees with the component build-up in model.js (full tanks)
+{let M=null;try{M=require(path.join(__dirname,'..','model.js'))}catch(e){}
+ if(M){const s=Ph.init({kind:'air'}),r=RB.inertia(s,s.m),mp=M.massProps(Ph.mair0);const e=[Math.abs(r.I[0][0]/mp.Ixx-1),Math.abs(r.I[1][1]/mp.Iyy-1),Math.abs(r.I[2][2]/mp.Izz-1)],ec=Math.abs(r.xcg*1000-mp.cg);
+  check('6-DOF, inertia and CG agree with the part-by-part build-up (within 2 %, 1 mm)',Math.max(...e)<0.02&&ec<1,`roll ${(e[0]*100).toFixed(2)} %, pitch ${(e[1]*100).toFixed(2)} %, yaw ${(e[2]*100).toFixed(2)} %, CG ${ec.toFixed(2)} mm`)}}
+// 16. the 6-DOF model against the earlier 3-DOF model it replaced: level-flight speeds agree within 2 %
+{const Ph2=Ph;const a=flight({cmd:null,tCmd:-1,tEnd:20}).peak_kmh,b=flight({cmd:'both',tCmd:10,tEnd:20}).peak_kmh;const st=Ph2.step;Ph2.step=Ph2.stepLegacy;
+ const a0=flight({cmd:null,tCmd:-1,tEnd:20}).peak_kmh,b0=flight({cmd:'both',tCmd:10,tEnd:20}).peak_kmh;Ph2.step=st;
+ check('6-DOF vs earlier 3-DOF model, peak speeds within 2 %',Math.abs(a/a0-1)<0.02&&Math.abs(b/b0-1)<0.02,`props ${a.toFixed(1)} vs ${a0.toFixed(1)}, both ${b.toFixed(1)} vs ${b0.toFixed(1)} km/h`)}
 console.log(out.join('\n'));console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0);

@@ -112,15 +112,12 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bor
 @media(max-width:560px){.rr{grid-template-columns:minmax(0,1fr) auto auto;gap:0 12px}.rr .rail{grid-column:1/-1;grid-row:2}.rr.sc>span{display:none}}
 #ruler i.rv{position:absolute;left:0;bottom:0;width:0;height:0;border:6px solid transparent;border-bottom:9px solid}
 /* booster deep dive */
-.dive{padding:0;overflow:hidden}.dive .hd{padding:18px 18px 4px}.dive .hd p{margin:0;color:var(--mut);font-size:16px;max-width:80ch}
+.dive{padding:0;overflow:hidden}.dive .hd{padding:18px 18px 4px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 18px}.dive .hd p{margin:0;color:var(--mut);font-size:16px;max-width:80ch}
 .stages{display:flex;gap:6px;padding:10px 18px;overflow-x:auto}.stages button{flex:none;min-height:40px;font-size:15px}
-#bv{position:relative;height:clamp(280px,42vh,400px);background:#0a0d13;touch-action:pan-y}
+#bv{position:relative;height:clamp(280px,42vh,400px);background:#0a0d13;touch-action:pan-y;transition:height .8s cubic-bezier(.4,0,.2,1)}
+@media(prefers-reduced-motion:reduce){#bv{transition:none}}
 #bc{display:block;width:100%;height:100%}
-#bsnd[hidden]{display:none}
 #bclip{position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
-.play{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
-#btl{flex:1 1 220px;width:auto}
-#btime{font:500 17px Jost,sans-serif;min-width:11ch;font-variant-numeric:tabular-nums}
 .cap{padding:4px 18px 6px}.cap h3{margin-top:8px}.cap p{margin:4px 0 0;color:var(--mut);max-width:86ch}.cap b{color:var(--ink)}.cap [hidden]{display:none}
 .dive .stg{margin:12px 18px 0}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:14px 18px 18px}
@@ -244,19 +241,14 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bor
 <div class="tab" id="booster" hidden>
 <section class="pan dive">
 <div class="hd">
-<h2>Inside the air booster</h2>
-<p>Each dot is a bundle of air. Colour shows temperature.</p>
+<div><h2>Inside the air booster</h2>
+<p>Each dot is a bundle of air. Colour shows temperature.</p></div>
+<button id="bfire">Open the valve</button>
 </div>
 <div class="stages" role="group" aria-label="Zoom to a part">
 <button data-st="all" aria-pressed="true">Whole system</button><button data-st="tank">1 Tank</button><button data-st="reg">2 Regulator</button><button data-st="valve">3 Valve</button><button data-st="nozzle">4 Nozzle</button><button data-st="jet">5 Jet</button><button data-st="flight">6 In flight</button>
 </div>
 <div id="bv"><canvas id="bc" role="img" aria-label="Animated cutaway of the tank, regulator, ball valve, nozzle and jet. In flight it becomes a film of Cronus accelerating over a dark plain."></canvas><video id="bclip" muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video></div>
-<div class="play">
-<button id="bfire">Open the valve</button><button id="brst">Refill</button>
-<div class="seg" role="group" aria-label="Playback speed"><span>Speed</span><button data-bs="1">1×</button><button data-bs="0.2" aria-pressed="true">⅕×</button><button data-bs="0.05">1/20×</button><button data-bs="0.01">1/100×</button></div>
-<div class="seg" role="group" aria-label="Film sound" id="bsnd" hidden><span>Sound</span><button data-sn="1" aria-pressed="true">On</button><button data-sn="0">Off</button></div>
-<input type="range" id="btl" min="0" max="1000" value="0" aria-label="Time in the blow-down"><span id="btime">0.00 s</span>
-</div>
 <div class="stg" id="bstg">
 <div>Tank pressure<b id="d1">310 bar</b></div>
 <div>Tank air<b id="d2">273 g</b><span id="d2b">20 °C</span></div>
@@ -266,7 +258,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bor
 <div>Thrust<b id="d6">0 N</b><span id="d6b">0 N·s so far</span></div>
 </div>
 <div class="cap" id="bcap">
-<div data-c="all"><h3>Whole system</h3><p>Press <b>Open the valve</b>. Pick a part to zoom in, or drag the slider to replay.</p></div>
+<div data-c="all"><h3>Whole system</h3><p>Press <b>Open the valve</b>, or pick a part to zoom in.</p></div>
 <div data-c="tank" hidden><h3>1 Tank</h3><p>0.8 L holds <b>273 g</b> of air at 310 bar. As it empties the air cools, now <b id="c-tt">20 °C</b>, and pushes less.</p></div>
 <div data-c="reg" hidden><h3>2 Regulator</h3><p>Springs open the piston and outlet pressure closes it. They balance at 40 bar. Gap now: <b id="c-gap">closed</b>.</p></div>
 <div data-c="valve" hidden><h3>3 Ball valve</h3><p>A servo turns the ball a quarter turn in about 0.1 s. Its hole is as wide as the pipe, so the nozzle throat alone sets the flow.</p></div>

@@ -1,42 +1,42 @@
 {
- "recorded": "2026-12-16T22:57:56.487Z",
- "note": "model as of the dual-booster release; regression reference, not a validated result",
+ "recorded": "2026-12-16T23:12:51.132Z",
+ "note": "regression reference for the current model (each re-record is explained in its commit), not a validated result",
  "cases": {
   "cruise_props": {
-   "peak_kmh": 264.851288,
-   "x_m": 1130.761226,
-   "y_m": 24.981569,
-   "soc": 0.508709
+   "peak_kmh": 238.093351,
+   "x_m": 1024.55354,
+   "y_m": 24.977256,
+   "soc": 0.458193
   },
   "boost_both": {
-   "peak_kmh": 357.66708,
-   "x_m": 1220.398279,
-   "y_m": 24.974877,
-   "soc": 0.567715,
+   "peak_kmh": 321.083528,
+   "x_m": 1100.06354,
+   "y_m": 24.968272,
+   "soc": 0.501197,
    "mair_g": 1.090655
   },
   "boost_left_hold": {
-   "peak_kmh": 298.289424,
-   "x_m": 1132.048792,
-   "z_m": 133.173987,
-   "psi_max_deg": 25.093658,
-   "psi_end_deg": 1.131171
+   "peak_kmh": 266.182307,
+   "x_m": 1031.109833,
+   "z_m": 88.465527,
+   "psi_max_deg": 22.825689,
+   "psi_end_deg": 0.581625
   },
   "boost_right_hold": {
-   "peak_kmh": 298.289424,
-   "x_m": 1132.048792,
-   "z_m": -133.173987,
-   "psi_max_deg": -25.093658,
-   "psi_end_deg": -1.131171
+   "peak_kmh": 266.182307,
+   "x_m": 1031.109833,
+   "z_m": -88.465527,
+   "psi_max_deg": -22.825689,
+   "psi_end_deg": -0.581625
   },
   "boost_left_free": {
-   "x_m": 649.538921,
-   "z_m": 167.222842,
-   "psi_end_deg": 49.93046
+   "x_m": 499.327881,
+   "z_m": -0.003685,
+   "psi_end_deg": 50.676161
   },
   "rival_solid": {
-   "peak_kmh": 342.984887,
-   "x_m": 1193.639677
+   "peak_kmh": 307.848496,
+   "x_m": 1076.539989
   },
   "booster_one": {
    "charge_g": 132.325472,
@@ -45,10 +45,10 @@
    "burn_s": 4.939
   },
   "race": {
-   "air_lap_s": 24.291962,
-   "solid_lap_s": 25.223464,
-   "none_lap_s": 26.57794,
-   "v0_kmh": 186.4865
+   "air_lap_s": 26.005184,
+   "solid_lap_s": 26.951739,
+   "none_lap_s": 28.305059,
+   "v0_kmh": 167.131303
   }
  }
 }

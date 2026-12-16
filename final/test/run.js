@@ -16,7 +16,7 @@ const R={
  rival_solid:pick(flight({kind:'solid',match:true,cmd:'solid',tCmd:10,tEnd:20}),['peak_kmh','x_m']),
  booster_one:pick(blowdown(),['charge_g','impulse_Ns','peak_N','burn_s']),
  race:pick(laps(),['air_lap_s','solid_lap_s','none_lap_s','v0_kmh'])};
-if(rec){fs.writeFileSync(BF,JSON.stringify({recorded:new Date().toISOString(),note:'model as of the dual-booster release; regression reference, not a validated result',cases:R},null,1));console.log('baseline written');process.exit(0)}
+if(rec){fs.writeFileSync(BF,JSON.stringify({recorded:new Date().toISOString(),note:'regression reference for the current model (each re-record is explained in its commit), not a validated result',cases:R},null,1));console.log('baseline written');process.exit(0)}
 const B=JSON.parse(fs.readFileSync(BF,'utf8')).cases;
 for(const c in B)for(const k in B[c]){const a=R[c]&&R[c][k],b=B[c][k],tol=Math.max(1e-6,Math.abs(b)*1e-6);
  check(`regression ${c}.${k}`,a!==undefined&&Math.abs(a-b)<=tol,`now ${a} was ${b}`)}
@@ -77,6 +77,19 @@ for(const cmd of['both','L']){const a=flight({cmd,tCmd:10,tEnd:20}),b=flight({cm
  ay/=n;check('force balance, level cruise at 25 m: mean vertical acceleration',Math.abs(ay)<0.05&&dy<0.5,`mean ay ${ay.toFixed(4)} m/s2, height error up to ${dy.toFixed(3)} m`)}
 // 10. the invalid-state guard trips on a corrupted state and stops the run
 {const s=Ph.init({});s.launched=true;s.vx=NaN;Ph.step(s,0.001,{w:0});check('invalid-state guard trips on a non-finite state',s.dead&&s.fault==='non-finite state',s.fault||'no fault')}
+// ---------- aerodynamics ----------
+// 7j. drag build-up: the parts add up to the total, a firing pod loses exactly its base drag, friction falls with Reynolds number
+{const L=[],t=Ph.dragBuild(70,[0,0],L),sum=L.reduce((a,[,v])=>a+v,0),tj=Ph.dragBuild(70,[1,1],null),M=70/P.aS,cdb=0.139+0.419*Math.pow(M-0.161,2),
+  dB=2*cdb*Math.PI*0.0095*0.0095/(1-P.leak),mono=Ph.dragBuild(40,[0,0],null)>Ph.dragBuild(70,[0,0],null)&&Ph.dragBuild(70,[0,0],null)>Ph.dragBuild(100,[0,0],null);
+ check('drag build-up: parts sum to the total, jets fill the pod bases, friction falls with Reynolds number',Math.abs(sum/t-1)<1e-12&&Math.abs((t-tj)/dB-1)<1e-9&&mono,`${(t*1e4).toFixed(1)} cm² at 70 m/s, ${((t-tj)*1e4).toFixed(2)} cm² less with both jets`)}
+// 7k. wing lift slope: Helmbold at low Mach (3.362 per rad for aspect ratio 3), rising with Mach as Prandtl-Glauert sweeps it
+{const o={},lift=V=>{Ph.rigid.aero([V*Math.cos(0.01),0,V*Math.sin(0.01)],[0,0,0],P.xWing,o);return o.L/(0.5*P.rho*V*V*P.S*Math.atan2(V*Math.sin(0.01),V*Math.cos(0.01)))};
+ const a1=lift(5),a2=lift(100),M=100/P.aS,b=Math.sqrt(1-M*M),ref2=2*Math.PI*3/(2+Math.sqrt(4+9*b*b));
+ check('wing lift slope: Helmbold at low speed, compressibility at 100 m/s',Math.abs(a1-3.3618)<0.002&&Math.abs(a2/ref2-1)<1e-6,`${a1.toFixed(4)} and ${a2.toFixed(4)} per rad`)}
+// 7l. static stability: nose-up angle of attack or sideslip gives a restoring moment, tanks full and empty
+{const o={},M=(xcg,ax,d)=>{const v=ax==='p'?[70*Math.cos(d),0,70*Math.sin(d)]:[70*Math.cos(d),70*Math.sin(d),0];Ph.rigid.aero(v,[0,0,0],xcg,o);return ax==='p'?o.M[1]:o.M[2]};
+ const st=Ph.init({kind:'air'}),xf=Ph.rigid.inertia(st,st.m).xcg,xe=P.xcg0;const r=[xf,xe].map(x=>[M(x,'p',0.03),M(x,'y',0.03)]);
+ check('static stability in pitch and yaw, full and empty tanks',r.every(([mp,my])=>mp<0&&my>0),r.map(([mp,my],i)=>`${i?'empty':'full'}: pitch ${mp.toFixed(3)}, yaw ${my.toFixed(3)} N·m at 1.7°`).join('; '))}
 // ---------- six-degree-of-freedom checks ----------
 const G=Ph.P.g||9.81,RB=Ph.rigid,norm=v=>Math.hypot(...v);
 const Ib=[[0.015,0.0004,0],[0.0004,0.040,0],[0,0,0.049]],inv=(()=>{const s=Ph.init({kind:'none'});return RB.inertia(s,1)})();

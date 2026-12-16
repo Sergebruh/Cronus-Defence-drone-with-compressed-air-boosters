@@ -18,7 +18,15 @@ const P={
   Vp:95,            // prop pitch speed at Vref, m/s
   pitchIn:7.5,      // prop pitch, inches (guess): with Vp it fixes the rotor speed
   Rprop:0.0889,     // prop radius, m
-  CdA:0.0062,       // drag area nose-on, m^2 (guess: 0.0055 for the body, 0.0005 for the two pods, 0.0002 for the fins)
+  CdA:0.0062,       // drag area nose-on, m^2: set in setup() from the component build-up at 250 km/h, jets off
+  // ---- component drag build-up (Raymer's method; the coefficients are handbook estimates, not measured) ----
+  Qpod:1.3,Qwing:1.1,Qfin:1.05, // interference factors: pods blended to the fuselage, wing on the pods, fins on the legs
+  podJ:0.15,        // share of each pod's surface hidden in its junction with the fuselage (estimate)
+  tcWing:0.09,cWing:0.108,tcFin:0.014,cFin:0.086, // thickness ratios and chords, m
+  armD:0.010,armL:0.0945,CdArm:1.1, // four round arms, diameter and exposed length, m, broadside in cruise; crossflow drag coefficient
+  motD:0.034,CdMot:0.6,  // four motor bells, diameter, m, and drag coefficient on their frontal area (behind the prop hubs)
+  AfootCd:0.0004,   // four TPU feet and leg ends, drag area together, m^2 (estimate)
+  leak:0.05,        // leakage, gaps and protuberances, share of the total (estimate)
   CdAside:0.06,     // drag area broadside to the airflow, m^2 (guess)
   S:0.035,CL:0.5,AR:3, // stub wing
   nB:2,tankL:0.4,tankBar:310,regBar:40,throatMm:2.5, // per booster: tank volume L, throat mm (two together match the old 0.8 L, 3.5 mm)
@@ -109,7 +117,32 @@ function setup(){
   // crossflow strips along the body, 20 mm long: station (m from the nose) and drag area of the body plus the two pods
   ST=[];for(let x=0.01;x<0.54;x+=0.02){const mm=x*1000,rb=mm<70?47.5*Math.sqrt(1-Math.pow(1-mm/70,2)):mm<430?47.5:47.5-(mm-430)/110*34.5,
     rp=mm<178||mm>505?0:mm<218?32*Math.sqrt(1-Math.pow(1-(mm-178)/40,2)):mm<452?32:32-(mm-452)/53*22.5;
-    ST.push(x,P.CdX*0.02*(2*rb+2*0.6*2*rp)/1000)}}
+    ST.push(x,P.CdX*0.02*(2*rb+2*0.6*2*rp)/1000)}
+  // wetted areas of the bodies, from the same profiles (surface of revolution)
+  let sb=0,sp=0;for(let mm=0;mm<540;mm+=1){const a=rB(mm),b=rB(mm+1),c=rP(mm),d=rP(mm+1);
+    sb+=Math.PI*(a+b)*Math.hypot(1,b-a)*1e-6;if(c>0||d>0)sp+=Math.PI*(c+d)*Math.hypot(1,d-c)*1e-6}
+  P.SwB=sb;P.SwP=sp*(1-P.podJ);
+  P.CdA=dragBuild(250/3.6,[0,0],null)}
+// fuselage and pod radius against station, mm
+function rB(mm){return mm<70?47.5*Math.sqrt(Math.max(0,1-Math.pow(1-mm/70,2))):mm<430?47.5:Math.max(13,47.5-(mm-430)/110*34.5)}
+function rP(mm){return mm<178||mm>505?0:mm<218?32*Math.sqrt(1-Math.pow(1-(mm-178)/40,2)):mm<452?32:32-(mm-452)/53*22.5}
+// Drag area (m^2) at airspeed V by component, jets says which pod nozzles are flowing (their base then carries no base drag).
+// Friction items: turbulent flat-plate skin friction at each item's Reynolds number, compressibility-corrected, times its
+// form factor, interference factor and wetted area. Pressure items: arms broadside, motor bells, feet, and base areas.
+const DBO=[];
+function dragBuild(V,jets,list){const M=Math.max(0.01,V/P.aS),nu=P.mu/P.rho,cfK=Math.pow(1+0.144*M*M,-0.65);
+  const cf=Lr=>{const Re=Math.max(1e4,V*Lr/nu);return 0.455/Math.pow(Math.log10(Re),2.58)*cfK};
+  const fB=540/95,fP=327/64,ffB=1+60/Math.pow(fB,3)+fB/400,ffP=1+60/Math.pow(fP,3)+fP/400,m18=1.34*Math.pow(M,0.18);
+  const ffW=(1+0.6/0.3*P.tcWing+100*Math.pow(P.tcWing,4))*m18,ffF=(1+0.6/0.3*P.tcFin+100*Math.pow(P.tcFin,4))*m18;
+  const cdb=0.139+0.419*Math.pow(M-0.161,2),aBase=Math.PI*0.013*0.013,aPod=Math.PI*0.0095*0.0095;
+  const it=[['Fuselage',cf(0.54)*ffB*P.SwB],['Pods, two',cf(0.327)*ffP*P.Qpod*2*P.SwP],
+    ['Wing',cf(P.cWing)*ffW*P.Qwing*P.S*(1.977+0.52*P.tcWing)],['Fins, four',cf(P.cFin)*ffF*P.Qfin*8*0.0074],
+    ['Arms, broadside',4*P.CdArm*P.armD*P.armL],['Motor bells',4*P.CdMot*Math.PI*P.motD*P.motD/4],['Feet and leg ends',P.AfootCd],
+    ['Base areas',cdb*(aBase+(jets&&jets[0]?0:aPod)+(jets&&jets[1]?0:aPod))]];
+  let t=0;for(const[,a]of it)t+=a;const lk=t*P.leak/(1-P.leak);t+=lk;
+  if(list){list.length=0;for(const[n,a]of it)list.push([n,a]);list.push(['Leakage, protuberances',lk])}
+  return t}
+const JET=[0,0];let CDA_STEP=null;   // the step sets the drag area once from its starting airspeed (it changes little in 1 ms)
 P.g=g;
 const BASE={tankBar:P.tankBar,regBar:P.regBar,throatMm:P.throatMm},ENV0={tempC:P.tempC,elev:P.elev,rh:P.rh};
 function set(o){Object.assign(P,o);setup()}
@@ -375,7 +408,7 @@ const CLA=2*Math.PI*3/(2+Math.sqrt(9+4)); // wing lift slope for aspect ratio 3,
 // aerodynamic force and moment on the body, in body coordinates, from the air velocity in body coordinates and the rates.
 // Crossflow drag on 20 mm strips of body and pods, slender-body and fin terms (P.LAT) in both cross directions, axial drag
 // on the nose-on drag area, and the wing: linear lift to the stall, then a flat-plate normal force, with induced drag.
-function aero(va,w,xcg,out){const rho=P.rho,u=va[0],V=Math.hypot(va[0],va[1],va[2]);let F0=-0.5*rho*P.CdA*V*u,F1=0,F2=0,M0=0,M1=0,M2=0;
+function aero(va,w,xcg,out){const rho=P.rho,u=va[0],V=Math.hypot(va[0],va[1],va[2]),CdA=CDA_STEP!=null?CDA_STEP:dragBuild(V,JET,null);out.CdA=CdA;let F0=-0.5*rho*CdA*V*u,F1=0,F2=0,M0=0,M1=0,M2=0;
   for(let i=0;i<ST.length;i+=2){const x=xcg-ST[i],vy=va[1]+w[2]*x,vz=va[2]-w[1]*x,un=Math.hypot(vy,vz),k=-0.5*rho*ST[i+1]*un;
     const fy=k*vy,fz=k*vz;F1+=fy;F2+=fz;M1-=x*fz;M2+=x*fy}
   const Vx=Math.abs(u);
@@ -385,7 +418,8 @@ function aero(va,w,xcg,out){const rho=P.rho,u=va[0],V=Math.hypot(va[0],va[1],va[
   // wing, at its quarter chord, in the plane of body x and z
   const xw=xcg-P.xWing,uw=u,ww=va[2]-w[1]*xw,Vw=Math.hypot(uw,ww);let L=0,al=0;
   if(Vw>0.5){al=Math.atan2(ww,uw);const q=0.5*rho*Vw*Vw*P.S;let CL,CD;
-    if(Math.abs(al)<P.aStall){CL=CLA*al;CD=CL*CL/(Math.PI*P.AR*0.8)}else{CL=0.9*Math.sin(2*al);CD=1.8*Math.sin(al)*Math.sin(al)}
+    const Mw=Math.min(0.9,Vw/P.aS),bb=Math.sqrt(1-Mw*Mw),cla=2*Math.PI*P.AR/(2+Math.sqrt(4+P.AR*P.AR*bb*bb));
+    if(Math.abs(al)<P.aStall){CL=cla*al;CD=CL*CL/(Math.PI*P.AR*0.8)}else{CL=0.9*Math.sin(2*al);CD=1.8*Math.sin(al)*Math.sin(al)}
     L=q*CL;const lx=ww/Vw,lz=-uw/Vw,dx=-uw/Vw,dz=-ww/Vw,fx=L*lx+q*CD*dx,fz=L*lz+q*CD*dz;F0+=fx;F2+=fz;M1+=-(xw*fz)}
   // roll damping of the wing (strip theory over the span)
   M0+=-0.5*rho*V*P.S*CLA*P.bWing*P.bWing/12*w[0];
@@ -436,6 +470,7 @@ function step(s,dt,env){
   const kV=s.Vb/P.Vref,Vinf=Math.max(0,vab[0]);
   if(s.Vb<P.cells*P.Vcut)s.lim=Math.max(0.15,s.lim-1.5*dt);else if(s.Vb>P.cells*P.Vcut+0.6)s.lim=Math.min(1,s.lim+0.2*dt);
   const Tmax=P.T0*(rho/1.2)*kV*kV*Math.max(0,1-Vinf/(P.Vp*kV))*s.lim,T1=Tmax/4;
+  JET[0]=FL>0?1:0;JET[1]=FR>0?1:0;CDA_STEP=dragBuild(Va,JET,null);
   // ---- guidance: the force the props should give (as before: hold 25 m, then all spare thrust forward) ----
   // the aerodynamic force the guidance plans around is a filtered estimate (time constant P.tauFa), as a flight controller's
   // estimator would give; feeding back the instantaneous lift makes the attitude and lift loops fight each other
@@ -482,7 +517,7 @@ function step(s,dt,env){
   // what the panels show, from the state at the start of the step
   aero(vab,wb,xcg,AO);const Faw=toW(B,AO.F);s.Faw=Faw;s.alpha=AO.al;s.Ma=AO.M.slice();s.Mb=Mb;s.Mc=Mr;
   s.Nb=Mb[2];s.Na=AO.M[2];s.Nfc=Mr[2];s.Nmax=2*a*T1;s.Fe=AO.F[1];s.L=Math.abs(AO.L);
-  const vu=Va>0.01?vaw.map(v=>v/Va):[0,0,0];s.D=-dot(Faw,vu);s.Dw=0.5*rho*P.CdA*(Va*Va-(s.vx*s.vx+s.vy*s.vy+s.vz*s.vz));
+  const vu=Va>0.01?vaw.map(v=>v/Va):[0,0,0];s.D=-dot(Faw,vu);s.Dw=0.5*rho*AO.CdA*(Va*Va-(s.vx*s.vx+s.vy*s.vy+s.vz*s.vz));s.CdA=AO.CdA;CDA_STEP=null;
   s.beta=Va>0.5?Math.asin(Math.max(-1,Math.min(1,-vab[1]/Va))):0;
   // state update
   const vx0=s.vx,vy0=s.vy,vz0=s.vz;
@@ -507,7 +542,7 @@ function step(s,dt,env){
   if(bad){s.fault=bad;s.dead=true}
 }
 
-const api={P,BASE,ENV0,set,init:o=>init(o),step,stepLegacy,air,airB,clone,windAt,ocvCell,rigid:{deriv:rbDeriv,rk4:rbRK4,qFromBasis,basis:qBasis,inertia,aero},gas,valveFrac,thermo:{flowSolve,thrustOf,hIn,psiF,initTank}};
+const api={P,BASE,ENV0,set,init:o=>init(o),step,stepLegacy,air,airB,clone,windAt,ocvCell,rigid:{deriv:rbDeriv,rk4:rbRK4,qFromBasis,basis:qBasis,inertia,aero},gas,valveFrac,dragBuild,thermo:{flowSolve,thrustOf,hIn,psiF,initTank}};
 Object.defineProperty(api,'mair0',{get:()=>mair0,enumerable:true});Object.defineProperty(api,'mair1',{get:()=>mair1,enumerable:true});
 if(typeof module!=='undefined')module.exports=api; else root.DartPhys=api;
 })(this);

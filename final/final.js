@@ -100,7 +100,7 @@ qa('[data-p]').forEach(b=>b.addEventListener('click',()=>showP(b.dataset.p)));
 // ---------- derived quantities: attitude dynamics, mass properties, rotor state and the flow field inputs ----------
 // The flight model is a rigid body: pitch rate, rotor thrusts and moments come straight from its state.
 const D={q:0,qd:0,M:0,thP:0,split:[0.25,0.25,0.25,0.25],dT:0,m:1.89,cg:260,I:0.0316,lam:0,rpm:0,tipM:0,xtr:-1,cpm:0};
-const AS=Aero.mk();
+const AS=Aero.mk(),DBL=[];let dbRows=null;
 const derive=dts=>{
  // signs as the pitch angle: positive tilts the nose forward (down in level flight)
  D.q=S.launched?-S.om[1]:0;D.M=S.launched?-S.Mc[1]:0;
@@ -120,9 +120,13 @@ const params=()=>{const m0=Ph.mair0,De='Design',B='Build plan',E='Estimate',C='D
  ['Take-off mass',fmt(P.mDry+P.tankKg+m0,2),'kg',C],['Airframe, battery and electronics',fmt(P.mDry,2),'kg',B],['Two tanks and regulators',fmt(P.tankKg,2),'kg',B],
  ['Centre of gravity from nose, full / empty',fmt(f.cg)+' / '+fmt(e0.cg),'mm',C],['Inertia, roll / pitch / yaw, full tanks',(()=>{const st=Ph.init({kind:'air'}),I=Ph.rigid.inertia(st,st.m).I;return fmt(I[0][0],4)+' / '+fmt(I[1][1],4)+' / '+fmt(I[2][2],4)})(),'kg·m²',C],['Yaw inertia, full / empty',(()=>{const st=Ph.init({kind:'air'}),a=Ph.rigid.inertia(st,st.m).I[2][2];st.B.forEach(b=>b.mair=0);return fmt(a,4)+' / '+fmt(Ph.rigid.inertia(st,st.m-m0).I[2][2],4)})(),'kg·m²',C],
  ['Length, nose to nozzle exit','540','mm',De],['Fuselage diameter','95','mm',De],['Rotor diameter','178','mm',De],
- ['Drag area, nose-on',fmt(P.CdA*1e4),'cm²',E],['Drag area, broadside',fmt(P.CdAside*1e4),'cm²',E],
+ ['Drag area, nose-on, at 250 km/h (build-up below)',fmt(P.CdA*1e4),'cm²',C],['Drag area, broadside',fmt(P.CdAside*1e4),'cm²',E],
  ['Wing area',fmt(P.S*1e4),'cm²',De],['Wing aspect ratio',fmt(P.AR),'',De],['Wing lift coefficient',fmt(P.CL,2),'',E],
  ['Cruise altitude held',fmt(P.hT),'m',De],
+ ['Drag build-up at 250 km/h, jets off'],
+ ...(()=>{const L=[];const t=Ph.dragBuild(250/3.6,[0,0],L);return L.map(([n,a])=>[n,fmt(a*1e4,1)+' ('+fmt(a/t*100)+' %)','cm²',E])})(),
+ ['Arms: diameter, exposed length, crossflow drag coefficient',fmt(P.armD*1000)+' mm, '+fmt(P.armL*1000)+' mm, '+fmt(P.CdArm,1),'',E],['Motor bells: diameter, drag coefficient',fmt(P.motD*1000)+' mm, '+fmt(P.CdMot,1),'',E],
+ ['Interference factors: pods, wing, fins',fmt(P.Qpod,2)+' / '+fmt(P.Qwing,2)+' / '+fmt(P.Qfin,2),'',E],['Wetted area: fuselage, each pod',fmt(P.SwB*1e4)+' / '+fmt(P.SwP*1e4),'cm²',C],
  ['Flight controller'],
  ['Roll and pitch rate limit',fmt(P.tiltRate,1),'rad/s',De],['Attitude gain',fmt(P.attKp,1),'1/s',De],['Rate loop gains, P / I',fmt(P.rateKp)+' / '+fmt(P.rateKi),'1/s, 1/s²',De],
  ['Motor response time constant',fmt(P.tauM*1000),'ms',E],['Rotor reaction torque per newton of thrust',fmt(P.kQ*1000),'mm',E],['Most tilt asked for',fmt(P.thMax*57.2958),'°',De],
@@ -183,7 +187,12 @@ const ui=dt=>{
   text('e-aoa',V>3?fmt(Math.atan2(Math.abs(AS.Uy),Math.abs(AS.Ua))*57.2958,1):'–');
   text('e-cpm',V>3?fmt(D.cpm,2):'–');text('e-xtr',D.xtr<0?'–':D.xtr>Aero.LB?'none':fmt(D.xtr*1000));
   text('e-vi',fmt(vi,1));text('e-vw',fmt(S.Tp>0.2?AS.Vax+2*vi:0,1));text('e-dl',fmt(S.Tp/P.Aprop));text('e-rpm',fmt(Math.round(D.rpm/100)*100));text('e-tm',fmt(D.tipM,2));
-  text('e-cl',q>1?fmt(S.L/(q*P.S),2):'–');text('e-g',fmt(Math.abs(AS.G),2))}
+  text('e-cl',q>1?fmt(S.L/(q*P.S),2):'–');text('e-g',fmt(Math.abs(AS.G),2));
+  // component drag build-up at the current airspeed, with the base of a firing pod filled by its jet
+  const Vd=Math.max(1,V),tot=Ph.dragBuild(Vd,S.B?[S.B[0].Fb>0,S.B[1].Fb>0]:[0,0],DBL);
+  if(!dbRows){const host=el('e-db');dbRows=DBL.map(([n])=>{const r=document.createElement('div');r.className='r sub';r.innerHTML='<span></span><b></b><i>cm²</i>';r.firstChild.textContent=n;host.appendChild(r);return r.children[1]})}
+  DBL.forEach(([,a],i)=>{const t=fmt(a*1e4,1)+'  ·  '+fmt(a/tot*100)+' %';if(dbRows[i].textContent!==t)dbRows[i].textContent=t});
+  text('e-cda',fmt(tot*1e4,1));text('e-dn',fmt(q*tot,1))}
  else if(ptab==='air'){const dg=57.2958,sg=x=>(x>0.05?'+':'')+fmt(Math.abs(x)<0.05?0:x,1);
   S.B.forEach((b,i)=>{const sd=i?'R':'L',vs=b.valve>0&&b.fired&&b.valve>=b.vt-1e-9?(b.md>0.0005?(b.vt<1?fmt(b.vt*100)+' % open':'open'):'open · empty'):b.valve>0?(b.fired?'opening':'closing'):b.mair<=Ph.mair1*0.01?'empty':'closed';
    text('bv'+sd,vs);el('bv'+sd).classList.toggle('on',b.valve>0);text('pt'+sd,fmt(b.Pt/1e5));text('tt'+sd,fmt(b.Tt-273.15));text('ma'+sd,fmt(b.mair*1000));el('ba'+sd).style.width=(b.mair/Ph.mair1*100).toFixed(1)+'%';

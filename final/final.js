@@ -15,7 +15,7 @@ let kick=3;                                    // frames the 3D view still has t
 const poke=()=>{kick=3};
 
 // ---------- pages: fade to deep blue, show the page name, then dissolve into the page ----------
-const TABS=['flight','booster','model'],NAMES={flight:'Flight',booster:'Propulsion',model:'Model'};
+const TABS=['flight','race','booster','model'],NAMES={flight:'Flight',race:'Race',booster:'Propulsion',model:'Model'};
 let tab=null,want=null,seq=0;
 const veil=el('veil'),veilt=el('veilt'),ind=el('ind');
 const T_IN=reduce?150:250,T_HOLD=reduce?220:290;
@@ -118,6 +118,8 @@ const params=()=>{const m0=Ph.mair0,De='Design',B='Build plan',E='Estimate',C='D
  ['Blow-down exponent',fmt(P.n,2),'',E],['Nozzle velocity efficiency',fmt(P.eta,2),'',E],['Valve opening time',fmt(P.valveS,2),'s',E],
  ['Atmosphere'],
  ['Air temperature',fmt(P.tempC),'°C',St],['Field elevation',fmt(P.elev),'m',St],['Ambient pressure',fmt(P.pa/100),'hPa',C],['Air density',fmt(P.rho,3),'kg/m³',C],['Speed of sound',fmt(P.aS),'m/s',C],
+ ...(window.CronusLap?(()=>{const Cc=window.CronusLap.course();let k=0;for(let i=0;i<Cc.n;i++)k=Math.max(k,Cc.kap[i]);
+  return[['Race course'],['Course length',fmt(Cc.L),'m',De],['Gates','9','',De],['Tightest turn radius',fmt(1/k),'m',C],['Load limit',fmt(window.CronusLap.NMAX),'g',E]]})():[]),
  ['Reference solid motor'],
  ['Thrust',fmt(P.solidThrust),'N',E],['Burn time',fmt(P.solidBurn,1),'s',E],['Propellant / case mass',fmt(P.solidProp*1000)+' / '+fmt(P.solidCase*1000),'g',E]];
  el('ptab').tBodies[0].innerHTML=rows.map(r=>r.length<2?`<tr class="grp"><td colspan="4">${r[0]}</td></tr>`:`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td${r[3]===E?' class="est"':''}>${r[3]}</td></tr>`).join('')};

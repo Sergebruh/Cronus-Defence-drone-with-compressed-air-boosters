@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Final</title>
-<meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Flight page: a 3D model of the airframe in 30 separate components that explodes into labelled parts when zoomed in, dimension lines drawn in the 3D view, a flight simulation against a props-only and a solid-motor airframe with wind, temperature, elevation and battery wear, force vectors, streamlines, surface pressure and a flow section from an analytical potential-flow model. Propulsion page: section view of tank, regulator, ball valve, nozzle and jet from a quasi-one-dimensional gas model, with design values and a rendered film of the boost. Model page: methods, equations, limits and parameters. All values are simulated.">
+<meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Flight page: a 3D model of the airframe in 30 separate components that explodes into labelled parts when zoomed in, distances between the airframes drawn in the 3D view, a flight simulation against a props-only and a solid-motor airframe with wind, temperature, elevation and battery wear, force vectors, streamlines, surface pressure and a flow section from an analytical potential-flow model. Propulsion page: section view of tank, regulator, ball valve, nozzle and jet from a quasi-one-dimensional gas model, with design values and a rendered film of the boost. Model page: methods, equations, limits and parameters. All values are simulated.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -194,14 +194,13 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 </head>
 <body>
 <header class="top">
-<div class="brand"><h1>CRONUS</h1><span>Air-boosted UAV · flight and propulsion simulation</span></div>
+<div class="brand"><h1>CRONUS</h1></div>
 <nav class="nav" role="tablist" aria-label="Pages">
 <button role="tab" data-tab="flight" aria-selected="true">Flight</button>
 <button role="tab" data-tab="booster" aria-selected="false">Propulsion</button>
 <button role="tab" data-tab="model" aria-selected="false">Model</button>
 <i id="ind" aria-hidden="true"></i>
 </nav>
-<span class="simtag">Simulated data</span>
 </header>
 <main>
 
@@ -228,7 +227,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 
 <div class="ov glass layers" id="layers" role="group" aria-label="Layers">
 <h3>Layers</h3>
-<button class="tg" id="dm" aria-pressed="true">Dimensions</button>
+<button class="tg" id="dm" aria-pressed="true">Distances</button>
 <button class="tg" id="fa" aria-pressed="true">Forces</button>
 <button class="tg" id="sl" aria-pressed="true">Streamlines</button>
 <button class="tg" id="cpb" aria-pressed="false">Surface pressure</button>

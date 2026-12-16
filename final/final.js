@@ -519,16 +519,9 @@ const A3=new T.Vector3(),B3=new T.Vector3(),O3=new T.Vector3();
 const bw=(x,y,z,o)=>body.localToWorld(o.set(x,y,z)),bdir=(x,y,z)=>O3.set(x,y,z).transformDirection(body.matrixWorld);
 const mT=v=>v<1?fmt(v*1000)+' mm':v<100?fmt(v,v<10?2:1)+' m':fmt(v)+' m';
 const dimsDraw=(ex,dC)=>{dn=0;
- if(L.dm){const ke=1-sstep(0.02,0.2,ex),ka=ke*(1-sstep(3.4,4.6,dC));
+ if(L.dm){const ke=1-sstep(0.02,0.2,ex);
   // height of the centre of gravity above the ground
   dim(A3.set(S.x,0,0),B3.copy(att.position),O3.set(-1,0,0),Math.max(0.36,0.06*dC),mT(S.y),ke*sstep(0.36,0.5,S.y-P.y0+S.th));
-  if(ka>0.02){ // the airframe itself, in body coordinates (mm)
-   const re=P.throatMm/2*Math.sqrt(4.47);
-   bdir(0,1,0);dim(bw(0,0,0,A3),bw(540,0,0,B3),O3,0.29,'540 mm',ka);dim(bw(0,0,0,A3),bw(D.cg,0,0,B3),O3,0.225,'CG '+fmt(D.cg)+' mm',ka);
-   bdir(1,0,0);dim(bw(336,0,162,A3),bw(336,0,-162,B3),O3,0.045,'324 mm',ka);
-   dim(bw(540,re,0,A3),bw(540,-re,0,B3),O3,0.03,'Ø '+fmt(2*re,1)+' mm',ka);
-   bdir(-1,0,0);dim(bw(70,47.5,0,A3),bw(70,-47.5,0,B3),O3,0.135,'Ø 95 mm',ka);dim(bw(150,100.4,-100.4,A3),bw(150,-100.4,-100.4,B3),O3,0.27,'201 mm',ka);
-   dim(bw(150,189.3,-100.4,A3),bw(150,11.5,-100.4,B3),null,0,'Ø 178 mm',ka)}
   // gaps to the reference airframes along the flight line; before the launch, the spacing of the stands
   if(showRiv){let zp=0;for(const r of RIV){const g=S.x-r.s.x;
     if(!S.launched&&!r.s.launched)dim(A3.set(0,0,zp),B3.set(0,0,r.z),O3.set(1,0,0),0.62,mT(Math.abs(r.z-zp)),ke);

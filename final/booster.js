@@ -1,78 +1,131 @@
-// Booster deep dive: an animated cutaway of tank -> regulator -> ball valve -> nozzle -> jet.
-// The numbers come from the same air model as the flight sim (DartPhys.air), run once as a full
-// blow-down and then played back so the timeline can be scrubbed. The drawing is not to scale.
+// Propulsion view: a section through tank -> regulator -> ball valve -> nozzle -> jet, coloured by a field from the
+// quasi-one-dimensional gas model that also drives the flight sim (DartPhys.air). The blow-down is computed once for the
+// current design values, then played back. Bodies are drawn compressed; the flow bores and the nozzle area ratio are to one scale.
 {
-const el=id=>document.getElementById(id);
-const Ph=window.DartPhys;
+const el=id=>document.getElementById(id),qa=s=>document.querySelectorAll(s);
+const Ph=window.DartPhys,P=Ph.P;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cv=el('bc'),bv=el('bv'),cx=cv.getContext('2d');
-const ga=1.4,Rg=287;
+const ga=1.4,Rg=287,PA=101325;
+const MONO='"IBM Plex Mono",ui-monospace,Menlo,monospace';
+const num=(v,d=0)=>{const s=Math.abs(v).toFixed(d);return(v<0&&+s!==0?'−':'')+s};
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
-// ---------- blow-down history, 5 ms samples, valve opens at t = 0 ----------
-const DT=0.005,T0=-0.3,H=[];
-{const s={mair:Ph.mair0,valve:0,fired:false,imp:0};let t=T0,tail=0;
- for(let i=0;i<3000;i++){if(t>=0)s.fired=true;
-  for(let k=0;k<5;k++)Ph.air(s,0.001);
-  H.push({t,Pt:s.Pt,Tt:s.Tt,Pc:s.Pc,md:s.md,ve:s.ve,Fb:s.Fb,m:s.mair,valve:s.valve,imp:s.imp});
-  t+=DT;if(s.valve>=1&&s.md===0&&++tail>60)break}}
-const TEND=H[H.length-1].t;
-const at=t=>H[Math.max(0,Math.min(H.length-1,Math.round((t-T0)/DT)))];
-const MD0=H.find(h=>h.valve>=1).md;
-// the same blow-down flown by the flight physics: a 10 s cruise on the props, then the valve opens at t = 0
-const FL=[];let X0=0;{const s=Ph.init({}),env={w:0,gust:false};s.launched=true;
- for(let k=0;k<Math.round((10+T0)*1000);k++)Ph.step(s,0.001,env);X0=s.x;
- for(let i=0;i<H.length;i++){if(H[i].t>=0)s.fired=true;for(let k=0;k<5;k++)Ph.step(s,0.001,env);FL.push(Math.hypot(s.vx,s.vy))}}
-const V0=FL[0],vAt=t=>FL[Math.max(0,Math.min(FL.length-1,Math.round((t-T0)/DT)))];
+// ---------- model: blow-down history in 5 ms samples (valve opens at t = 0) and the flight it produces ----------
+const DT=0.005,T0=-0.3;let H=[],FL=[],TEND=0,MD0=0,X0=0,V0=0,PERF={};
+const build=()=>{H=[];FL=[];
+ {const s={mair:Ph.mair0,valve:0,fired:false,imp:0};let t=T0,tail=0;
+  for(let i=0;i<8000;i++){if(t>=0)s.fired=true;for(let k=0;k<5;k++)Ph.air(s,0.001);
+   H.push({t,Pt:s.Pt,Tt:s.Tt,Pc:s.Pc,md:s.md,ve:s.ve,Fb:s.Fb,m:s.mair,valve:s.valve,imp:s.imp});
+   t+=DT;if(s.valve>=1&&s.md===0&&++tail>60)break}}
+ TEND=H[H.length-1].t;MD0=(H.find(h=>h.valve>=1)||H[H.length-1]).md;
+ // the same blow-down flown by the flight physics: a 10 s cruise on the props, then the valve opens at t = 0
+ {const s=Ph.init({}),env={w:0,gust:false};s.launched=true;
+  for(let k=0;k<Math.round((10+T0)*1000);k++)Ph.step(s,0.001,env);X0=s.x;
+  for(let i=0;i<H.length;i++){if(H[i].t>=0)s.fired=true;for(let k=0;k<5;k++)Ph.step(s,0.001,env);FL.push(Math.hypot(s.vx,s.vy))}}
+ V0=FL[0];
+ let pk=0,vp=0,treg=0,tb=0;
+ for(let i=0;i<H.length;i++){const h=H[i];pk=Math.max(pk,h.Fb);vp=Math.max(vp,FL[i]);if(h.md>0)tb=h.t;if(h.t>=0&&h.Pt>P.regBar*1e5)treg=h.t}
+ PERF={pk,vp,treg,tb,imp:H[H.length-1].imp,m0:Ph.mair0}};
+const at=t=>H[clamp(Math.round((t-T0)/DT),0,H.length-1)];
+const vAt=t=>FL[clamp(Math.round((t-T0)/DT),0,FL.length-1)];
 
-// ---------- flow path: half-height of the passage along x (drawing units) ----------
-const HT=[[282,10],[326,10],[330,28],[346,28],[351,4.5],[431,4.5],[434,30],[439,30],[444,10],[486,10],[487,9],[537,9],[538,10],[600,10],[645,5.5],[651,5.5],[740,12],[1000,34],[1100,40]];
+// ---------- geometry: half-height of the flow passage along x, in drawing units (5.5 units = the throat radius) ----------
+const RT=5.5;
+const HT=[[282,10],[326,10],[330,28],[346,28],[351,7],[431,7],[434,30],[439,30],[444,10],[486,10],[487,9],[537,9],[538,10],[600,10],[645,RT],[651,RT],[740,11.63],[1000,34],[1100,40]];
 const HIN=[[333,0],[337,7.5],[349,7.5],[351,0]];
 const lerpT=(T,x)=>{if(x<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(x<=T[i][0]){const a=T[i-1],b=T[i];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}return T[T.length-1][1]};
 const hAt=x=>lerpT(HT,x),hinAt=x=>(x<333||x>351)?0:lerpT(HIN,x);
-// nozzle: Mach number from the area ratio (ideal gas, no losses)
+// isentropic state at each station for choked flow: Mach number from the local area ratio, subsonic up to the throat, supersonic after it
 const arOf=M=>Math.pow((1+0.2*M*M)/1.2,3)/M;
-const machOf=(ar,sup)=>{let lo=sup?1:0.01,hi=sup?6:1;for(let i=0;i<40;i++){const m=(lo+hi)/2;((arOf(m)>ar)===sup)?hi=m:lo=m}return(lo+hi)/2};
-const NZ=[];for(let x=600;x<=740;x++){const ar=Math.max(1,Math.pow(hAt(x)/5.5,2));const M=ar<=1.0001?1:machOf(ar,x>648);const Tr=1/(1+0.2*M*M);NZ.push({M,Tr,Pr:Math.pow(Tr,3.5),vr:M*Math.sqrt(Tr)})}
-const nz=x=>NZ[Math.max(0,Math.min(140,Math.round(x-600)))];
-const VR0=NZ[0].vr,EXIT=NZ[140];
+const machOf=(ar,sup)=>{let lo=sup?1:1e-4,hi=sup?6:1;for(let i=0;i<44;i++){const m=(lo+hi)/2;((arOf(m)>ar)===sup)?hi=m:lo=m}return(lo+hi)/2};
+const NX=[];for(let x=282;x<=740;x++){const h=hAt(x),hi=hinAt(x),ar=Math.max(1,(h*h-hi*hi)/(RT*RT));
+ const M=ar<=1.0005?1:machOf(ar,x>648),Tr=1/(1+0.2*M*M);NX.push({M,Tr,Pr:Math.pow(Tr,3.5)})}
+const nx=x=>NX[clamp(Math.round(x-282),0,458)];
+const EXIT=NX[458],EXITH=hAt(740),EPS=Math.pow(EXITH/RT,2);
+// Below the design pressure ratio the cone is too long: the flow is taken to leave the wall at the station where it has reached
+// ambient pressure and to carry on as a jet of that width. This is the ideal expansion to ambient that DartPhys uses for thrust,
+// so the exit velocity here and the thrust agree. SEP is that station for the current sample (741: attached to the exit)
+let SEP=741,HSEP=EXITH;
+const setSep=st=>{const pd=Math.max(PA,st.valve*st.Pc);SEP=741;HSEP=EXITH;
+ if(st.md>0&&pd>1.9*PA)for(let x=649;x<=740;x++)if(pd*nx(x).Pr<0.97*PA){SEP=x;HSEP=hAt(x);break}};
+// half-height of the stream: the passage, or the separated jet inside and beyond the cone
+const flowH=x=>{const h=hAt(x);return x<SEP?h:x>740?HSEP+h-EXITH:Math.min(h,HSEP)};
 
-// ---------- particles ----------
-const N0=3600,ATANK=(274-108)*108+Math.PI*54*54,ULP=1000,F0=N0*MD0/Ph.mair0;
+// ---------- the gas state at a station x for a blow-down sample st: static pressure, static temperature, Mach number, velocity ----------
+// o.j is how much of the jet is left at x (0 outside the jet or with no flow)
+const sample=(x,st,o)=>{const Tt=st.Tt,v=st.valve,Pt=st.Pt,Pc=st.Pc;o.j=0;
+ if(x<282){o.p=Pt;o.T=Tt;o.M=0;o.u=0;return o}
+ const pd=Math.max(PA,v*Pc),ch=st.md>0&&pd>1.9*PA;   // stagnation pressure after the valve; choked while it is well above ambient
+ if(x<343){const M=ch?nx(x).M*v*Pc/Pt:0;o.p=Pt;o.T=Tt;o.M=M;o.u=M*Math.sqrt(ga*Rg*Tt);return o}
+ if(x<351){ // the regulator seat throttles tank pressure down to the set pressure; sonic in the gap while the ratio is above about 1.9
+  const s=(x-343)/8,Mg=ch?Math.min(1,Math.sqrt(5*(Math.pow(Pt/Pc,0.2857)-1)))*Math.min(1,v*4):0,M=Math.max(4*s*(1-s)*Mg,ch?nx(351).M*v*s:0);
+  o.p=Pt*Math.pow(Pc/Pt,s);o.T=Tt/(1+0.2*M*M);o.M=M;o.u=M*Math.sqrt(ga*Rg*o.T);return o}
+ if(x<512){const n=nx(x),M=ch?n.M*v:0;o.p=Pc/Math.pow(1+0.2*M*M,3.5);o.T=Tt/(1+0.2*M*M);o.M=M;o.u=M*Math.sqrt(ga*Rg*o.T);return o}
+ if(!ch){o.p=v>0?pd:PA;o.T=v>0?Tt:293;o.M=0;o.u=0;return o}
+ const Ms=SEP<=740?Math.sqrt(5*(Math.pow(pd/PA,0.2857)-1)):EXIT.M;   // Mach number of the stream once it has left the wall
+ if(x<=740){const loss=1-(1-P.eta)*clamp((x-648)/(Math.min(SEP,740)-648),0,1);
+  if(x>=SEP){o.M=Ms;o.p=PA;o.T=Tt/(1+0.2*Ms*Ms)}else{const n=nx(x);o.M=n.M;o.p=pd*n.Pr;o.T=Tt*n.Tr}
+  o.u=o.M*Math.sqrt(ga*Rg*o.T)*loss;return o}
+ // jet: leaves at the exit state and mixes with the surrounding air, so it slows and warms with distance.
+ // If the nozzle under-expands (exit above ambient) the pressure rings about ambient in shock cells
+ const d=x-740,s=Math.min(1,d/310),pe=SEP<=740?PA:pd*EXIT.Pr,Te=Tt/(1+0.2*Ms*Ms),ue=Ms*Math.sqrt(ga*Rg*Te)*P.eta;
+ o.p=PA+(pe-PA)*Math.cos(6.2832*d/62)*Math.exp(-d/150);
+ o.T=Te+(293-Te)*0.7*s;o.u=ue*(1-0.45*s);o.M=o.u/Math.sqrt(ga*Rg*o.T);o.j=1-s;return o};
+
+// ---------- fields: what the contours and the distribution plot show ----------
+const FIELDS={
+ p:{name:'Static pressure',unit:'bar',t:o=>Math.log(Math.max(o.p,5e4)/1e5)/Math.log(320),val:o=>o.p/1e5,ticks:[1,3,10,30,100,300],tk:v=>Math.log(v)/Math.log(320),fmt:v=>v<10?num(v,1):num(v)},
+ T:{name:'Static temperature',unit:'°C',t:o=>(o.T-33)/260,val:o=>o.T-273.15,ticks:[-200,-150,-100,-50,0],tk:v=>(v+240)/260,fmt:v=>num(v)},
+ M:{name:'Mach number',unit:'',t:o=>o.M/3.2,val:o=>o.M,ticks:[0,1,2,3],tk:v=>v/3.2,fmt:v=>num(v,2)},
+ u:{name:'Velocity',unit:'m/s',t:o=>o.u/650,val:o=>o.u,ticks:[0,200,400,600],tk:v=>v/650,fmt:v=>num(v)}};
+let field='p';
+// one sequential scale, deep navy to white, in 24 bands
+const STOPS=[[0,[6,30,58]],[0.3,[14,66,128]],[0.58,[31,119,208]],[0.82,[127,196,245]],[1,[226,239,251]]],NB=24,LUT=[];
+for(let i=0;i<NB;i++){const t=i/(NB-1);let c=STOPS[STOPS.length-1][1];
+ for(let k=1;k<STOPS.length;k++)if(t<=STOPS[k][0]){const a=STOPS[k-1],b=STOPS[k],f=(t-a[0])/(b[0]-a[0]);c=a[1].map((q,j)=>Math.round(q+(b[1][j]-q)*f));break}
+ LUT.push(`rgb(${c[0]},${c[1]},${c[2]})`)}
+const band=t=>clamp(Math.floor(t*NB),0,NB-1);
+const C={bg:'#061523',solid:'#0e2a45',hatch:'#255079',edge:'#7fa5ca',part:'#1a4470',pedge:'#d5e4f2',ink:'#f1f5f9',mut:'#93a7bb',dim:'#5f7890',line:'#1f4667',blue:'#2e8bff',dark:'#04101b'};
+
+// ---------- tracers ----------
+// Tank: points whose number follows the air mass. Passage: points carried at the local gas velocity, drawn as streaks.
+const N0=800,ATANK=(274-108)*108+Math.PI*54*54,KU=6,RATE=330;
 const tx=new Float32Array(N0),ty=new Float32Array(N0),tvx=new Float32Array(N0),tvy=new Float32Array(N0);let nT=0;
-const MAXF=5000,fx=new Float32Array(MAXF),fe=new Float32Array(MAXF);let nF=0;
+const MAXF=3000,fx=new Float32Array(MAXF),fe=new Float32Array(MAXF);let nF=0,spawnAcc=0;
 const inTank=(x,y)=>{if(x<8||x>282)return false;if(x<62){const d=x-62;return d*d+y*y<=2916}if(x>228){const d=x-228;return d*d+y*y<=2916}return Math.abs(y)<=54};
 const addTank=()=>{if(nT>=N0)return;let x,y;do{x=8+Math.random()*274;y=(Math.random()*2-1)*54}while(!inTank(x,y));
  const a=Math.random()*6.283;tx[nT]=x;ty[nT]=y;tvx[nT]=Math.cos(a);tvy[nT]=Math.sin(a);nT++};
-const addFlow=(x,e)=>{if(nF<MAXF){fx[nF]=x;fe[nF]=e;nF++}};
-const fill=()=>{nT=0;nF=0;for(let i=0;i<N0;i++)addTank();
- const nu=N0/ATANK;let a=0;
- for(let x=282;x<351;x++){a+=nu*2*(hAt(x)-hinAt(x));while(a>=1){a--;addFlow(x+Math.random(),Math.random()*2-1)}}
- for(let x=351;x<485;x++){a+=F0/(ULP*10/hAt(x));while(a>=1){a--;addFlow(x+Math.random(),Math.random()*2-1)}}};
+const addFlow=x=>{if(nF<MAXF){fx[nF]=x;fe[nF]=Math.random()*2-1;nF++}};
+const so={};
+// seeded up to the closed valve as they would lie in steady flow; downstream fills as the front moves through
+const fill=()=>{nT=0;nF=0;spawnAcc=0;for(let i=0;i<N0;i++)addTank();
+ const full=H.find(h=>h.valve>=1&&h.md>0)||H[0];let a=0;setSep(full);
+ for(let x=282;x<486;x++){a+=RATE/Math.max(60,sample(x,full,so).u*KU);while(a>=1){a--;addFlow(x+Math.random())}}};
 
 // ---------- playback state ----------
-let tD=T0,playing=false,speed=0.2,stage='all',gap=0,flow=0;
-// fly eases to 1 in the in-flight view; goff is metres flown
-let fly=0,goff=X0,spin=0;
-// film of the boost for the in-flight view: an AI render, 10 s. It opens inside the nozzle, pulls back past the hardware to the drone,
-// and the jet lights at TIGN; from there film time = TIGN + simulation time. The drone is in view from TSEEN. The drawn plain below is the fallback
+let tD=T0,playing=false,speed=0.2,stage='all',gap=0;
+let fly=0;
+// film of the boost: an AI-generated render, 10 s. It opens inside the nozzle, pulls back past the hardware to the drone,
+// and the jet lights at TIGN; from there film time = TIGN + simulation time. The drone is in view from TSEEN
 const clip=el('bclip'),TIGN=7.02,TSEEN=5.5;let clipOK=false,clipReq=false,seekT=-1,blocked=false;
-// One press of the button runs the whole show. lead: the cutaway plays first, in slow motion, until TLEAD of simulated time has passed.
-// intro: then the film plays from its first frame and intro is the film time (otherwise -1). The cutaway keeps running under the dissolve
+// One press of the button runs the whole show. lead: the section plays first, in slow motion, until TLEAD of simulated time has passed.
+// intro: then the film plays from its first frame and intro is the film time (otherwise -1). The section keeps running under the dissolve
 // until TCUT, when the film covers it; the simulation then goes back to just before t = 0 and waits for the jet to light in the film
 const TLEAD=0.5,TCUT=1.3;let intro=-1,lead=false;
+const filmB=document.querySelector('[data-st=flight]');
 // fetched whole and played from memory, so it can be stepped whatever the host does with range requests; loaded when this tab first opens
 const loadClip=()=>{if(!clip||clipReq||window.DART_TAB!=='booster')return;clipReq=true;
- clip.addEventListener('loadeddata',()=>{clipOK=clip.videoWidth>0;fit()});clip.addEventListener('error',()=>{clipOK=false;fit()});
+ clip.addEventListener('loadeddata',()=>{clipOK=clip.videoWidth>0;filmB.disabled=!clipOK;fit()});clip.addEventListener('error',()=>{clipOK=false;filmB.disabled=true;if(stage==='flight')setStage('all')});
  fetch('cronus-film.mp4').then(r=>r.ok?r.blob():Promise.reject()).then(bl=>{clip.src=URL.createObjectURL(bl)}).catch(()=>{})};
 const filmT=()=>intro>=0?intro:TIGN+tD;
-// keep the film on the simulation clock: it plays by itself while the show runs and is stepped to the right frame when it does not.
-// Its sound fades with the picture
+// keep the film on the simulation clock: it plays by itself while the show runs and is stepped to the right frame when it does not
 const syncClip=(on,vol)=>{if(!clipOK)return;
  if(!on){if(!clip.paused)clip.pause();seekT=-1;return}
- // on the way out of the in-flight view the picture holds its last frame while it fades
+ // on the way out of the film view the picture holds its last frame while it fades
  if(stage!=='flight'){if(!clip.paused)clip.pause();return}
- const d=clip.duration||10,tt=Math.max(0,Math.min(d-0.03,filmT())),live=playing&&tt<d-0.03;
- if(live){seekT=-1;if(clip.muted!==blocked)clip.muted=blocked;clip.volume=Math.max(0,Math.min(1,vol));
+ const d=clip.duration||10,tt=clamp(filmT(),0,d-0.03),live=playing&&tt<d-0.03;
+ if(live){seekT=-1;if(clip.muted!==blocked)clip.muted=blocked;clip.volume=clamp(vol,0,1);
   if(clip.paused){clip.currentTime=tt;const pr=clip.play();
    // a browser that will not start sound here gets the film silent, until the next press
    if(pr)pr.catch(e=>{if(e&&e.name==='NotAllowedError'&&!clip.muted)blocked=true})}
@@ -86,287 +139,260 @@ const unlock=()=>{if(!clipOK||!clip.paused||(unlocked&&!blocked))return;blocked=
 const clipLive=()=>clipOK&&stage==='flight'&&!clip.paused&&!clip.seeking&&clip.readyState>2;
 const film=a=>{const sw=clip.videoWidth,sh=clip.videoHeight,k=Math.max(W/sw,Hh/sh),dw=sw*k,dh=sh*k;
  cx.globalAlpha=a;cx.imageSmoothingQuality='high';cx.drawImage(clip,(W-dw)/2,(Hh-dh)/2,dw,dh);cx.globalAlpha=1};
+
+// ---------- controls ----------
 const fireB=el('bfire');
-const setBtn=()=>{fireB.textContent=tD>=TEND?'Refill and fire again':'Open the valve';fireB.disabled=playing};
-const refill=()=>{tD=T0;playing=false;intro=-1;lead=false;goff=X0;fill();setBtn()};
+const setBtn=()=>{fireB.textContent=tD>=TEND?'Refill and run':'Open valve';fireB.disabled=playing};
+const refill=()=>{tD=T0;playing=false;intro=-1;lead=false;gap=0;fill();setBtn()};
 fireB.addEventListener('click',()=>{if(playing)return;unlock();if(tD>=TEND)refill();
- // from the film view, go back to the whole system and give the camera a moment before the valve turns
+ // from the film view, go back to the section and give the camera a moment before the valve turns
  if(stage==='flight'){setStage('all');tD=-0.24}else tD=0;
- playing=true;lead=true;setBtn()});
-const setStage=s=>{stage=s;document.querySelectorAll('[data-st]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.st===s));
+ playing=true;lead=stage==='all';setBtn()});
+const setStage=s=>{stage=s;qa('[data-st]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.st===s));
  if(s!=='flight')intro=-1;
- document.querySelectorAll('#bcap [data-c]').forEach(d=>d.hidden=d.dataset.c!==s);fit()};
-// the film gets a taller stage than the cutaway: 16:9 across the panel, as far as the window allows
-const fit=()=>{const big=stage==='flight'&&clipOK,base=Math.max(280,Math.min(400,innerHeight*0.42));
- bv.style.height=big?Math.round(Math.max(base,Math.min(bv.clientWidth*9/16,innerHeight-150)))+'px':'';
+ qa('#bcap [data-c]').forEach(d=>d.hidden=d.dataset.c!==s);fit()};
+// the film gets a taller stage than the section: 16:9 across the panel, as far as the window allows
+const baseH=()=>innerWidth<=700?320:clamp(innerHeight*0.5,340,470);
+const fit=()=>{const big=stage==='flight'&&clipOK;
+ bv.style.height=big?Math.round(Math.max(baseH(),Math.min(bv.clientWidth*9/16,innerHeight-150)))+'px':'';
  if(big&&reduce)bv.scrollIntoView({block:'nearest'})};
 addEventListener('resize',fit);
 bv.addEventListener('transitionend',e=>{if(e.propertyName==='height'&&stage==='flight')bv.scrollIntoView({block:'nearest',behavior:'smooth'})});
 // picking a view by hand stops the show from switching to the film by itself
-document.querySelectorAll('[data-st]').forEach(b=>b.addEventListener('click',()=>{lead=false;unlock();setStage(b.dataset.st)}));
+qa('[data-st]').forEach(b=>b.addEventListener('click',()=>{lead=false;unlock();setStage(b.dataset.st)}));
+qa('[data-fd]').forEach(b=>b.addEventListener('click',()=>{field=b.dataset.fd;qa('[data-fd]').forEach(q=>q.setAttribute('aria-pressed',q===b))}));
+
+// ---------- design values: tank fill pressure, regulator set pressure, throat diameter ----------
+const PIN={tankBar:el('p-tank'),regBar:el('p-reg'),throatMm:el('p-thr')},PDEC={tankBar:0,regBar:0,throatMm:2},baseB=el('p-base');
+const showParams=()=>{let same=true;for(const k in PIN){PIN[k].value=P[k];el('o-'+k).textContent=num(P[k],PDEC[k]);if(Math.abs(P[k]-Ph.BASE[k])>1e-9)same=false}baseB.disabled=same};
+const applyParams=o=>{Ph.set(o);build();if(stage==='flight')setStage('all');refill();showParams();perf();window.dispatchEvent(new Event('dart-params'))};
+for(const k in PIN)PIN[k].addEventListener('input',()=>applyParams({[k]:+PIN[k].value}));
+baseB.addEventListener('click',()=>applyParams(Ph.BASE));
 
 // ---------- camera ----------
-// with the film, the in-flight view first dives into the nozzle, where the film opens
-const VFILM=[694,0,104,46];
-const VIEWS={flight:[400,110,2300,1000],all:[490,-6,1060,170],tank:[150,0,340,150],reg:[386,0,150,112],valve:[512,-16,140,130],nozzle:[672,0,190,84],jet:[850,-4,330,120]};
-const cam={x:490,y:-6,s:1};let W=0,Hh=0,dpr=1;
+// each view is centre x, centre y, width and height in drawing units; with the film, the view first dives into the nozzle, where the film opens
+const VIEWS={all:[490,-4,1110,200],tank:[150,0,340,170],reg:[386,0,156,120],valve:[512,-18,150,140],nozzle:[672,0,200,96],jet:[856,0,350,130]},VFILM=[694,0,104,46];
+const cam={x:490,y:-4,s:1};let W=0,Hh=0,HV=0,PH=0,dpr=1;
 // called at the start of every frame as well: setting a canvas size clears it, so it must happen before the drawing, not after
 const size=()=>{const w=bv.clientWidth,h=bv.clientHeight,d=Math.min(devicePixelRatio||1,2);if(w===W&&h===Hh&&d===dpr)return;
  W=w;Hh=h;dpr=d;cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr)};
-const ro=new ResizeObserver(size);ro.observe(bv);
-const SX=x=>(x-cam.x)*cam.s+W/2,SY=y=>(y-cam.y)*cam.s+Hh/2;
-cv.addEventListener('click',e=>{if(stage!=='all')return;const r=cv.getBoundingClientRect(),wx=(e.clientX-r.left-W/2)/cam.s+cam.x;
+new ResizeObserver(size).observe(bv);
+const SX=x=>(x-cam.x)*cam.s+W/2,SY=y=>(y-cam.y)*cam.s+HV/2,WX=sx=>(sx-W/2)/cam.s+cam.x;
+const toWorld=()=>cx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(W/2-cam.x*cam.s),dpr*(HV/2-cam.y*cam.s));
+const toScreen=()=>cx.setTransform(dpr,0,0,dpr,0,0);
+cv.addEventListener('click',e=>{if(stage!=='all')return;const r=cv.getBoundingClientRect();if(e.clientY-r.top>HV)return;const wx=WX(e.clientX-r.left);
  lead=false;setStage(wx<310?'tank':wx<460?'reg':wx<565?'valve':wx<745?'nozzle':'jet')});
 
-// ---------- colours ----------
-const STOPS=[[80,[66,52,176]],[140,[52,96,222]],[200,[150,62,196]],[250,[204,66,84]],[300,[214,142,40]]];
-const TC=[];for(let i=0;i<=44;i++){const T=80+i*5;let c=STOPS[STOPS.length-1][1];
- for(let k=1;k<STOPS.length;k++)if(T<=STOPS[k][0]){const a=STOPS[k-1],b=STOPS[k],f=(T-a[0])/(b[0]-a[0]);c=a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*f));break}
- TC.push(`rgb(${c[0]},${c[1]},${c[2]})`)}
-const tcol=T=>TC[Math.max(0,Math.min(44,Math.round((T-80)/5)))];
-const C={cav:'#0b0e14',body:'#2a303d',steel:'#4f586a',dark:'#343b49',alu:'#565f72',brass:'#a8842f',seal:'#d93a20',ink:'#b5ab9b',mut:'#867e73',air:'#1f86d9',carbon:'#1e222b'};
-
-// ---------- drawing the hardware (world units, after the camera transform) ----------
+// ---------- drawing the hardware as a section (drawing units, after the camera transform) ----------
 const rr=(x,y,w,h,r)=>{cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()};
-const box=(x,y,w,h,f)=>{cx.fillStyle=f;cx.fillRect(x,y,w,h)};
-const hardware=st=>{
- const k=Math.min(1,st.Fb/52);
- // jet
- if(k>0.01){const g=cx.createLinearGradient(740,0,1010,0);g.addColorStop(0,`rgba(31,134,217,${0.5*k})`);g.addColorStop(1,'rgba(31,134,217,0)');
-  cx.fillStyle=g;cx.beginPath();cx.moveTo(740,-12);cx.lineTo(1010,-36);cx.lineTo(1010,36);cx.lineTo(740,12);cx.closePath();cx.fill();
-  const pe=st.Pc*EXIT.Pr/1e5,mm=Math.min(1,0.3+Math.abs(pe-1.013)*1.4);
-  for(let i=0;i<6;i++){const c=757+i*33,hl=13,hh=9*(1-i*0.11);cx.fillStyle=`rgba(86,160,235,${(0.6*k*mm*(1-i/7)).toFixed(3)})`;
-   cx.beginPath();cx.moveTo(c-hl,0);cx.lineTo(c,-hh);cx.lineTo(c+hl,0);cx.lineTo(c,hh);cx.closePath();cx.fill()}}
- // tank
- rr(0,-62,290,124,62);cx.fillStyle=C.carbon;cx.fill();cx.strokeStyle='#4a5263';cx.lineWidth=1.5;cx.stroke();
- rr(8,-54,274,108,54);cx.fillStyle=C.cav;cx.fill();cx.fillStyle=`rgba(31,134,217,${(0.10*st.m/Ph.mair0).toFixed(3)})`;cx.fill();
- box(282,-17,42,34,C.alu);box(280,-10,46,20,C.cav);
- // regulator body and cavities
- rr(322,-46,124,92,6);cx.fillStyle=C.body;cx.fill();
- box(322,-10,8,20,C.cav);box(328,-28,22,56,C.cav);box(350,-9,8,18,C.cav);box(358,-36,82,72,C.cav);box(440,-10,8,20,C.cav);
+const px=n=>n/cam.s;
+// a cut solid: fill, 45 degree section lining, outline. path() must leave the shape as the current path
+const solid=(path,x0,x1,dir=1)=>{path();cx.fillStyle=C.solid;cx.fill();cx.save();cx.clip();
+ cx.beginPath();const sp=Math.max(6,px(5));for(let x=Math.floor((x0-180)/sp)*sp;x<x1+180;x+=sp){cx.moveTo(x,-90*dir);cx.lineTo(x+180,90*dir)}
+ cx.strokeStyle=C.hatch;cx.lineWidth=px(1);cx.stroke();cx.restore();path();cx.strokeStyle=C.edge;cx.lineWidth=px(1);cx.stroke()};
+const part=path=>{path();cx.fillStyle=C.part;cx.fill();cx.strokeStyle=C.pedge;cx.lineWidth=px(1);cx.stroke()};
+const cavity=(x,y,w,h)=>{cx.fillStyle=C.bg;cx.fillRect(x,y,w,h)};
+const nozzlePath=()=>{cx.beginPath();cx.moveTo(600,-26);cx.lineTo(740,-26);cx.lineTo(740,26);cx.lineTo(600,26);cx.closePath()};
+const bodies=()=>{
+ solid(()=>rr(0,-62,290,124,62),0,290);
+ solid(()=>{cx.beginPath();cx.rect(282,-17,42,34)},282,324,-1);
+ solid(()=>rr(322,-46,124,92,2),322,446);
+ cavity(328,-28,22,56);cavity(358,-36,82,72);
+ solid(()=>{cx.beginPath();cx.rect(446,-15,32,30)},446,478,-1);
+ solid(()=>rr(478,-36,68,72,2),478,546);
+ solid(()=>{cx.beginPath();cx.rect(546,-15,54,30)},546,600,-1);
+ solid(nozzlePath,600,740)};
+const moving=(st,bt)=>{const hx=412+gap;
  // seat seal on its carrier
- box(341.8,-28,2.4,56,C.dark);rr(338,-7.5,11.5,15,3);cx.fillStyle=C.seal;cx.fill();
- // springs between the body shoulder and the piston head
- const hx=412+gap;cx.strokeStyle=C.ink;cx.lineWidth=2;cx.lineJoin='round';
- for(const sy of[-1,1]){cx.beginPath();const n=10;for(let i=0;i<=n;i++){const px=359+(hx-359)*i/n,py=sy*(22+(i%2?7:-7));i?cx.lineTo(px,py):cx.moveTo(px,py)}cx.stroke()}
+ cx.fillStyle=C.edge;cx.fillRect(341.8,-28,2.4,56);part(()=>rr(338,-7.5,11.5,15,1.5));
+ // spring stack between the body shoulder and the piston head
+ cx.strokeStyle=C.pedge;cx.lineWidth=px(1.2);cx.lineJoin='round';
+ for(const sy of[-1,1]){cx.beginPath();const n=10;for(let i=0;i<=n;i++){const qx=359+(hx-359)*i/n,qy=sy*(23+(i%2?7:-7));i?cx.lineTo(qx,qy):cx.moveTo(qx,qy)}cx.stroke()}
  // hollow piston: stem walls and head, bore left open
- for(const sy of[-1,1]){cx.fillStyle=C.alu;cx.fillRect(350+gap,sy>0?4.5:-9,62,4.5);cx.fillRect(hx,sy>0?4.5:-35,12,30.5);
-  cx.fillStyle='#15171c';cx.beginPath();cx.arc(hx+6,sy*35,2.2,0,6.3);cx.fill()}
- // lines, valve body
- box(446,-15,32,30,C.steel);box(446,-10,32,20,C.cav);
- rr(478,-36,68,72,6);cx.fillStyle=C.body;cx.fill();box(478,-10,68,20,C.cav);
- box(546,-15,54,30,C.steel);box(546,-10,54,20,C.cav);
+ for(const sy of[-1,1]){part(()=>{cx.beginPath();cx.rect(350+gap,sy>0?7:-11.5,62,4.5)});part(()=>{cx.beginPath();cx.rect(hx,sy>0?7:-35,12,28)})}
  // ball with its bore, stem and servo
- cx.fillStyle=C.brass;cx.beginPath();cx.arc(512,0,27,0,6.3);cx.fill();
- cx.save();cx.translate(512,0);cx.rotate((1-st.valve)*Math.PI/2);box(-27.5,-9,55,18,C.cav);cx.restore();
- box(509.5,-48,5,21,C.steel);rr(490,-76,44,28,3);cx.fillStyle='#15171c';cx.fill();cx.strokeStyle=C.dark;cx.lineWidth=1.2;cx.stroke();
- cx.save();cx.translate(512,-62);cx.rotate(-0.8+1.6*st.valve);box(-2,-12,4,24,C.alu);cx.restore();
- cx.fillStyle=C.alu;cx.beginPath();cx.arc(512,-62,4,0,6.3);cx.fill();
- // nozzle
- box(600,-26,140,52,C.alu);cx.fillStyle=C.cav;cx.beginPath();cx.moveTo(599,-10);
- for(let x=600;x<=740;x+=5)cx.lineTo(x,-hAt(x));for(let x=740;x>=600;x-=5)cx.lineTo(x,hAt(x));cx.lineTo(599,10);cx.closePath();cx.fill();
- // thrust arrow: the push on the hardware, opposite to the jet
- if(k>0.02&&(stage==='all'||stage==='jet')){const L=85*k,x0=stage==='jet'?842:736;cx.strokeStyle=C.air;cx.fillStyle=C.air;cx.lineWidth=4;
-  cx.beginPath();cx.moveTo(x0,-40);cx.lineTo(x0-L+8,-40);cx.stroke();cx.beginPath();cx.moveTo(x0-L,-40);cx.lineTo(x0-L+12,-47);cx.lineTo(x0-L+12,-33);cx.closePath();cx.fill()}
-};
-
-const f0=v=>v.toFixed(0),f1=v=>v.toFixed(1);
-// ---------- in flight: the open plain behind the drone (screen space) ----------
-// A side-on chase view. The ground is a 5 m grid in perspective; posts stand every 50 m and signs every 100 m, as in the flight sim.
-const STK=[];for(let i=0;i<70;i++)STK.push([Math.random(),Math.random(),0.3+0.7*Math.random()]);
-const plain=(v,sdt)=>{const hz=Hh*0.6,G=Hh-hz,vx=W*0.5,z0=4,kb=Math.max(40,W/14);
- let g=cx.createLinearGradient(0,0,0,hz);g.addColorStop(0,'#05060a');g.addColorStop(1,'#0e1526');cx.fillStyle=g;cx.fillRect(0,0,W,hz);
- g=cx.createLinearGradient(0,hz,0,Hh);g.addColorStop(0,'#111829');g.addColorStop(1,'#07080d');cx.fillStyle=g;cx.fillRect(0,hz,W,G);
- cx.lineWidth=1;
- for(let k=0;k<14;k++){const y=hz+G*z0/(z0+5*k);cx.strokeStyle=`rgba(74,92,140,${(0.55*(1-k/14)).toFixed(2)})`;cx.beginPath();cx.moveTo(0,y);cx.lineTo(W,y);cx.stroke()}
- const ph=goff%5;
- for(let j=-31;j<=31;j++){const d=j*5+ph,a=0.5*(1-Math.abs(d)/160);if(a<=0)continue;const xb=vx+d*kb;
-  cx.strokeStyle=`rgba(74,92,140,${a.toFixed(2)})`;cx.beginPath();cx.moveTo(vx+(xb-vx)*0.07,hz+G*0.07);cx.lineTo(xb,Hh);cx.stroke()}
- // posts every 50 m, 26 m away
- let sp=z0/26,by=hz+G*sp,km=kb*sp;cx.fillStyle='#b83a22';
- for(let m=-6;m<=6;m++){const gp=(Math.floor(goff/50)+m)*50+25,x=vx-(gp-goff)*km;if(x<-4||x>W+4)continue;cx.fillRect(x-1.5,by-3.2*km,3,3.2*km)}
- // distance signs every 100 m, 40 m away
- sp=z0/40;by=hz+G*sp;km=kb*sp;cx.font='600 13px Jost,system-ui,sans-serif';cx.textBaseline='middle';
- for(let m=-4;m<=4;m++){const gp=(Math.floor(goff/100)+m)*100,x=vx-(gp-goff)*km;if(gp<=0||x<-60||x>W+60)continue;
-  const t=gp+' m',tw=cx.measureText(t).width+14;cx.fillStyle='#3d4352';cx.fillRect(x-0.75,by-22,1.5,22);
-  cx.fillStyle='#070608e6';cx.fillRect(x-tw/2,by-44,tw,22);cx.fillStyle='#a67c33';cx.fillRect(x-tw/2,by-44,tw,2);cx.fillText(t,x-tw/2+7,by-32)}
- // air rushing past
- if(!reduce){cx.lineWidth=1.2;for(const q of STK){const pps=v*kb*0.35*q[2];q[0]+=pps*sdt/W;if(q[0]>1.15){q[0]-=1.3;q[1]=Math.random()}
-  const L=Math.max(3,Math.min(170,pps*speed*0.07)),x=q[0]*W,y=q[1]*Hh;cx.strokeStyle=`rgba(63,134,208,${(0.55*q[2]).toFixed(2)})`;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x-L,y);cx.stroke()}}};
-
-// ---------- in flight: the outside of the drone, drawn over the cutaway (world units) ----------
-const bodyPath=()=>{cx.beginPath();cx.moveTo(-190,0);cx.bezierCurveTo(-172,-54,-92,-86,-10,-86);cx.lineTo(520,-86);cx.bezierCurveTo(604,-86,662,-50,712,-30);
- cx.lineTo(712,30);cx.bezierCurveTo(662,50,604,86,520,86);cx.lineTo(-10,86);cx.bezierCurveTo(-92,86,-172,54,-190,0);cx.closePath()};
-const exterior=(st,a)=>{const k=Math.min(1,st.Fb/52);cx.globalAlpha=a;
- // long plume behind the tail
- if(k>0.01){const g=cx.createLinearGradient(740,0,1750,0);g.addColorStop(0,`rgba(47,143,230,${(0.6*k).toFixed(3)})`);g.addColorStop(1,'rgba(47,143,230,0)');
-  cx.fillStyle=g;cx.beginPath();cx.moveTo(740,-13);cx.lineTo(1750,-96);cx.lineTo(1750,96);cx.lineTo(740,13);cx.closePath();cx.fill()}
- // tail legs with their feet
- cx.lineCap='round';cx.strokeStyle='#1c212b';cx.lineWidth=9;
- for(const q of[-1,1]){cx.beginPath();cx.moveTo(585,q*52);cx.lineTo(800,q*118);cx.stroke()}
- cx.fillStyle='#b83a22';for(const q of[-1,1]){cx.beginPath();cx.arc(803,q*119,11,0,6.3);cx.fill()}
- // motor arms, motors and spinning props at the front
- for(const q of[-1,1]){cx.strokeStyle='#1c212b';cx.lineWidth=13;cx.beginPath();cx.moveTo(88,q*70);cx.lineTo(88,q*170);cx.stroke();
-  box(60,q*170-17,58,34,'#2a303d');box(40,q*170-5,22,10,'#4f586a');
-  cx.fillStyle='rgba(111,134,184,0.15)';cx.strokeStyle='rgba(111,134,184,0.4)';cx.lineWidth=1.5;cx.beginPath();cx.ellipse(34,q*170,11,150,0,0,6.3);cx.fill();cx.stroke();
-  const bl=150*Math.abs(Math.cos(spin+q));cx.strokeStyle='#0c0e14';cx.lineWidth=6;cx.beginPath();cx.moveTo(34,q*170-bl);cx.lineTo(34,q*170+bl);cx.stroke()}
- cx.lineCap='butt';
- // body shell
- const g=cx.createLinearGradient(0,-86,0,86);g.addColorStop(0,'#3d4f78');g.addColorStop(0.45,'#2a3757');g.addColorStop(1,'#151c2e');
- bodyPath();cx.fillStyle=g;cx.fill();cx.strokeStyle='#52648f';cx.lineWidth=2;cx.stroke();
- cx.save();bodyPath();cx.clip();box(-74,-90,10,180,'#a82a1e');box(548,-90,10,180,'#a82a1e');cx.restore();
- box(236,-4,190,8,'#0e1220');box(236,-4,190,1.6,'#52648f');
- cx.fillStyle='#07080c';cx.strokeStyle='#a67c33';cx.lineWidth=2.5;cx.beginPath();cx.arc(-176,0,9,0,6.3);cx.fill();cx.stroke();
+ part(()=>{cx.beginPath();cx.arc(512,0,27,0,6.2832)});
+ cx.save();cx.translate(512,0);cx.rotate((1-st.valve)*Math.PI/2);cx.fillStyle=st.valve>0.02?bt:C.bg;cx.fillRect(-27.5,-9,55,18);
+ cx.strokeStyle=C.pedge;cx.lineWidth=px(1);cx.beginPath();cx.moveTo(-25.5,-9);cx.lineTo(25.5,-9);cx.moveTo(-25.5,9);cx.lineTo(25.5,9);cx.stroke();cx.restore();
+ part(()=>{cx.beginPath();cx.rect(509.5,-48,5,21)});
+ rr(490,-76,44,28,1.5);cx.fillStyle=C.bg;cx.fill();cx.strokeStyle=C.edge;cx.lineWidth=px(1);cx.stroke();
+ cx.save();cx.translate(512,-62);cx.rotate(-0.8+1.6*st.valve);cx.fillStyle=C.pedge;cx.fillRect(-1.5,-11,3,22);cx.restore()};
+// contours: the tank as one cell, the passage and the jet as strips across the flow, each coloured by the field at its station
+const AMB={p:PA,T:293,M:0,u:0};
+const contours=st=>{const F=FIELDS[field],ambC=LUT[band(F.t(AMB))];
+ rr(8,-54,274,108,54);cx.fillStyle=LUT[band(F.t(sample(100,st,so)))];cx.fill();
+ const x0=Math.max(282,WX(0)),x1=Math.min(1060,WX(W)),dx=Math.max(0.5,px(1.5));
+ for(let x=x0;x<x1;x+=dx){sample(x+dx/2,st,so);if(x>=740&&so.j<=0)break;
+  const xm=x+dx/2,h=flowH(xm),hi=hinAt(xm),w=dx+px(0.6);
+  if(xm>=SEP&&xm<=740){const hw=hAt(xm);cx.fillStyle=ambC;cx.fillRect(x,-hw,w,2*hw)}   // still air between the separated jet and the wall
+  cx.fillStyle=LUT[band(F.t(so))];
+  if(x>=740)cx.globalAlpha=so.j;
+  if(hi>0){cx.fillRect(x,-h,w,h-hi);cx.fillRect(x,hi,w,h-hi)}else cx.fillRect(x,-h,w,2*h)}
+ cx.globalAlpha=1;return LUT[band(F.t(sample(512,st,so)))]};
+const tracers=(st,dts)=>{const F=FIELDS[field],lt=F.t(sample(100,st,so))>0.6,ps=clamp(0.9+0.25*cam.s,1.1,2.4);
+ cx.fillStyle=lt?'rgba(4,16,27,.42)':'rgba(241,245,249,.45)';
+ for(let i=0;i<nT;i++)cx.fillRect(tx[i]-px(ps/2),ty[i]-px(ps/2),px(ps),px(ps));
+ let dark=null;
+ for(let i=0;i<nF;i++){const x=fx[i];if(x>486&&x<538&&st.valve<0.6)continue;
+  sample(x,st,so);const h=flowH(x),hi=hinAt(x),e=fe[i],y=(e<0?-1:1)*(hi+Math.abs(e)*(h-hi)*0.92),d=F.t(so)>0.6;
+  if(d!==dark){cx.fillStyle=d?'rgba(4,16,27,.8)':'rgba(255,255,255,.85)';dark=d}
+  cx.globalAlpha=(x>740?Math.max(0,so.j):1)*clamp(so.u/90,0.28,1);
+  const len=clamp(so.u*KU*dts,px(ps),70);cx.fillRect(x-len,y-px(ps/2),len,px(ps))}
  cx.globalAlpha=1};
-// speed readout in the corner of the in-flight view
-const hud=(st,v,a,flm)=>{cx.globalAlpha=a;const big=W<640?38:Math.round(Math.max(54,Math.min(80,Hh*0.105))),sm=Math.max(14,Math.round(big*0.26)),y=18+big*0.8;cx.textBaseline='alphabetic';cx.fillStyle=C.ink;
- cx.font=`600 ${big}px "Bodoni Moda",Didot,Georgia,serif`;const t=f0(v*3.6);cx.fillText(t,16,y);const w=cx.measureText(t).width;
- cx.font=`500 ${Math.round(big*0.36)}px Jost,system-ui,sans-serif`;cx.fillStyle=C.mut;cx.fillText('km/h',16+w+7,y);
- const dv=(v-V0)*3.6;cx.font=`600 ${sm}px Jost,system-ui,sans-serif`;cx.fillStyle=C.air;
- cx.fillText(tD<=0||intro>=0?'Cruising on its props':(dv>=0?'+':'')+f0(dv)+' km/h from the boost',16,y+sm*1.6);
- if(flm&&st.Fb>1){cx.fillStyle=C.mut;cx.fillText('Thrust '+f0(st.Fb)+' N',16,y+sm*3)}cx.globalAlpha=1;
- if(!flm&&st.Fb>1)pill(736,-30,'Thrust '+f0(st.Fb)+' N',0,-34,C.air)};
+const centreline=()=>{cx.strokeStyle='rgba(147,167,187,.35)';cx.lineWidth=px(1);cx.setLineDash([px(14),px(4),px(2),px(4)]);cx.beginPath();cx.moveTo(-14,0);cx.lineTo(1075,0);cx.stroke();cx.setLineDash([])};
+// thrust on the hardware, opposite to the jet
+const thrust=st=>{const k=st.Fb/Math.max(1,PERF.pk);if(k<0.08||stage!=='all')return;
+ const L=90*k,x0=736,y=-40;cx.strokeStyle=C.blue;cx.fillStyle=C.blue;cx.lineWidth=px(2);
+ cx.beginPath();cx.moveTo(x0,y);cx.lineTo(x0-L+7,y);cx.stroke();cx.beginPath();cx.moveTo(x0-L,y);cx.lineTo(x0-L+10,y-4.5);cx.lineTo(x0-L+10,y+4.5);cx.closePath();cx.fill()};
 
-// ---------- labels (screen space) ----------
-const pill=(wx,wy,text,dx,dy,col)=>{const ax=SX(wx),ay=SY(wy);cx.font='600 13px Jost,system-ui,sans-serif';const tw=cx.measureText(text).width+12;
- let lx=Math.max(6,Math.min(W-tw-6,ax+dx-tw/2)),ly=Math.max(6,Math.min(Hh-28,ay+dy-11));
- if(dx||dy){cx.strokeStyle='#b5ab9b80';cx.lineWidth=1;cx.beginPath();cx.moveTo(ax,ay);cx.lineTo(lx+tw/2,ly+11);cx.stroke();cx.fillStyle='#b5ab9b';cx.beginPath();cx.arc(ax,ay,2.5,0,6.3);cx.fill()}
- cx.fillStyle='#070608e6';rr(lx,ly,tw,22,3);cx.fill();cx.fillStyle=col||C.ink;cx.textBaseline='middle';cx.fillText(text,lx+6,ly+11.5)};
-const labels=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,small=W<640;
- const pe=pc*EXIT.Pr,ps=pc*0.528,us=Math.sqrt(ga*Rg*st.Tt/1.2),te=st.Tt*EXIT.Tr-273.15,on=st.md>0;
+// ---------- annotations (screen space) ----------
+// a boxed note with a leader to a point on the drawing: first line is the station name, the rest are live values
+const note=(wx,wy,lines,dx,dy,col)=>{const ax=SX(wx),ay=SY(wy);cx.font='500 11px '+MONO;let tw=0;for(const l of lines)tw=Math.max(tw,cx.measureText(l).width);
+ const bw=tw+14,bh=lines.length*14+8;let lx=clamp(ax+dx-bw/2,6,W-bw-6),ly=clamp(ay+dy-(dy<0?bh:0),6,HV-bh-4);
+ const ex=clamp(ax,lx,lx+bw),ey=dy<0?ly+bh:ly;
+ cx.strokeStyle='rgba(147,167,187,.7)';cx.lineWidth=1;cx.beginPath();cx.moveTo(ax,ay);cx.lineTo(ex,ey);cx.stroke();cx.fillStyle=C.ink;cx.fillRect(ax-1.5,ay-1.5,3,3);
+ cx.fillStyle='rgba(4,16,27,.9)';cx.fillRect(lx,ly,bw,bh);cx.strokeStyle=C.line;cx.strokeRect(lx+.5,ly+.5,bw-1,bh-1);
+ cx.textBaseline='middle';lines.forEach((l,i)=>{cx.fillStyle=i?C.ink:(col||C.mut);cx.fillText(l,lx+7,ly+11+i*14)})};
+const annotate=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,on=st.md>0,small=W<720;
+ const th=sample(648,st,{}),ex=sample(740,st,{}),vt=st.valve>=1?'open':st.valve>0?num(st.valve*100)+' %':'closed',gp=gap<0.15?'closed':num(gap/7*100)+' %';
  if(stage==='all'){
-  pill(145,-62,small?'1':'1 Tank · '+f0(bar)+' bar',0,-18);pill(384,-46,small?'2':'2 Regulator · '+f0(pc)+' bar out',0,-18);
-  pill(512,-76,small?'3':'3 Valve · '+(st.valve>=1?'open':st.valve>0?'opening':'closed'),0,-18);
-  pill(670,26,small?'4':'4 Nozzle',0,22);pill(880,-36,small?'5':'5 Jet · '+f0(st.ve)+' m/s',0,-18);
-  if(st.Fb>1&&!small)pill(694,-52,'Thrust '+f0(st.Fb)+' N',0,-14,C.air)}
+  if(small){note(145,-62,['TANK'],0,-12);note(384,-46,['REG'],0,-12);note(512,-76,['VALVE'],0,-10);note(648,26,['THROAT'],-14,12);note(740,26,['EXIT'],22,12);return}
+  note(145,-62,['TANK','p  '+num(bar,1)+' bar','T  '+num(tC)+' °C','m  '+num(st.m*1000)+' g'],0,-16);
+  note(384,-46,['REGULATOR','p  '+num(pc,1)+' bar','gap '+gp],-18,-16);
+  note(512,-76,['VALVE',vt],34,-14);
+  note(648,7,['THROAT','M  '+num(th.M,2),'p  '+num(th.p/1e5,1)+' bar','ṁ  '+num(st.md*1000)+' g/s'],-40,44);
+  note(740,12,['EXIT','M  '+num(ex.M,2),'p  '+num(ex.p/1e5,2)+' bar','T  '+num(ex.T-273.15)+' °C','u  '+num(ex.u)+' m/s'],90,40);
+  if(st.Fb>1)note(690,-40,['THRUST','F  '+num(st.Fb,1)+' N'],0,-16,C.blue)}
  else if(stage==='tank'){
-  pill(150,0,f0(bar)+' bar · '+f0(tC)+' °C · '+f0(st.m*1000)+' g of air',0,0,C.air);
-  pill(60,-58,'Carbon-wrapped bottle, 0.8 L',20,-22);pill(284,0,'Out to the regulator',-10,44)}
+  note(150,0,['TANK  0.8 L','p  '+num(bar,1)+' bar','T  '+num(tC)+' °C','m  '+num(st.m*1000)+' g','ρ  '+num(st.m/(P.tankL/1000))+' kg/m³'],0,-20);
+  if(!small)note(60,-58,['COMPOSITE WRAP'],30,-18);note(284,0,['TO REGULATOR','ṁ  '+num(st.md*1000)+' g/s'],-20,50)}
  else if(stage==='reg'){
-  pill(343,0,'Seat seal',-14,-52);if(!small)pill(336,20,'Tank side · '+f0(bar)+' bar',-10,40);
-  pill(380,-7,'Hollow piston',0,-58);pill(385,24,small?'Springs push it open':'Spring stack pushes it open',6,44);
-  pill(436,-22,small?f0(pc)+' bar pushes it shut':'Outlet side · '+f0(pc)+' bar pushes it shut',-10,-50);
-  pill(350+gap/2,0,gap<0.15?'Gap closed':'Gap '+f0(gap/7*100)+'% open',small?-30:0,74,C.air)}
+  note(343,-18,['SEAT','p in  '+num(bar,1)+' bar'],-30,-46);note(385,-9.5,['PISTON, HOLLOW'],6,-60);
+  note(385,26,['SPRING STACK'],10,46);note(436,-22,['OUTLET','p  '+num(pc,1)+' bar'],-6,-52);
+  note(350+gap/2,0,['GAP',gp],small?-34:-60,84,C.blue)}
  else if(stage==='valve'){
-  pill(512,0,st.valve>=1?'Hole lined up: open':st.valve>0?'Turning':'Hole sideways: closed',0,58,C.air);
-  pill(512,-62,'Servo, a quarter turn in 0.1 s',0,-34);pill(486,0,f0(pc)+' bar'+(on?'':' waiting'),-30,36);pill(512,-22,'Brass ball',50,-16)}
+  note(512,0,['BALL','bore '+vt],0,64,C.blue);note(512,-62,['SERVO','90° in '+num(P.valveS,2)+' s'],60,-28);
+  note(486,0,['INLET','p  '+num(pc,1)+' bar'],-40,44)}
  else if(stage==='nozzle'){
-  pill(620,-8,'Converging: speeds up',-6,-44);pill(648,0,'Throat · Mach 1 · '+f0(ps)+' bar'+(on?' · '+f0(us)+' m/s':''),0,48,C.air);
-  pill(700,-9,'Diverging: supersonic, still speeding up',0,-50);
-  pill(738,6,'Exit · Mach '+f1(EXIT.M)+' · '+f1(pe)+' bar · '+f0(te)+' °C',-40,74)}
+  note(620,-8,['CONVERGING'],-6,-46);note(648,0,['THROAT  Ø '+num(P.throatMm,2)+' mm','M  '+num(th.M,2),'p  '+num(th.p/1e5,1)+' bar','u  '+num(th.u)+' m/s'],-20,52,C.blue);
+  note(700,-9,['DIVERGING','ε  '+num(EPS,2)],0,-52);
+  if(SEP<=740)note(SEP,-HSEP,['SEPARATION','p = ambient'],-30,-34);
+  note(738,8,['EXIT  Ø '+num(P.throatMm*Math.sqrt(EPS),2)+' mm','M  '+num(ex.M,2),'p  '+num(ex.p/1e5,2)+' bar','T  '+num(ex.T-273.15)+' °C'],small?-10:60,52)}
  else if(stage==='jet'){
-  pill(800,0,'Shock diamonds',0,-56);pill(900,10,on?'Jet · '+f0(st.ve)+' m/s · '+f0(te)+' °C':'No flow',0,52);
-  if(st.Fb>1)pill(800,-52,'Thrust on the drone '+f0(st.Fb)+' N',0,-14,C.air)}
- if(stage==='flight')return;
- // temperature key
- const kx=10,ky=Hh-22,kw=Math.min(150,W*0.3);const g=cx.createLinearGradient(kx,0,kx+kw,0);TC.forEach((c,i)=>g.addColorStop(1-i/44,c));
- cx.fillStyle='#070608cc';cx.fillRect(kx-4,ky-16,kw+8,34);cx.fillStyle=g;cx.fillRect(kx,ky,kw,6);
- cx.fillStyle=C.mut;cx.font='12px Jost,system-ui,sans-serif';cx.textBaseline='alphabetic';cx.fillText('20 °C',kx,ky-4);const tt='-190 °C';cx.fillText(tt,kx+kw-cx.measureText(tt).width,ky-4)};
+  const pe=ex.p/1e5;note(900,10,['JET','u  '+num(ex.u)+' m/s','T  '+num(ex.T-273.15)+' °C','F  '+num(st.Fb,1)+' N',!on?'no flow':SEP<=740?'separated in the cone':pe>1.1?'under-expanded':'matched to ambient'],0,48);
+  note(740,-11.6,['EXIT','M  '+num(ex.M,2),'p  '+num(pe,2)+' bar'],30,-40)}};
+// colour scale, time and drawing note
+const legend=st=>{const F=FIELDS[field],bw=W<720?120:168,x0=W-bw-14,y0=12;cx.font='500 11px '+MONO;cx.textBaseline='alphabetic';
+ cx.fillStyle='rgba(4,16,27,.9)';cx.fillRect(x0-8,y0-6,bw+16,46);
+ cx.fillStyle=C.mut;cx.fillText(F.name.toUpperCase()+(F.unit?'  '+F.unit:''),x0,y0+7);
+ for(let i=0;i<NB;i++){cx.fillStyle=LUT[i];cx.fillRect(x0+bw*i/NB,y0+13,bw/NB+0.6,7)}
+ cx.strokeStyle=C.line;cx.lineWidth=1;cx.strokeRect(x0+.5,y0+13.5,bw-1,6);
+ cx.fillStyle=C.mut;cx.font='10px '+MONO;F.ticks.forEach((v,i)=>{const qx=x0+bw*F.tk(v);cx.fillRect(qx-.5,y0+20,1,3);if(bw<150&&i%2)return;const s=num(v),w=cx.measureText(s).width;cx.fillText(s,clamp(qx-w/2,x0,x0+bw-w),y0+33)});
+ cx.fillStyle='rgba(4,16,27,.9)';cx.fillRect(6,y0-6,118,40);cx.font='500 11px '+MONO;cx.fillStyle=C.ink;cx.fillText('t  '+num(Math.max(0,tD),2)+' s',14,y0+7);
+ cx.fillStyle=C.dim;cx.fillText(st.md>0?'FLOW':tD>=TEND?'TANK EMPTY':'VALVE CLOSED',14,y0+22)};
+// the field along the flow path, on the same x axis as the section above it
+const STN=[[282,'tank outlet'],[347,'seat'],[512,'valve'],[648,'throat'],[740,'exit']];
+const distribution=st=>{const F=FIELDS[field],y0=HV+24,y1=Hh-18,h=y1-y0;if(h<24)return;
+ cx.fillStyle=C.dark;cx.fillRect(0,HV,W,Hh-HV);cx.fillStyle=C.line;cx.fillRect(0,HV,W,1);
+ cx.font='10px '+MONO;cx.textBaseline='middle';cx.lineWidth=1;
+ const Y=t=>y1-h*clamp(t,0,1);
+ for(const v of F.ticks){const y=Math.round(Y(F.tk(v)))+.5;cx.strokeStyle='rgba(31,70,103,.55)';cx.beginPath();cx.moveTo(40,y);cx.lineTo(W,y);cx.stroke();cx.fillStyle=C.dim;const s=num(v);cx.fillText(s,36-cx.measureText(s).width,y)}
+ cx.textBaseline='alphabetic';
+ for(const[wx,name]of STN){const sx=Math.round(SX(wx))+.5;if(sx<44||sx>W-4)continue;cx.strokeStyle='rgba(147,167,187,.3)';cx.setLineDash([2,3]);cx.beginPath();cx.moveTo(sx,HV-4);cx.lineTo(sx,y1);cx.stroke();cx.setLineDash([]);
+  if(W>=720){cx.fillStyle=C.dim;const w=cx.measureText(name).width;cx.fillText(name,clamp(sx-w/2,44,W-w-4),Hh-5)}}
+ cx.strokeStyle=C.ink;cx.lineWidth=1.5;cx.lineJoin='round';cx.beginPath();let pen=false;
+ for(let sx=40;sx<=W;sx+=2){const wx=WX(sx);if(wx<8||wx>1060){pen=false;continue}sample(wx,st,so);if(wx>740&&so.j<=0){pen=false;continue}
+  const y=Y(F.t(so));pen?cx.lineTo(sx,y):cx.moveTo(sx,y);pen=true}
+ cx.stroke();
+ cx.fillStyle=C.mut;cx.font='500 10px '+MONO;cx.fillText((F.name+' along the flow path'+(F.unit?', '+F.unit:'')+(field==='p'?' (log scale)':'')).toUpperCase(),12,HV+15)};
+// speed readout over the film
+const hud=(st,v,a)=>{cx.globalAlpha=a;const big=W<640?34:Math.round(clamp(Hh*0.085,44,60)),sm=Math.max(11,Math.round(big*0.24)),y=20+big*0.78;cx.textBaseline='alphabetic';
+ cx.font=`500 ${big}px ${MONO}`;cx.fillStyle=C.ink;const t=num(v*3.6);cx.fillText(t,18,y);const w=cx.measureText(t).width;
+ cx.font=`500 ${sm+1}px ${MONO}`;cx.fillStyle=C.mut;cx.fillText('km/h',18+w+8,y);
+ const dv=(v-V0)*3.6;cx.font=`500 ${sm}px ${MONO}`;
+ cx.fillText(tD<=0||intro>=0?'CRUISE ON PROPS':'Δv  +'+num(Math.max(0,dv))+' km/h',18,y+sm*1.7);
+ if(st.Fb>1&&intro<0)cx.fillText('F   '+num(st.Fb,1)+' N',18,y+sm*3.1);
+ cx.fillStyle=C.dim;cx.fillText('SIMULATED VALUES',18,Hh-16);cx.globalAlpha=1};
 
-// ---------- small time charts ----------
-const charts=[[el('g1'),[['Pt',1e-5,C.air],['Pc',1e-5,C.ink]],0,320,[0,100,200,300]],[el('g2'),[['Fb',1,C.air]],0,60,[0,20,40,60]],[el('g3'),[['Tt',1,'#c9781e',-273.15]],-180,40,[-150,-100,-50,0]]];
-const drawCharts=()=>{for(const[c,series,y0,y1,ticks]of charts){const w=c.clientWidth,h=c.clientHeight;if(!w)continue;
+// ---------- time histories ----------
+const nice=v=>{const e=Math.pow(10,Math.floor(Math.log10(v))),m=v/e;return[1,1.5,2,2.5,3,4,5,6,8,10].find(c=>m<=c)*e};
+const charts=[[el('g1'),[['Pt',1e-5,C.ink],['Pc',1e-5,C.blue]],()=>[0,nice(P.tankBar*1.02)],4],[el('g2'),[['Fb',1,C.ink]],()=>[0,nice(PERF.pk*1.05)],4],[el('g3'),[['Tt',1,C.ink,-273.15]],()=>[-200,50],5]];
+const drawCharts=()=>{for(const[c,series,rng,nt]of charts){const w=c.clientWidth,h=c.clientHeight;if(!w)continue;
  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
- const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);g.font='12px Jost,system-ui,sans-serif';
- const L=34,B=18,T=6,R=8,X=t=>L+(w-L-R)*Math.max(0,t)/TEND,Y=v=>T+(h-T-B)*(1-(v-y0)/(y1-y0));
- g.strokeStyle='#231e29';g.fillStyle='#867e73';g.lineWidth=1;
- for(const v of ticks){g.beginPath();g.moveTo(L,Y(v));g.lineTo(w-R,Y(v));g.stroke();g.fillText(v,4,Y(v)+4)}
- for(let t=0;t<=TEND;t+=1)g.fillText(t+' s',X(t)-6,h-4);
- for(const[key,mul,col,off]of series){g.strokeStyle=col;g.lineWidth=2;g.beginPath();let st=false;
-  for(let i=0;i<H.length;i+=2){const p=H[i];if(p.t<0)continue;const y=Y(p[key]*mul+(off||0));st?g.lineTo(X(p.t),y):g.moveTo(X(p.t),y);st=true}g.stroke()}
- g.strokeStyle='#b5ab9bb0';g.lineWidth=1.5;g.beginPath();g.moveTo(X(tD),T);g.lineTo(X(tD),h-B);g.stroke()}};
+ const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);g.font='10px '+MONO;g.textBaseline='middle';
+ const[y0,y1]=rng(),L=38,B=18,T=8,R=10,X=t=>L+(w-L-R)*Math.max(0,t)/TEND,Y=v=>T+(h-T-B)*(1-(v-y0)/(y1-y0));
+ g.lineWidth=1;
+ for(let i=0;i<=nt;i++){const v=y0+(y1-y0)*i/nt,y=Math.round(Y(v))+.5;g.strokeStyle=i?'#143049':'#1f4667';g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();g.fillStyle='#5f7890';const s=num(v);g.fillText(s,L-6-g.measureText(s).width,y)}
+ g.textBaseline='alphabetic';const ts=TEND>6?2:1;for(let t=0;t<=TEND;t+=ts){const x=Math.round(X(t))+.5;g.fillStyle='#1f4667';g.fillRect(x-.5,h-B,1,4);g.fillStyle='#5f7890';g.fillText(t+' s',x-8,h-3)}
+ for(const[key,mul,col,off]of series){g.strokeStyle=col;g.lineWidth=1.5;g.lineJoin='round';g.beginPath();let pen=false;
+  for(let i=0;i<H.length;i+=2){const p=H[i];if(p.t<0)continue;const y=Y(p[key]*mul+(off||0));pen?g.lineTo(X(p.t),y):g.moveTo(X(p.t),y);pen=true}g.stroke()}
+ // cursor at the current time, with the value of each series
+ const xc=Math.round(X(tD))+.5,st=at(tD);g.strokeStyle='rgba(241,245,249,.55)';g.lineWidth=1;g.beginPath();g.moveTo(xc,T);g.lineTo(xc,h-B);g.stroke();
+ for(const[key,mul,col,off]of series){const y=Y(st[key]*mul+(off||0));g.fillStyle=C.dark;g.fillRect(xc-3.5,y-3.5,7,7);g.strokeStyle=col;g.strokeRect(xc-3,y-3,6,6)}}};
 
-// ---------- readouts under the animation ----------
-const text=(id,v)=>{const e=el(id);if(e.textContent!==v)e.textContent=v};
-const readouts=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,on=st.md>0;
- text('d1',f0(bar)+' bar');text('d2',f0(st.m*1000)+' g');text('d2b',f0(st.Tt-273.15)+' °C');text('d3',f0(pc)+' bar');
- text('d4',f0(st.md*1000)+' g/s');text('d5',f0(st.ve)+' m/s');text('d6',f1(st.Fb)+' N');text('d6b',f0(st.imp)+' N·s so far');
- [...el('bstg').children].forEach((d,i)=>d.classList.toggle('on',i>2&&on));
- text('c-tt',f0(st.Tt-273.15)+' °C');text('c-gap',gap<0.15?'closed':f0(gap/7*100)+'% open');
- text('c-md',f0((on?st.md:MD0)*1000)+' g/s');text('c-p0',f0(pc));text('c-pe',f1(pc*EXIT.Pr));text('c-te',f0(st.Tt*EXIT.Tr-273.15)+' °C');
- text('c-f',(st.md).toFixed(3)+' kg/s × '+f0(st.ve)+' m/s = '+f0(st.Fb)+' N');
- const vf=vAt(tD),dvf=(vf-V0)*3.6;text('c-v',f0(vf*3.6)+' km/h');text('c-dv',(dvf>=0?'+':'')+f0(dvf)+' km/h')};
+// ---------- tables beside the view ----------
+const text=(id,v)=>{const e=el(id);if(e&&e.textContent!==v)e.textContent=v};
+const perf=()=>{text('k-pk',num(PERF.pk,1));text('k-treg',num(PERF.treg,2));text('k-tb',num(PERF.tb,2));text('k-imp',num(PERF.imp,1));
+ text('k-isp',num(PERF.imp/(PERF.m0*9.81),1));text('k-m0',num(PERF.m0*1000));text('k-v0',num(V0*3.6));text('k-vp',num(PERF.vp*3.6));text('k-dv','+'+num((PERF.vp-V0)*3.6));
+ text('c-eps',num(EPS,2));text('c-imp',num(PERF.imp)+' N·s');text('c-v0',num(V0*3.6)+' km/h');text('c-n',num(P.n,2));text('c-vs',num(P.valveS,2)+' s');text('c-reg',num(P.regBar)+' bar')};
+const readouts=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,on=st.md>0,ex=sample(740,st,{});
+ text('d0',num(Math.max(0,tD),2));text('d1',num(bar,1));text('d2',num(st.m*1000));text('d2b',num(st.Tt-273.15));text('d3',num(pc,1));
+ text('d4',num(st.md*1000,1));text('d5',num(st.ve));text('d6',num(st.Fb,1));text('d6b',num(st.imp,1));
+ text('c-tt',num(st.Tt-273.15)+' °C');text('c-gap',gap<0.15?'closed':num(gap/7*100)+' % open');
+ text('c-md',num((on?st.md:MD0)*1000)+' g/s');text('c-p0',num(pc));text('c-pe',num(ex.p/1e5,2));text('c-me',num(ex.M,2));text('c-te',num(ex.T-273.15)+' °C');
+ text('c-f',num(st.md,3)+' kg/s × '+num(st.ve)+' m/s = '+num(st.Fb,1)+' N');
+ const vf=vAt(tD),dvf=(vf-V0)*3.6;text('c-v',num(vf*3.6)+' km/h');text('c-dv','+'+num(Math.max(0,dvf))+' km/h')};
 
 // ---------- one frame ----------
 let last=performance.now(),frame=0;
 const loop=now=>{requestAnimationFrame(loop);
  const wdt=Math.min(0.05,(now-last)/1000);last=now;
  if(window.DART_TAB!=='booster')return;size();if(!W)return;
- // the cutaway runs in slow motion so the air can be followed; the flight runs in real time
+ // the section runs in slow motion so the flow can be followed; the flight runs in real time
  speed=intro>=0?(intro<TCUT?0.2:0):stage==='flight'?1:0.2;
  if(playing){const lv=clipLive();
   if(intro>=0){intro+=wdt;if(lv){const e=clip.currentTime-intro;if(Math.abs(e)<0.25)intro+=e*Math.min(1,wdt*6)}
-   if(intro<TCUT)tD=Math.min(TEND,tD+wdt*speed);else if(tD!==-DT){tD=-DT;fill()}
+   if(intro<TCUT)tD=Math.min(TEND,tD+wdt*speed);else if(tD!==-DT){tD=-DT;gap=0;fill()}
    if(intro>=TIGN){tD=intro-TIGN;intro=-1}}
   else{tD+=wdt*speed;if(lv&&TIGN+tD<clip.duration-0.1){const e=clip.currentTime-TIGN-tD;if(Math.abs(e)<0.25)tD=Math.max(0,tD+e*Math.min(1,wdt*6))}
-   if(lead&&stage!=='flight'&&tD>=TLEAD){lead=false;setStage('flight');if(clipOK)intro=0}
+   if(lead&&clipOK&&stage!=='flight'&&tD>=TLEAD){lead=false;setStage('flight');intro=0}
    if(tD>=TEND){tD=TEND;playing=false;lead=false;setBtn()}}}
- const st=at(tD),dts=playing?wdt*speed:0;
- // regulator opening and flow factor
- const gT=st.md>0?7*st.valve*Math.min(1,40e5/st.Pt):0;gap+=(gT-gap)*Math.min(1,wdt*10);
- flow+=((st.md>0?st.valve:0)-flow)*Math.min(1,wdt*12);
- // tank: keep the dot count in step with the air mass
- const target=Math.round(N0*st.m/Ph.mair0);let spawn=0;
+ const st=at(tD),dts=playing?wdt*speed:0;setSep(st);
+ // regulator opening: closed against the seat until there is flow, then wider as tank pressure falls toward the set pressure
+ const gT=st.md>0?7*st.valve*Math.min(1,P.regBar*1e5/st.Pt):0;gap+=(gT-gap)*Math.min(1,wdt*10);
+ // tank points: keep their number in step with the air mass, with a slow drift toward the outlet while air is leaving
+ const target=Math.round(N0*st.m/PERF.m0);
  if(nT>target){let need=nT-target;
-  for(let i=nT-1;i>=0&&need>0;i--){const dx=tx[i]-282,dy=ty[i];if(dx*dx+dy*dy<200){nT--;tx[i]=tx[nT];ty[i]=ty[nT];tvx[i]=tvx[nT];tvy[i]=tvy[nT];need--;spawn++}}
-  while(need>0&&nT>0){const i=(Math.random()*nT)|0;nT--;tx[i]=tx[nT];ty[i]=ty[nT];tvx[i]=tvx[nT];tvy[i]=tvy[nT];need--;spawn++}}
+  for(let i=nT-1;i>=0&&need>0;i--){const dx=tx[i]-282,dy=ty[i];if(dx*dx+dy*dy<260){nT--;tx[i]=tx[nT];ty[i]=ty[nT];tvx[i]=tvx[nT];tvy[i]=tvy[nT];need--}}
+  while(need>0&&nT>0){const i=(Math.random()*nT)|0;nT--;tx[i]=tx[nT];ty[i]=ty[nT];tvx[i]=tvx[nT];tvy[i]=tvy[nT];need--}}
  else while(nT<target)addTank();
- for(let i=Math.min(spawn,40);i>0;i--)addFlow(282+Math.random()*3,Math.random()*2-1);
- // tank dots: thermal jiggle plus a drift toward the outlet while air is leaving
- const nu=Math.max(nT,1)/ATANK,F=N0*st.md/Ph.mair0,vth=(reduce?4:22)*Math.sqrt(st.Tt/293)*wdt;
+ const nu=Math.max(nT,1)/ATANK,Fq=N0*st.md/PERF.m0,vth=(reduce?1:5)*Math.sqrt(st.Tt/293)*wdt;
  for(let i=0;i<nT;i++){let x=tx[i]+tvx[i]*vth,y=ty[i]+tvy[i]*vth;
-  if(dts>0&&F>0){const dx=282-x,dy=-y,r=Math.max(12,Math.hypot(dx,dy)),v=0.35*Math.min(600,F/(nu*Math.PI*r))*dts/r;x+=dx*v;y+=dy*v}
+  if(dts>0&&Fq>0){const dx=282-x,dy=-y,r=Math.max(12,Math.hypot(dx,dy)),v=0.35*Math.min(600,Fq/(nu*Math.PI*r))*dts/r;x+=dx*v;y+=dy*v}
   if(!inTank(x,y)){const a=Math.random()*6.283;tvx[i]=Math.cos(a);tvy[i]=Math.sin(a);x=tx[i];y=ty[i]}
   tx[i]=x;ty[i]=y}
- // flow dots
- const base=ULP*Math.sqrt(st.Tt/293)*flow,relE=EXIT.vr/VR0,closed=st.valve<0.5;
- for(let i=nF-1;i>=0;i--){let x=fx[i],u;
-  if(x<351)u=F>0?Math.min(3000,F/(nu*2*(hAt(x)-hinAt(x)))):0;
-  else if(x<600)u=base*10/hAt(x);
-  else if(x<=740)u=base*nz(x).vr/VR0;
-  else u=Math.max(400,base*relE*(1-0.4*Math.min(1,(x-740)/260)));
-  x+=u*dts;if(closed&&fx[i]<=486&&x>486)x=486-Math.random();
-  if(!reduce)fe[i]=Math.max(-1,Math.min(1,fe[i]+(Math.random()-.5)*0.5*wdt*8));
-  if(x>1060){nF--;fx[i]=fx[nF];fe[i]=fe[nF]}else fx[i]=x}
+ // passage tracers: carried at the local velocity, fed at the tank outlet in proportion to the mass flow
+ if(dts>0){const closed=st.valve<0.5;
+  for(let i=nF-1;i>=0;i--){let x=fx[i];x+=sample(x,st,so).u*KU*dts;if(closed&&fx[i]<=486&&x>486)x=486-Math.random();
+   if(x>1060||(x>740&&so.j<=0)){nF--;fx[i]=fx[nF];fe[i]=fe[nF]}else fx[i]=x}
+  spawnAcc+=RATE*(st.md/Math.max(1e-6,MD0))*dts;while(spawnAcc>=1){spawnAcc--;addFlow(282+Math.random()*2)}}
 
- // camera
- // the camera eases in log scale; it moves slower on the way out of the drone and back in
+ // camera: eases in log scale, slower on the way into and out of the film
  const inF=stage==='flight';fly+=((inF?1:0)-fly)*(reduce?1:Math.min(1,wdt*2.6));if(fly<0.002&&!inF)fly=0;
- const V=inF&&clipOK?VFILM:VIEWS[stage],ts=Math.min(W/V[2],Hh/V[3]),kc=reduce?1:Math.min(1,wdt*(inF||fly>0.05?2.6:5));
+ const fa=fly*fly*(3-2*fly),flm=fa>0&&clipOK;
+ PH=Math.round(clamp(Hh*0.3,72,150));HV=Hh-PH*(1-fa);
+ const V=inF?VFILM:VIEWS[stage],ts=Math.min(W/V[2],HV/V[3]),kc=reduce?1:Math.min(1,wdt*(inF||fly>0.05?2.6:5));
  cam.x+=(V[0]-cam.x)*kc;cam.y+=(V[1]-cam.y)*kc;cam.s*=Math.pow(ts/cam.s,kc);
- const vF=vAt(tD),sdt=wdt*speed*(reduce?0.15:1),fa=fly*fly*(3-2*fly);
- if(fly>0){goff+=vF*sdt;spin+=wdt*(reduce?3:34)}
  // draw
- cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#0a0d13';cx.fillRect(0,0,W,Hh);
- const flm=fa>0&&clipOK;syncClip(flm,fa);
- if(fa>0&&!flm){cx.globalAlpha=fa;plain(vF,sdt);cx.globalAlpha=1}
- cx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(W/2-cam.x*cam.s),dpr*(Hh/2-cam.y*cam.s));
- hardware(st);
- cx.setTransform(dpr,0,0,dpr,0,0);
- const ps=Math.max(1.3,Math.min(4,0.9+0.55*cam.s)),hp=ps/2;
- cx.fillStyle=tcol(st.Tt);
- for(let i=0;i<nT;i++){const sx=SX(tx[i]);if(sx<-4||sx>W+4)continue;cx.fillRect(sx-hp,SY(ty[i])-hp,ps,ps)}
- let lastC='';const Te=st.Tt*EXIT.Tr,fdt=dts;
- for(let i=0;i<nF;i++){const x=fx[i],sx=SX(x);if(sx<-90||sx>W+90)continue;
-  if(x>486&&x<538&&st.valve<0.6)continue;
-  const h=hAt(x),hi=hinAt(x),e=fe[i],y=(e<0?-1:1)*(hi+Math.abs(e)*(h-hi));
-  let T=st.Tt,u=0,al=1;
-  if(x>=600&&x<=740){const n=nz(x);T=st.Tt*n.Tr;u=base*n.vr/VR0}else if(x>740){T=Te;u=base*relE;al=Math.max(0,1-(x-740)/300)}else if(x>=351)u=base*10/h;
-  const c=tcol(T);if(c!==lastC){cx.fillStyle=c;lastC=c}
-  if(al<1)cx.globalAlpha=al;
-  const len=Math.min(70,u*fdt*cam.s);
-  if(len>ps*1.5)cx.fillRect(sx-len,SY(y)-hp,len,ps);else cx.fillRect(sx-hp,SY(y)-hp,ps,ps);
-  if(al<1)cx.globalAlpha=1}
- if(flm)film(fa);
- else if(fa>0){cx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(W/2-cam.x*cam.s),dpr*(Hh/2-cam.y*cam.s));exterior(st,0.9*fa);cx.setTransform(dpr,0,0,dpr,0,0)}
- labels(st);
- // the readout waits until the film shows the drone
- const ha=flm?Math.max(0,Math.min(1,(filmT()-TSEEN)/0.8)):1;
- if(inF&&fly>0.5&&ha>0)hud(st,vF,(fly-0.5)*2*ha,flm);
+ toScreen();cx.fillStyle=C.bg;cx.fillRect(0,0,W,Hh);syncClip(flm,fa);
+ if(fa<1){toWorld();bodies();const bt=contours(st);moving(st,bt);tracers(st,dts);centreline();thrust(st);toScreen();
+  if(!inF){annotate(st);distribution(st);legend(st)}}
+ if(flm){film(fa);const ha=clamp((filmT()-TSEEN)/0.8,0,1);if(inF&&fly>0.5&&ha>0)hud(st,vAt(tD),(fly-0.5)*2*ha)}
  if(frame++%3===0){readouts(st);drawCharts()}
 };
-setStage('all');fill();setBtn();
+build();setStage('all');fill();setBtn();showParams();perf();
 window.addEventListener('dart-tab',()=>{size();last=performance.now();loadClip();if(window.DART_TAB!=='booster'&&clipOK)clip.pause()});loadClip();
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&clipOK)clip.pause()});
+if(document.fonts&&document.fonts.load)document.fonts.load('500 11px "IBM Plex Mono"').catch(()=>{});
 requestAnimationFrame(loop);
 }

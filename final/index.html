@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Final</title>
 <link rel="icon" type="image/svg+xml" href="cronus-favicon.svg">
-<meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Flight page: a 3D model of the airframe in 30 separate components that explodes into labelled parts when zoomed in, distances between the airframes drawn in the 3D view, a flight simulation against a props-only and a solid-motor airframe with wind, temperature, elevation and battery wear, force vectors, streamlines, surface pressure and a flow section from an analytical potential-flow model. Propulsion page: an orbitable 3D cutaway of tank, regulator, ball valve, nozzle and jet with labelled parts, coloured from a quasi-one-dimensional gas model, with design values. Firmware page: the boost script dart_boost.lua running in the loop with the simulation. Race page: one flying lap of a 1.4 km gate course for all three airframes with a 3D replay, lap times, speed along the lap and a sweep of lap time against the boost point. Model page: methods, equations, limits and parameters. All values are simulated.">
+<meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Flight page: a 3D model of the airframe in 30 separate components that explodes into labelled parts when zoomed in, distances between the airframes drawn in the 3D view, a "View in AR" export of the full-size model as USDZ and glTF for the phone's own AR viewer, a flight simulation against a props-only and a solid-motor airframe with wind, temperature, elevation and battery wear, force vectors, streamlines, surface pressure and a flow section from an analytical potential-flow model. Propulsion page: an orbitable 3D cutaway of tank, regulator, ball valve, nozzle and jet with labelled parts, coloured from a quasi-one-dimensional gas model, with design values. Firmware page: the boost script dart_boost.lua running in the loop with the simulation. Race page: one flying lap of a 1.4 km gate course for all three airframes with a 3D replay, lap times, speed along the lap and a sweep of lap time against the boost point. Model page: methods, equations, limits and parameters. All values are simulated.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -99,6 +99,14 @@ h4{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercas
 #seco label{display:flex;flex-wrap:wrap;justify-content:space-between}#seco output{color:var(--ink)}
 #hk,#rhk{left:var(--pad);bottom:16px;pointer-events:none;font-size:10.5px;letter-spacing:.06em;color:var(--dim);white-space:nowrap}
 #lg{display:flex;align-items:center;gap:6px;margin:9px 6px 2px;font-size:11px;color:var(--dim);white-space:nowrap}#lg[hidden]{display:none}#lg i{display:block;flex:1;min-width:40px;height:4px;border-radius:2px}#lg b{font-weight:500;color:var(--ink)}
+.cams{display:flex;align-items:center;gap:6px}
+.arb{height:34px;padding:0 13px;border:0;border-radius:10px;background:var(--pane);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);box-shadow:inset 0 0 0 1px var(--hair);color:var(--mut);font:inherit;font-size:12.5px;font-weight:500;white-space:nowrap;cursor:pointer;transition:color .2s var(--e),background .2s var(--e)}
+.arb:hover,.arb[aria-expanded=true]{color:#fff;background:rgba(18,44,72,.78)}.arb[hidden]{display:none}
+#arp{top:62px;left:calc((100% - var(--pw))/2);transform:translateX(-50%);width:min(390px,calc(100% - 20px));padding:15px 16px 12px;z-index:4}#arp[hidden]{display:none}
+#arp h3{font-size:14px;font-weight:600;color:var(--ink);margin:0 0 6px}
+#arp p{margin:0 0 10px;color:var(--mut);font-size:12.5px;line-height:1.5}
+.arr{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;padding:6px 0;box-shadow:inset 0 1px 0 var(--hair);font-size:12.5px;color:var(--dim)}.arr b{font-weight:500;color:var(--ink)}
+.arf{display:flex;align-items:center;gap:6px;margin-top:8px;padding-top:10px;box-shadow:inset 0 1px 0 var(--hair)}.arf span{flex:1;min-width:0;color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
 #pick{bottom:76px;left:calc((100% - var(--pw))/2);transform:translateX(-50%);padding:9px 14px;font-size:12.5px;color:var(--mut);white-space:nowrap;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}#pick[hidden]{display:none}#pick b{color:#fff;font-weight:600;margin-right:8px}
 #nogl,#rnogl{position:absolute;left:var(--pad);right:var(--pad);top:46%;color:var(--mut);max-width:60ch}
 .panel{display:flex;flex-direction:column;padding:8px 0 0;overflow:hidden}
@@ -123,7 +131,7 @@ h4{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercas
 @media(max-width:620px){
  .brand span,.simtag{display:none}.top{gap:6px}.nav button{padding:0 9px}
  #hl,#rhl{top:58px;font-size:11.5px}#spd,#rspd{font-size:40px;margin-bottom:4px}
- .cams{left:50%;top:10px;max-width:calc(100% - 12px)}.cams .sg button{padding:0 9px}
+ .cams{left:50%;top:10px;max-width:calc(100% - 12px)}.cams .sg button{padding:0 9px}.cams{gap:4px}.arb{padding:0 9px}#arp{left:50%;top:56px}
  .dock{bottom:10px;gap:5px;padding:5px}.dock .btn{padding:0 10px;font-size:12.5px}.dock .cap1{display:none}.dock .sg button{padding:0 7px}
  #fl button{font-size:10px;max-width:36vw;overflow:hidden;text-overflow:ellipsis}
  #hk,#rhk{left:10px;bottom:60px;gap:10px}#hk>span:first-child,#rhk>span:last-child{display:none}#pick{bottom:62px}
@@ -237,7 +245,14 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="hr"><span>Time<b id="tim">0.0 s</b></span><span>Load<b id="gl">1.0 g</b></span></div>
 <div class="hr" id="airl" hidden><span>Airspeed<b id="asp">0 km/h</b></span><span><b id="wnd"></b></span></div>
 <div id="phase" class="st">On stand</div><div id="fwmsg" class="fwm" hidden></div></div>
-<div class="ov cams" role="group" aria-label="Camera"><div class="sg"><button data-cam="free" aria-pressed="true">Inspect</button><button data-cam="race">Formation</button><button data-cam="chase">Chase</button><button data-cam="side">Side</button></div></div>
+<div class="ov cams" role="group" aria-label="Camera"><div class="sg"><button data-cam="free" aria-pressed="true">Inspect</button><button data-cam="race">Formation</button><button data-cam="chase">Chase</button><button data-cam="side">Side</button></div><button id="arb" class="arb" aria-expanded="false" aria-controls="arp" hidden>View in AR</button></div>
+<div class="ov glass" id="arp" role="dialog" aria-labelledby="art" hidden>
+<h3 id="art">View in your room</h3>
+<p>This page cannot open the camera, so the model opens in your phone’s own AR viewer, at full size: 630&nbsp;mm tall, standing on its tail legs.</p>
+<div class="arr"><span>iPhone, iPad</span><b>Open the zip in Files, then tap cronus.usdz</b></div>
+<div class="arr"><span>Android</span><b>Open cronus.glb in an AR viewer app</b></div>
+<div class="arf"><span id="arm" aria-live="polite"></span><button id="arx" class="btn txt">Close</button><button id="ars" class="btn pri" disabled>Save model</button></div>
+</div>
 <div class="ov glass" id="pick" hidden></div>
 <div class="ov dock">
 <button id="go" class="btn pri">Launch</button><button id="fire" class="btn acc">Fire boost</button><button id="rs" class="btn txt">Reset</button>
@@ -551,6 +566,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <tr><td>Jet cone, rotor blur, air streaks</td><td>Illustrative</td><td>Drawn to follow thrust, rotor state and airspeed</td></tr>
 <tr><td>Boost firmware</td><td>Flight code</td><td>dart_boost.lua from the repository, unmodified, in a Lua 5.3 VM on simulated time; the autopilot is this page’s own, not ArduPilot</td></tr>
 <tr><td>Propulsion cutaway geometry</td><td>Illustrative</td><td>Bodies drawn compressed; bores and nozzle area ratio to scale</td></tr>
+<tr><td>AR model</td><td>Illustrative</td><td>The page’s own model at full size, written as USDZ and glTF in the browser for the phone’s own AR viewer</td></tr>
 <tr><td>Turbulence, separation, wakes</td><td class="est">Not simulated</td><td>Needs a viscous solver, see Limits</td></tr>
 </tbody></table></div>
 
@@ -595,5 +611,6 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <script src="final.js"></script>
 <script src="booster.js"></script>
 <script src="course.js"></script>
+<script src="ar.js"></script>
 </body>
 </html>

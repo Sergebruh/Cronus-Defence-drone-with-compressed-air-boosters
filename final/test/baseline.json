@@ -1,0 +1,54 @@
+{
+ "recorded": "2026-12-16T19:48:14.676Z",
+ "note": "model as of the dual-booster release; regression reference, not a validated result",
+ "cases": {
+  "cruise_props": {
+   "peak_kmh": 266.384778,
+   "x_m": 1139.509406,
+   "y_m": 25.000001,
+   "soc": 0.497824
+  },
+  "boost_both": {
+   "peak_kmh": 377.695277,
+   "x_m": 1245.704964,
+   "y_m": 25.000004,
+   "soc": 0.566261,
+   "mair_g": 4.881026
+  },
+  "boost_left_hold": {
+   "peak_kmh": 314.631491,
+   "x_m": 1144.306575,
+   "z_m": 215.467244,
+   "psi_max_deg": 34.516461,
+   "psi_end_deg": 2.999497
+  },
+  "boost_right_hold": {
+   "peak_kmh": 314.631491,
+   "x_m": 1144.306575,
+   "z_m": -215.467244,
+   "psi_max_deg": -34.516461,
+   "psi_end_deg": -2.999497
+  },
+  "boost_left_free": {
+   "x_m": 638.913929,
+   "z_m": 222.367649,
+   "psi_end_deg": 89.641038
+  },
+  "rival_solid": {
+   "peak_kmh": 345.088277,
+   "x_m": 1205.645827
+  },
+  "booster_one": {
+   "charge_g": 136.536389,
+   "impulse_Ns": 67.356132,
+   "peak_N": 26.386903,
+   "burn_s": 3.547
+  },
+  "race": {
+   "air_lap_s": 24.057596,
+   "solid_lap_s": 25.258837,
+   "none_lap_s": 26.613078,
+   "v0_kmh": 186.166504
+  }
+ }
+}

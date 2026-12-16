@@ -147,7 +147,7 @@ const params=()=>{const m0=Ph.mair0,De='Design',B='Build plan',E='Estimate',C='D
 window.addEventListener('dart-params',()=>{reset();params();fillAll();onParams()});
 
 // ---------- live readouts ----------
-const phase=()=>{if(S.dead)return'Battery empty';if(!S.launched)return S.fired?'Valve opening':'On stand';
+const phase=()=>{if(S.fault)return'Stopped: '+S.fault;if(S.dead)return'Battery empty';if(!S.launched)return S.fired?'Valve opening':'On stand';
  if(S.Fb>1){const l=S.B[0].Fb>0.5,r=S.B[1].Fb>0.5;return l&&r?'Combined boost':l?'Left boost':'Right boost'}if(S.lim<0.98)return'Power limited';
  if(S.th<0.3&&S.tl<6)return'Climb';if(S.th<1.45)return'Transition';
  return S.fired&&S.mair<0.01?'Tank empty · cruise':'Cruise on props'};

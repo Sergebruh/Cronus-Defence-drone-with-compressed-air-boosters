@@ -191,7 +191,8 @@ function step(s,dt,env){
   const ax=(Ft*s2*cp+fax+Fe*ex)/m, ay=(Ft*c2*cp-W+fay+Fe*ey)/m, az=(Ft*sp+Fe*ez)/m;
   s.r+=s.rd*dt;s.psi+=s.r*dt;
   s.vx+=ax*dt; s.vy+=ay*dt; s.vz+=az*dt; s.x+=s.vx*dt; s.y+=s.vy*dt; s.z+=s.vz*dt; s.az=az; s.ay=ay;
-  if(s.y<P.y0){s.y=P.y0;if(s.vy<0)s.vy=0}
+  // ground contact: the airframe cannot go below its stand height; counted so a run that touches down says so
+  if(s.y<P.y0){s.y=P.y0;if(s.vy<0)s.vy=0;s.contacts=(s.contacts||0)+1}
   s.ax=ax; s.a=Math.hypot(ax,ay+g)/g; s.Tp=Tc2;s.Nfc=Nfc; s.L=L; s.D=D; s.t+=dt;
   // battery drain: momentum-theory prop power over a fixed efficiency
   const vi=-Vinf/2+Math.sqrt(Vinf*Vinf/4+Tc2/(2*rho*P.Aprop));
@@ -200,6 +201,11 @@ function step(s,dt,env){
   s.I+=(s.Pel/s.Vb-s.I)*Math.min(1,dt/0.03);
   s.soc=Math.max(0,s.soc-s.I*dt/3600/s.cap);
   if(s.soc<=0.02)s.dead=true;
+  // invalid-state guard: a non-finite or unphysical state stops the run and names the cause instead of drawing nonsense
+  const bad=![s.x,s.y,s.z,s.vx,s.vy,s.vz,s.psi,s.r,s.th,s.soc].every(Number.isFinite)?'non-finite state':
+    s.kind==='air'&&s.B.some(b=>!(b.mair>=0)||!(b.Pt>=0))?'negative air mass or pressure':
+    Math.hypot(s.vx,s.vy,s.vz)>P.aS?'speed above the speed of sound, outside the model':null;
+  if(bad){s.fault=bad;s.dead=true}
 }
 const api={P,BASE,ENV0,set,init:o=>init(o),step,air,airB,clone,windAt,ocvCell};
 Object.defineProperty(api,'mair0',{get:()=>mair0,enumerable:true});Object.defineProperty(api,'mair1',{get:()=>mair1,enumerable:true});

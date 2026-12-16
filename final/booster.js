@@ -103,9 +103,17 @@ const fill=()=>{nT=0;nF=0;spawnAcc=0;for(let i=0;i<N0;i++)addTank();
  const full=H.find(h=>h.valve>=1&&h.md>0)||H[0];let a=0;setSep(full);
  for(let x=282;x<486;x++){a+=RATE/Math.max(60,sample(x,full,so).u*KU);while(a>=1){a--;addFlow(x+Math.random())}}};
 
-// ---------- playback state ----------
-// the blow-down plays at a fifth of real time so the flow can be followed
-let tD=T0,playing=false,stage='all',gap=0;const speed=0.2,PI=Math.PI;
+// ---------- live state ----------
+// The valve is worked by hand: LS is stepped with DartPhys.air in 1 ms steps at a fifth of real time, so the ball turns at the
+// servo rate, and the flow, the tank and the jet follow it. tL counts the time the valve has been off its seat. LH records the
+// live run for the charts; H, the uninterrupted blow-down, stays as the reference.
+let stage='all',gap=0,tL=0,LH=[],LS=null,flowing=false;const speed=0.2,PI=Math.PI;
+const snap=()=>({t:tL,Pt:LS.Pt,Tt:LS.Tt,Pc:LS.Pc,md:LS.md,ve:LS.ve,Fb:LS.Fb,m:LS.mair,valve:LS.valve,imp:LS.imp});
+const resetLS=()=>{LS={mair:Ph.mair0,valve:0,fired:false,imp:0};Ph.air(LS,0);tL=0;LH=[snap()]};
+// advance the live state by sdt of simulated time; returns true while anything is changing
+const stepLS=sdt=>{const moving=LS.fired?LS.valve<1:LS.valve>0;if(!moving&&!(LS.valve>0&&LS.md>0))return false;
+ const n=Math.max(1,Math.ceil(sdt/0.001)),h=sdt/n;
+ for(let i=0;i<n;i++){Ph.air(LS,h);tL+=h;if(tL-LH[LH.length-1].t>=0.005)LH.push(snap())}return true};
 const AMB={p:PA,T:293,M:0,u:0};
 const LUTA=LUT.map(s=>s.match(/\d+/g).map(v=>v/255));
 
@@ -117,7 +125,7 @@ const b3=el('b3');let R=null;
 if(window.THREE&&THREE.OrbitControls){try{R=new THREE.WebGLRenderer({canvas:b3,antialias:true,alpha:true,powerPreference:'high-performance'})}catch(e){R=null}}
 if(!R){el('bnogl').hidden=false;b3.style.display='none'}
 let cam=null,ctl=null,fly=null,userMoved=false,hoverSt=null;
-let upd3=()=>{},goTo=()=>{},proj=()=>null,occluded=()=>false,hover=()=>{},render3=()=>{};
+let openK=0,covAt=()=>null,upd3=()=>{},goTo=()=>{},proj=()=>null,occluded=()=>false,hover=()=>{},render3=()=>{};
 if(R){
 const T=THREE,P0=PI/2,P1=2*PI,LC=h=>new T.Color(h).convertSRGBToLinear();
 R.setClearColor(0,0);R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.08;
@@ -161,19 +169,22 @@ const HL=LC(0x0f3a66);
 const pick=[],occ=[];
 const reg=(m,st,o)=>{m.userData.st=st;pick.push(m);if(o!==false)occ.push(m);m.castShadow=m.receiveShadow=true;return m};
 const arc=(c,r,a0,a1,n)=>{const o=[];for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;o.push([c+r*Math.cos(a),r*Math.sin(a)])}return o};
-// a closed profile [[x, r], ...] turned about the x axis over the remaining three quarters, with both cut faces closed and outlined
-const revolve=(prof,surf,cap,o)=>{o=o||{};const n=prof.length,seg=o.seg||48,ut=o.ut||14,ur=o.ur||60,hd=o.hd||1;
+// a closed profile [[x, r], ...] turned about the x axis over the remaining three quarters (or over f0..f1), with both cut faces
+// closed and outlined
+const revolve=(prof,surf,cap,o)=>{o=o||{};const n=prof.length,F0=o.f0!==undefined?o.f0:P0,F1=o.f1!==undefined?o.f1:P1,
+ seg=Math.max(6,Math.round((o.seg||48)*(F1-F0)/(P1-P0))),ut=o.ut||14,ur=o.ur||60,hd=o.hd||1;
  let A=0;for(let i=0;i<n;i++){const a=prof[i],b=prof[(i+1)%n];A+=a[0]*b[1]-b[0]*a[1]}const sg=A>0?1:-1;
  const EN=prof.map((a,i)=>{const b=prof[(i+1)%n],dx=b[0]-a[0],dr=b[1]-a[1],l=Math.hypot(dx,dr)||1;return[sg*dr/l,-sg*dx/l]});
  const sm=(e,f)=>{if(e[0]*f[0]+e[1]*f[1]<0.8)return e;const x=e[0]+f[0],y=e[1]+f[1],l=Math.hypot(x,y);return[x/l,y/l]};
  const pos=[],nor=[],uv=[],idx=[];
  for(let i=0;i<n;i++){const a=prof[i],b=prof[(i+1)%n];if(a[1]<1e-6&&b[1]<1e-6)continue;
   const e=EN[i],na=sm(e,EN[(i+n-1)%n]),nb=sm(e,EN[(i+1)%n]),q0=pos.length/3;
-  for(let j=0;j<=seg;j++){const f=P0+(P1-P0)*j/seg,c=Math.cos(f),s=Math.sin(f);
+  for(let j=0;j<=seg;j++){const f=F0+(F1-F0)*j/seg,c=Math.cos(f),s=Math.sin(f);
    pos.push(a[0],a[1]*c,a[1]*s,b[0],b[1]*c,b[1]*s);nor.push(na[0],na[1]*c,na[1]*s,nb[0],nb[1]*c,nb[1]*s);uv.push(f*ur/ut,a[0]/ut,f*ur/ut,b[0]/ut)}
   for(let j=0;j<seg;j++){const q=q0+j*2;sg>0?idx.push(q,q+1,q+2,q+1,q+3,q+2):idx.push(q,q+2,q+1,q+1,q+2,q+3)}}
  const ns=idx.length,tri=T.ShapeUtils.triangulateShape(prof.map(p=>new T.Vector2(p[0],p[1])),[]),ep=[];
- for(const[f,nn,want]of[[P1,[0,0,1],1],[P0,[0,1,0],-1]]){const c=Math.abs(Math.cos(f))<1e-9?0:Math.cos(f),s=Math.abs(Math.sin(f))<1e-9?0:Math.sin(f),q0=pos.length/3;
+ const z9=v=>Math.abs(v)<1e-9?0:v;
+ for(const[f,nn,want]of[[F1,[0,z9(-Math.sin(F1)),z9(Math.cos(F1))],1],[F0,[0,z9(Math.sin(F0)),z9(-Math.cos(F0))],-1]]){const c=z9(Math.cos(f)),s=z9(Math.sin(f)),q0=pos.length/3;
   for(const p of prof){pos.push(p[0],p[1]*c,p[1]*s);nor.push(nn[0],nn[1],nn[2]);uv.push((p[0]+hd*p[1])/6,(p[0]-hd*p[1])/6)}
   for(const t of tri){const pa=prof[t[0]],pb=prof[t[1]],pd=prof[t[2]],ar=(pb[0]-pa[0])*(pd[1]-pa[1])-(pd[0]-pa[0])*(pb[1]-pa[1]);
    (ar>0)===(want>0)?idx.push(q0+t[0],q0+t[1],q0+t[2]):idx.push(q0+t[0],q0+t[2],q0+t[1])}
@@ -182,7 +193,7 @@ const revolve=(prof,surf,cap,o)=>{o=o||{};const n=prof.length,seg=o.seg||48,ut=o
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.addGroup(0,ns,0);g.addGroup(ns,idx.length-ns,1);
  const m=new T.Mesh(g,[surf,cap]),eg=new T.BufferGeometry();eg.setAttribute('position',new T.Float32BufferAttribute(ep,3));
- m.add(new T.LineSegments(eg,edgeM));return m};
+ m.add(new T.LineSegments(eg,o.edge||edgeM));m.userData.prof=prof;m.userData.o=o;return m};
 
 // ---------- hardware ----------
 const aN=Math.asin(17/62),bN=Math.asin(17/56),cN=Math.asin(10/54),vA=Math.asin(10/27.5);
@@ -222,6 +233,34 @@ const ball=new T.Group();ball.position.x=512;sc.add(ball);
  const cp=new T.Mesh(new T.CylinderGeometry(6,6,4,32),SURF.alu());cp.position.set(512,48,0);sc.add(cp);reg(cp,'valve');
  const hz=new T.Group();hz.position.set(512,77.4,0);sc.add(hz);
  const hb=new T.Mesh(new T.CylinderGeometry(5,5,2.8,32),SURF.white()),ha=new T.Mesh(new T.BoxGeometry(5,2,30),SURF.white());ha.position.z=-8;hz.add(hb,ha);reg(hb,'valve');reg(ha,'valve');parts.horn=hz}
+// ---------- covers ----------
+// The removed quarter of each body, built from the same profile. They are in place when the camera is back, so the line reads as
+// assembled hardware, and lift off along the open quadrant as the camera closes in; the opening follows the camera distance, so it
+// runs backward when you zoom out. Bodies near the point the camera looks at open first.
+const covs=[];
+const cover=(name,st,dir,R)=>{const src=parts[name],ud=src.userData,sm=src.material[0].clone(),cm=capS.clone(),em=edgeM.clone();
+ const m=revolve(ud.prof,sm,cm,Object.assign({},ud.o,{f0:0,f1:P0,edge:em}));sc.add(m);m.castShadow=m.receiveShadow=true;
+ m.userData={st,dir:new T.Vector3(...dir).normalize(),R,mats:[sm,cm],em,cx:0};
+ {const b=new T.Box3().setFromObject(m);m.userData.cx=(b.min.x+b.max.x)/2}covs.push(m);return m};
+cover('wrap','tank',[0,1,1],62);cover('liner','tank',[0,1,1],62);cover('body','reg',[0,1,1.1],46);cover('line1','valve',[0,0.6,1],15);
+{const v=cover('vbody','valve',[0,0.45,1],36),sm=v.userData.mats[0],h=new T.Mesh(new T.CylinderGeometry(2.6,2.6,24,16,1,false,-P0,PI),parts.stem.material.clone());
+ // the stem is clipped like the ball; its missing half rides with the valve-body cover
+ h.material.clippingPlanes=[];h.material.clipShadows=false;h.position.set(512,38,0);h.castShadow=true;v.add(h);v.userData.mats.push(h.material)}
+cover('line2','nozzle',[0,0.6,1],15);cover('nozzle','nozzle',[0,1,1],23);
+for(const m of covs)m.traverse(o=>{if(o.isMesh)o.userData.st=m.userData.st});
+const covBy={tank:covs[0],reg:covs[2],valve:covs[4],nozzle:covs[6]};covAt=s=>covBy[s]?covBy[s].position:null;
+let kOpen=-1,dAll=1000;
+const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+// k: 0 assembled, 1 fully open
+const setOpen=k=>{const tx=ctl.target.x;let ch=Math.abs(k-kOpen)>1e-4;kOpen=openK=k;
+ for(const m of covs){const u=m.userData,dl=0.28*clamp(Math.abs(u.cx-tx)/520,0,1),ki=clamp((k-dl)/0.72,0,1),e=ease(ki),
+   op=1-ease((ki-0.42)/0.5),pos=u.dir.clone().multiplyScalar(e*(34+1.5*u.R));
+  if(m.position.distanceToSquared(pos)>1e-4){m.position.copy(pos);ch=true}
+  m.visible=op>0.004;const tr=op<0.999;
+  for(const mt of u.mats){if(mt.transparent!==tr){mt.transparent=tr;mt.needsUpdate=true}mt.opacity=op}
+  u.em.opacity=0.45*op;m.castShadow=op>0.5}
+ if(ch)R.shadowMap.needsUpdate=true};
+const camK=()=>{const d=cam.position.distanceTo(ctl.target);return 1-ease((d-dAll*0.5)/(dAll*0.42))};
 // the jet has nothing solid to pick: a hidden cylinder stands in for it
 {const m=new T.Mesh(new T.CylinderGeometry(30,30,300,16).rotateZ(-P0),new T.MeshBasicMaterial({visible:false}));m.position.x=890;sc.add(m);m.userData.st='jet';pick.push(m)}
 // centre line on the axis, where the two cut faces meet
@@ -311,32 +350,40 @@ const D0=new T.Vector3(),D1=new T.Vector3();
 const flyStep=wdt=>{if(!fly)return;fly.u=Math.min(1,fly.u+wdt/0.9);const u=fly.u,e=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;
  ctl.target.lerpVectors(fly.tg0,fly.tg1,e);const l0=fly.off0.length(),l1=fly.off1.length();
  D0.copy(fly.off0).normalize();D1.copy(fly.off1).normalize();D0.lerp(D1,e).normalize();cam.position.copy(ctl.target).addScaledVector(D0,l0*Math.pow(l1/l0,e));if(u>=1)fly=null};
-render3=(wdt,st,dts)=>{flyStep(wdt);ctl.update();const wpp=2*cam.position.distanceTo(ctl.target)*Math.tan(cam.fov*PI/360)/Math.max(1,HV);upd3(st,dts,wpp);R.render(sc,cam)};
+let asp=0;const covM=[];for(const m of covs)m.traverse(o=>{if(o.isMesh)covM.push(o)});
+const pickC=pick.concat(covM),occC=occ.concat(covM);
+render3=(wdt,st,dts)=>{flyStep(wdt);ctl.update();if(cam.aspect!==asp){asp=cam.aspect;dAll=fit('all').off.length()}setOpen(camK());const wpp=2*cam.position.distanceTo(ctl.target)*Math.tan(cam.fov*PI/360)/Math.max(1,HV);upd3(st,dts,wpp);R.render(sc,cam)};
 R.compile&&R.compile(sc,cam);
 
 // ---------- picking: hover lights up a component, a click frames it ----------
 const ray=new T.Raycaster(),mv=new T.Vector2(),pv=new T.Vector3();
-const pickAt=(x,y)=>{mv.set(x/W*2-1,-(y/HV)*2+1);ray.setFromCamera(mv,cam);const h=ray.intersectObjects(pick,false);return h.length?h[0].object.userData.st:null};
+const pickAt=(x,y)=>{mv.set(x/W*2-1,-(y/HV)*2+1);ray.setFromCamera(mv,cam);const h=ray.intersectObjects(kOpen<0.6?pickC:pick,false);return h.length?h[0].object.userData.st:null};
 let mouse=null,down=null,mouseMoved=false;
 b3.addEventListener('pointermove',e=>{const r=b3.getBoundingClientRect();mouse=[e.clientX-r.left,e.clientY-r.top];mouseMoved=true});
 b3.addEventListener('pointerleave',()=>{mouse=null;mouseMoved=true});
 b3.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
 b3.addEventListener('pointerup',e=>{if(!down)return;const m=Math.hypot(e.clientX-down[0],e.clientY-down[1]);down=null;if(m>5)return;
  const r=b3.getBoundingClientRect(),s=pickAt(e.clientX-r.left,e.clientY-r.top);if(s){setStage(s);goTo(s)}});
-const setHL=s=>{for(const m of pick){const mt=Array.isArray(m.material)?m.material[0]:m.material;if(mt.emissive)mt.emissive.copy(s&&m.userData.st===s?HL:BLACK)}};
+const setHL=s=>{for(const m of pickC){const mt=Array.isArray(m.material)?m.material[0]:m.material;if(mt.emissive)mt.emissive.copy(s&&m.userData.st===s?HL:BLACK)}};
 const BLACK=new T.Color(0);
 hover=()=>{if(!mouseMoved||down)return;mouseMoved=false;const s=mouse?pickAt(mouse[0],mouse[1]):null;if(s===hoverSt)return;hoverSt=s;setHL(s);b3.style.cursor=s?'pointer':''};
 proj=(x,y,z)=>{pv.set(x,y,z).project(cam);if(pv.z>1)return null;return[(pv.x+1)/2*W,(1-pv.y)/2*HV]};
 // a note whose point is hidden behind hardware from this camera is drawn faint
 const oc=new T.Vector3(),od=new T.Vector3();
-occluded=(x,y,z)=>{oc.copy(cam.position);od.set(x,y,z).sub(oc);const d=od.length();od.normalize();ray.set(oc,od);ray.far=d-4;const h=ray.intersectObjects(occ,false);ray.far=Infinity;return h.length>0};
+occluded=(x,y,z)=>{oc.copy(cam.position);od.set(x,y,z).sub(oc);const d=od.length();od.normalize();ray.set(oc,od);ray.far=d-4;const h=ray.intersectObjects(kOpen<0.6?occC:occ,false);ray.far=Infinity;return h.length>0};
 }
 
 // ---------- controls ----------
-const fireB=el('bfire');
-const setBtn=()=>{fireB.textContent=tD>=TEND?'Refill and run':'Open valve';fireB.disabled=playing};
-const refill=()=>{tD=T0;playing=false;gap=0;fill();setBtn()};
-fireB.addEventListener('click',()=>{if(playing)return;if(tD>=TEND)refill();tD=0;playing=true;setBtn()});
+// the valve can be opened and closed at any moment, from any view; Refill puts a full charge back in the tank
+const fireB=el('bfire'),refB=el('bref');
+const setBtn=()=>{const t=LS.fired?'Close valve':'Open valve';if(fireB.textContent!==t)fireB.textContent=t;fireB.setAttribute('aria-pressed',LS.fired);
+ const full=LS.imp===0&&LS.valve===0;if(refB.disabled!==full)refB.disabled=full};
+const refill=()=>{resetLS();gap=0;fill();setBtn()};
+const toggle=()=>{LS.fired=!LS.fired;setBtn()};
+fireB.addEventListener('click',toggle);refB.addEventListener('click',refill);
+// V works the valve from the keyboard while the Propulsion page is open
+document.addEventListener('keydown',e=>{if(window.DART_TAB!=='booster'||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target&&e.target.tagName;
+ if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;if(e.key==='v'||e.key==='V'){e.preventDefault();toggle()}});
 const setStage=s=>{stage=s;qa('[data-st]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.st===s));qa('#bcap [data-c]').forEach(d=>d.hidden=d.dataset.c!==s)};
 // a view button frames its component, and frames it again if pressed again
 qa('[data-st]').forEach(b=>b.addEventListener('click',()=>{setStage(b.dataset.st);goTo(b.dataset.st)}));
@@ -360,10 +407,13 @@ const size=()=>{const w=bv.clientWidth,h=bv.clientHeight,d=Math.min(devicePixelR
 // a point hidden behind hardware from the current camera gets a faint plate
 const rbx=(x,y,w,h,r)=>{cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()};
 let NOTES=[],occT=0;const OCC=new Map();
-const note=(p,lines,dx,dy,col)=>NOTES.push({p,lines,dx,dy,col});
-const drawNotes=reserved=>{const boxes=reserved.slice(),chk=occT===0;cx.font='500 11px '+MONO;cx.textBaseline='middle';
+// lines[0] is the part, fn what it does (drawn quieter), the rest are live values
+const note=(p,lines,dx,dy,col,fn)=>NOTES.push({p,lines,dx,dy,col,fn:W<520?null:fn});
+const drawNotes=reserved=>{const boxes=reserved.slice(),chk=occT===0;cx.textBaseline='middle';
  for(const n of NOTES){const a=proj(n.p[0],n.p[1],n.p[2]);if(!a||a[0]<-60||a[0]>W+60||a[1]<-60||a[1]>HV+60)continue;
-  let tw=0;for(const l of n.lines)tw=Math.max(tw,cx.measureText(l).width);const bw=Math.ceil(tw)+14,bh=n.lines.length*14+8;
+  const rows=n.fn?[n.lines[0],n.fn,...n.lines.slice(1)]:n.lines;
+  let tw=0;rows.forEach((l,i)=>{cx.font=(n.fn&&i===1?'400 ':'500 ')+'11px '+MONO;tw=Math.max(tw,cx.measureText(l).width)});
+  const bw=Math.ceil(tw)+14,bh=rows.length*14+8;
   let lx=clamp(a[0]+n.dx-bw/2,6,W-bw-6),ly=clamp(a[1]+n.dy-(n.dy<0?bh:0),6,HV-bh-6);
   for(let k=0;k<12;k++){const o=boxes.find(b=>lx<b.x+b.w+6&&lx+bw+6>b.x&&ly<b.y+b.h+5&&ly+bh+5>b.y);if(!o)break;
    const ny=n.dy<0?o.y-bh-5:o.y+o.h+5;if(ny>=6&&ny<=HV-bh-6)ly=ny;else lx=clamp(a[0]>o.x+o.w/2?o.x+o.w+8:o.x-bw-8,6,W-bw-6)}
@@ -372,43 +422,45 @@ const drawNotes=reserved=>{const boxes=reserved.slice(),chk=occT===0;cx.font='50
   const ex=clamp(a[0],lx,lx+bw),ey=a[1]<ly?ly:a[1]>ly+bh?ly+bh:a[1];
   cx.globalAlpha=OCC.get(key)?0.4:1;cx.strokeStyle='rgba(147,167,187,.7)';cx.lineWidth=1;cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(ex,ey);cx.stroke();
   cx.fillStyle=C.ink;cx.fillRect(a[0]-1.5,a[1]-1.5,3,3);cx.fillStyle='rgba(2,12,22,.66)';rbx(lx,ly,bw,bh,5);cx.fill();
-  n.lines.forEach((l,i)=>{cx.fillStyle=i?C.ink:(n.col||C.mut);cx.fillText(l,lx+7,ly+11+i*14)})}
+  rows.forEach((l,i)=>{const f=n.fn&&i===1;cx.font=(f?'400 ':'500 ')+'11px '+MONO;cx.fillStyle=i===0?(n.col||C.mut):f?C.dim:C.ink;cx.fillText(l,lx+7,ly+11+i*14)})}
  cx.globalAlpha=1};
-const annotate=st=>{NOTES=[];const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,on=st.md>0,small=W<720;
- const th=sample(648,st,{}),ex=sample(740,st,{}),vt=st.valve>=1?'open':st.valve>0?num(st.valve*100)+' %':'closed',gp=gap<0.15?'closed':num(gap/7*100)+' %';
+// a point on the outside of a body, on the side of the removed quarter that faces the default camera
+const sp=(x,r,s)=>{const o=covAt(s);return o?[x+o.x,r*0.45+o.y,r*0.89+o.z]:[x,r*0.45,r*0.89]};
+const annotate=st=>{NOTES=[];const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,on=st.md>0,small=W<720,shut=openK<0.5;
+ const th=sample(648,st,{}),ex=sample(740,st,{}),vt=st.valve>=1?'open':st.valve>0?num(st.valve*100)+' % open':'closed',gp=gap<0.15?'closed':num(gap/7*100)+' %';
  const k=st.Fb/Math.max(1,PERF.pk),L=Math.max(26,110*k),thr=k>=0.08;
  if(stage==='all'){
-  if(small){note([150,59,0],['TANK'],0,-14);note([386,44,0],['REGULATOR'],0,-14);note([512,18,0],['VALVE'],0,40);note([648,0,6],['NOZZLE'],0,26);
-   if(thr)note([736-L/2,60,0],['THRUST'],0,-12,C.blue);return}
-  note([150,59,0],['AIR TANK','p  '+num(bar,1)+' bar','T  '+num(tC)+' °C','m  '+num(st.m*1000)+' g'],0,-22);
-  note([386,44,0],['REGULATOR','p  '+num(pc,1)+' bar','gap '+gp],-10,-22);
-  note([462,15,0],['FEED LINE'],-6,-40);
-  note([526,76,8],['VALVE SERVO'],40,-16);
-  note([512,18,0],['BALL VALVE',vt],-20,70);
-  note([648,0,6],['NOZZLE THROAT','M  '+num(th.M,2),'p  '+num(th.p/1e5,1)+' bar','ṁ  '+num(st.md*1000)+' g/s'],-20,56);
-  note([740,0,13],['NOZZLE EXIT','M  '+num(ex.M,2),'p  '+num(ex.p/1e5,2)+' bar','T  '+num(ex.T-273.15)+' °C','u  '+num(ex.u)+' m/s'],90,44);
+  if(small){note(shut?sp(150,62,'tank'):[150,59,0],['TANK'],0,-14);note(shut?sp(386,46,'reg'):[386,44,0],['REGULATOR'],0,-14);note(shut?sp(512,36,'valve'):[512,18,0],['VALVE',vt],0,40);
+   note(shut?sp(648,21,'nozzle'):[648,0,6],['NOZZLE'],0,26);if(thr)note([736-L/2,60,0],['THRUST'],0,-12,C.blue);return}
+  note(shut?sp(150,62,'tank'):[150,59,0],['AIR TANK','p  '+num(bar,1)+' bar','T  '+num(tC)+' °C','m  '+num(st.m*1000)+' g'],0,-22,null,'stores the charge');
+  note(shut?sp(386,46,'reg'):[386,44,0],['REGULATOR','p  '+num(pc,1)+' bar','gap '+gp],-10,-22,null,'holds the set pressure');
+  if(!shut)note([462,15,0],['FEED LINE'],-6,-40,null,'regulated air to the valve');
+  note([526,76,8],['VALVE SERVO'],40,-16,null,'turns the ball 90°');
+  note(shut?sp(512,36,'valve'):[512,18,0],['BALL VALVE',vt],-20,70,st.valve>0?C.blue:null,'starts and stops the flow');
+  note(shut?sp(648,21,'nozzle'):[648,0,6],['NOZZLE THROAT','M  '+num(th.M,2),'p  '+num(th.p/1e5,1)+' bar','ṁ  '+num(st.md*1000)+' g/s'],-20,56,null,'chokes the flow');
+  note(shut?sp(735,15.5,'nozzle'):[740,0,13],['NOZZLE EXIT','M  '+num(ex.M,2),'p  '+num(ex.p/1e5,2)+' bar','T  '+num(ex.T-273.15)+' °C','u  '+num(ex.u)+' m/s'],90,44,null,'expands it to ambient');
   if(thr)note([736-L/2,60,0],['THRUST','F  '+num(st.Fb,1)+' N'],0,-18,C.blue)}
  else if(stage==='tank'){
-  note([150,24,0],['AIR  0.8 L','p  '+num(bar,1)+' bar','T  '+num(tC)+' °C','m  '+num(st.m*1000)+' g','ρ  '+num(st.m/(P.tankL/1000))+' kg/m³'],-30,-86);
-  note([110,-29.7,54.4],['CARBON WRAP'],-40,40);note([215,55,0],['ALUMINIUM LINER'],60,-40);
-  note([306,13.5,0],['NECK','ṁ  '+num(st.md*1000)+' g/s'],20,70)}
+  note([150,24,0],['AIR  0.8 L','p  '+num(bar,1)+' bar','T  '+num(tC)+' °C','m  '+num(st.m*1000)+' g','ρ  '+num(st.m/(P.tankL/1000))+' kg/m³'],-30,-86,null,'the stored charge');
+  note([110,-29.7,54.4],['CARBON WRAP'],-40,40,null,'carries the pressure load');note([215,55,0],['ALUMINIUM LINER'],60,-40,null,'gas-tight inner shell');
+  note([306,13.5,0],['NECK','ṁ  '+num(st.md*1000)+' g/s'],20,70,null,'tank outlet')}
  else if(stage==='reg'){
-  note([341,7.5,0],['POPPET SEAT','p in  '+num(bar,1)+' bar'],-50,-50);note([380,9.2,0],['PISTON, HOLLOW'],10,-74);
-  note([395,0,23],['SPRING STACK'],20,58);note([432,22,0],['OUTLET','p  '+num(pc,1)+' bar'],40,-50);
-  note([350+gap/2,0,8],['SEAT GAP',gp],-70,64,C.blue);note([430,-22,40.4],['REGULATOR BODY'],30,40)}
+  note([341,7.5,0],['POPPET SEAT','p in  '+num(bar,1)+' bar'],-50,-50,null,'throttles tank pressure');note([380,9.2,0],['PISTON, HOLLOW'],10,-74,null,'senses the outlet pressure');
+  note([395,0,23],['SPRING STACK'],20,58,null,'sets the regulated pressure');note([432,22,0],['OUTLET','p  '+num(pc,1)+' bar'],40,-50,null,'to the valve');
+  note([350+gap/2,0,8],['SEAT GAP',gp],-70,64,C.blue,'opens as the tank falls');note([430,-22,40.4],['REGULATOR BODY'],30,40,null,'houses the piston')}
  else if(stage==='valve'){
-  note([512,18,0],['BALL','bore '+vt],0,80,C.blue);note([512,40,0],['STEM'],-70,-6);
-  note([530,70,15],['SERVO','90° in '+num(P.valveS,2)+' s'],70,-24);note([484,0,10],['INLET','p  '+num(pc,1)+' bar'],-60,48);
-  note([538,-17.2,31.6],['VALVE BODY'],60,40)}
+  note([512,18,0],['BALL','bore '+vt],0,80,C.blue,'full bore when open');note([512,40,0],['STEM'],-70,-6,null,'carries the servo torque');
+  note([530,70,15],['SERVO','90° in '+num(P.valveS,2)+' s'],70,-24,null,'turns the stem');note([484,0,10],['INLET','p  '+num(pc,1)+' bar'],-60,48,null,'regulated air');
+  note([538,-17.2,31.6],['VALVE BODY'],60,40,null,'seats round the ball')}
  else if(stage==='nozzle'){
-  note([620,8.5,0],['CONVERGING'],-10,-46);
-  note([648,0,5.5],['THROAT  Ø '+num(P.throatMm,2)+' mm','M  '+num(th.M,2),'p  '+num(th.p/1e5,1)+' bar','u  '+num(th.u)+' m/s'],-30,52,C.blue);
-  note([700,9,0],['DIVERGING','ε  '+num(EPS,2)],10,-52);
-  if(SEP<=740)note([SEP,HSEP,0],['SEPARATION','p = ambient'],-40,-34);
+  note([620,8.5,0],['CONVERGING'],-10,-46,null,'speeds the flow to Mach 1');
+  note([648,0,5.5],['THROAT  Ø '+num(P.throatMm,2)+' mm','M  '+num(th.M,2),'p  '+num(th.p/1e5,1)+' bar','u  '+num(th.u)+' m/s'],-30,52,C.blue,'chokes the flow, sets ṁ');
+  note([700,9,0],['DIVERGING','ε  '+num(EPS,2)],10,-52,null,'expands it supersonic');
+  if(SEP<=740)note([SEP,HSEP,0],['SEPARATION','p = ambient'],-40,-34,null,'flow leaves the wall');
   note([738,0,11],['EXIT  Ø '+num(P.throatMm*Math.sqrt(EPS),2)+' mm','M  '+num(ex.M,2),'p  '+num(ex.p/1e5,2)+' bar','T  '+num(ex.T-273.15)+' °C'],small?0:70,52);
-  note([575,15,0],['FEED LINE'],-40,-40)}
+  note([575,15,0],['FEED LINE'],-40,-40,null,'valve to nozzle')}
  else if(stage==='jet'){
-  const pe=ex.p/1e5;note([900,0,22],['JET','u  '+num(ex.u)+' m/s','T  '+num(ex.T-273.15)+' °C','F  '+num(st.Fb,1)+' N',!on?'no flow':SEP<=740?'separated in the cone':pe>1.1?'under-expanded':'matched to ambient'],0,48);
+  const pe=ex.p/1e5;note([900,0,22],['JET','u  '+num(ex.u)+' m/s','T  '+num(ex.T-273.15)+' °C','F  '+num(st.Fb,1)+' N',!on?'no flow':SEP<=740?'separated in the cone':pe>1.1?'under-expanded':'matched to ambient'],0,48,null,'momentum out = thrust');
   note([740,11.6,0],['EXIT','M  '+num(ex.M,2),'p  '+num(pe,2)+' bar'],30,-40);
   if(thr)note([736-L/2,60,0],['THRUST','F  '+num(st.Fb,1)+' N'],-30,-18,C.blue)}};
 // colour scale, time and state; returns the areas the labels must keep clear of
@@ -416,9 +468,11 @@ const legend=st=>{const F=FIELDS[field],bw=W<720?120:168,x0=W-bw-14,y0=12;cx.fon
  cx.fillStyle=C.mut;cx.fillText(F.name.toUpperCase()+(F.unit?'  '+F.unit:''),x0,y0+7);
  for(let i=0;i<NB;i++){cx.fillStyle=LUT[i];cx.fillRect(x0+bw*i/NB,y0+13,bw/NB+0.6,7)}
  cx.fillStyle=C.mut;cx.font='10px '+MONO;F.ticks.forEach((v,i)=>{const qx=x0+bw*F.tk(v);cx.fillRect(qx-.5,y0+20,1,3);if(bw<150&&i%2)return;const s=num(v),w=cx.measureText(s).width;cx.fillText(s,clamp(qx-w/2,x0,x0+bw-w),y0+33)});
- cx.font='500 11px '+MONO;cx.fillStyle=C.ink;cx.fillText('t  '+num(Math.max(0,tD),2)+' s',14,y0+7);
- cx.fillStyle=C.dim;cx.fillText(st.md>0?'FLOW  ·  1/5 SPEED':tD>=TEND?'TANK EMPTY':'VALVE CLOSED',14,y0+22);
- return[{x:x0-6,y:4,w:bw+14,h:42},{x:8,y:4,w:150,h:34}]};
+ cx.font='500 11px '+MONO;cx.fillStyle=C.ink;cx.fillText('t  '+num(tL,2)+' s',14,y0+7);
+ const vs=LS.fired&&LS.valve<1?'VALVE OPENING':!LS.fired&&LS.valve>0?'VALVE CLOSING':st.md>0?'FLOW  ·  1/5 SPEED':LS.fired?'TANK EMPTY':'VALVE CLOSED';
+ cx.fillStyle=st.md>0||LS.valve>0?C.blue:C.dim;cx.fillText(vs,14,y0+22);
+ cx.fillStyle=C.dim;cx.fillText(openK<0.02?'ASSEMBLED  ·  ZOOM IN TO OPEN':'CUTAWAY  '+num(openK*100)+' %',14,y0+37);
+ return[{x:x0-6,y:4,w:bw+14,h:42},{x:8,y:4,w:210,h:48}]};
 // the field along the flow path, nose of the tank on the left to the end of the jet on the right; the band of the selected component is lit
 const STN=[[282,'tank outlet'],[347,'seat'],[512,'valve'],[648,'throat'],[740,'exit']];
 const RANGE={tank:[0,290],reg:[322,446],valve:[446,600],nozzle:[600,740],jet:[740,1060]};
@@ -444,14 +498,18 @@ const charts=[[el('g1'),[['Pt',1e-5,C.ink],['Pc',1e-5,C.blue]],()=>[0,nice(P.tan
 const drawCharts=()=>{for(const[c,series,rng,nt]of charts){const w=c.clientWidth,h=c.clientHeight;if(!w)continue;
  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);g.font='10px '+MONO;g.textBaseline='middle';
- const[y0,y1]=rng(),L=38,B=18,T=8,R=10,X=t=>L+(w-L-R)*Math.max(0,t)/TEND,Y=v=>T+(h-T-B)*(1-(v-y0)/(y1-y0));
+ const TX=Math.max(TEND,tL),[y0,y1]=rng(),L=38,B=18,T=8,R=10,X=t=>L+(w-L-R)*Math.max(0,t)/TX,Y=v=>T+(h-T-B)*(1-(v-y0)/(y1-y0));
  g.lineWidth=1;
  for(let i=0;i<=nt;i++){const v=y0+(y1-y0)*i/nt,y=Math.round(Y(v))+.5;g.strokeStyle=i?'rgba(255,255,255,.07)':'rgba(255,255,255,.13)';g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();g.fillStyle='#6d8298';const s=num(v);g.fillText(s,L-6-g.measureText(s).width,y)}
- g.textBaseline='alphabetic';const ts=TEND>6?2:1;for(let t=0;t<=TEND;t+=ts){const x=Math.round(X(t))+.5;g.fillStyle='rgba(255,255,255,.13)';g.fillRect(x-.5,h-B,1,4);g.fillStyle='#6d8298';g.fillText(t+' s',x-8,h-3)}
- for(const[key,mul,col,off]of series){g.strokeStyle=col;g.lineWidth=1.5;g.lineJoin='round';g.beginPath();let pen=false;
-  for(let i=0;i<H.length;i+=2){const p=H[i];if(p.t<0)continue;const y=Y(p[key]*mul+(off||0));pen?g.lineTo(X(p.t),y):g.moveTo(X(p.t),y);pen=true}g.stroke()}
+ g.textBaseline='alphabetic';const ts=TX>12?4:TX>6?2:1;for(let t=0;t<=TX;t+=ts){const x=Math.round(X(t))+.5;g.fillStyle='rgba(255,255,255,.13)';g.fillRect(x-.5,h-B,1,4);g.fillStyle='#6d8298';g.fillText(t+' s',x-8,h-3)}
+ // the uninterrupted blow-down as a faint dashed reference, the run so far solid on top
+ for(const[key,mul,col,off]of series){g.strokeStyle=col;g.globalAlpha=.32;g.setLineDash([3,3]);g.lineWidth=1;g.beginPath();let pen=false;
+  for(let i=0;i<H.length;i+=2){const p=H[i];if(p.t<0)continue;const y=Y(p[key]*mul+(off||0));pen?g.lineTo(X(p.t),y):g.moveTo(X(p.t),y);pen=true}g.stroke();
+  g.globalAlpha=1;g.setLineDash([]);g.lineWidth=1.5;g.lineJoin='round';g.beginPath();pen=false;const sk=Math.max(1,Math.floor(LH.length/600));
+  for(let i=0;i<LH.length;i+=sk){const p=LH[i];const y=Y(p[key]*mul+(off||0));pen?g.lineTo(X(p.t),y):g.moveTo(X(p.t),y);pen=true}
+  if(pen){const st=snap();g.lineTo(X(st.t),Y(st[key]*mul+(off||0)))}g.stroke()}
  // cursor at the current time, with the value of each series
- const xc=Math.round(X(tD))+.5,st=at(tD);g.strokeStyle='rgba(241,245,249,.55)';g.lineWidth=1;g.beginPath();g.moveTo(xc,T);g.lineTo(xc,h-B);g.stroke();
+ const st=snap(),xc=Math.round(X(tL))+.5;g.strokeStyle='rgba(241,245,249,.55)';g.lineWidth=1;g.beginPath();g.moveTo(xc,T);g.lineTo(xc,h-B);g.stroke();
  for(const[key,mul,col,off]of series){const y=Y(st[key]*mul+(off||0));g.fillStyle=C.dark;g.fillRect(xc-3.5,y-3.5,7,7);g.strokeStyle=col;g.strokeRect(xc-3,y-3,6,6)}}};
 
 // ---------- tables beside the view ----------
@@ -460,7 +518,7 @@ const perf=()=>{text('k-pk',num(PERF.pk,1));text('k-treg',num(PERF.treg,2));text
  text('k-isp',num(PERF.imp/(PERF.m0*9.81),1));text('k-m0',num(PERF.m0*1000));text('k-v0',num(V0*3.6));text('k-vp',num(PERF.vp*3.6));text('k-dv','+'+num((PERF.vp-V0)*3.6));
  text('c-eps',num(EPS,2));text('c-imp',num(PERF.imp)+' N·s');text('c-n',num(P.n,2));text('c-vs',num(P.valveS,2)+' s');text('c-reg',num(P.regBar)+' bar')};
 const readouts=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,on=st.md>0,ex=sample(740,st,{});
- text('d0',num(Math.max(0,tD),2));text('d1',num(bar,1));text('d2',num(st.m*1000));text('d2b',num(st.Tt-273.15));text('d3',num(pc,1));
+ text('d0',num(tL,2));text('d1',num(bar,1));text('d2',num(st.m*1000));text('d2b',num(st.Tt-273.15));text('d3',num(pc,1));
  text('d4',num(st.md*1000,1));text('d5',num(st.ve));text('d6',num(st.Fb,1));text('d6b',num(st.imp,1));
  text('c-tt',num(st.Tt-273.15)+' °C');text('c-gap',gap<0.15?'closed':num(gap/7*100)+' % open');
  text('c-md',num((on?st.md:MD0)*1000)+' g/s');text('c-p0',num(pc));text('c-pe',num(ex.p/1e5,2));text('c-me',num(ex.M,2));text('c-te',num(ex.T-273.15)+' °C');
@@ -472,8 +530,8 @@ const loop=now=>{requestAnimationFrame(loop);
  const wdt=Math.min(0.05,(now-last)/1000);last=now;
  if(window.DART_TAB!=='booster')return;const rs=size();if(!W)return;
  if(R&&rs&&!userMoved)goTo(stage,true);
- if(playing){tD+=wdt*speed;if(tD>=TEND){tD=TEND;playing=false;setBtn()}}
- const st=at(tD),dts=playing?wdt*speed:0;setSep(st);
+ flowing=stepLS(wdt*speed);if(LH.length>40000)LH.splice(0,LH.length-40000);setBtn();
+ const st=snap(),dts=flowing?wdt*speed:0;setSep(st);
  // regulator opening: closed against the seat until there is flow, then wider as tank pressure falls toward the set pressure
  const gT=st.md>0?7*st.valve*Math.min(1,P.regBar*1e5/st.Pt):0;gap+=(gT-gap)*Math.min(1,wdt*10);
  // tank points: keep their number in step with the air mass, with a slow drift toward the outlet while air is leaving
@@ -492,16 +550,19 @@ const loop=now=>{requestAnimationFrame(loop);
   for(let i=nF-1;i>=0;i--){let x=fx[i];x+=sample(x,st,so).u*KU*dts;if(closed&&fx[i]<=486&&x>486)x=486-Math.random();
    if(x>1060||(x>740&&sample(x,st,so).j<=0)){nF--;fx[i]=fx[nF];fe[i]=fe[nF]}else fx[i]=x}
   spawnAcc+=RATE*(st.md/Math.max(1e-6,MD0))*dts;while(spawnAcc>=1){spawnAcc--;addFlow(282+Math.random()*2)}}
+ // with the ball shut the line beyond it vents in milliseconds: its tracers go
+ if(!flowing&&LS.valve===0)for(let i=nF-1;i>=0;i--)if(fx[i]>538){nF--;fx[i]=fx[nF];fe[i]=fe[nF]}
  if(R){hover();render3(wdt,st,dts)}
  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,Hh);
  const res=legend(st);if(R){annotate(st);occT=(occT+1)%8;drawNotes(res)}
  distribution(st);
  if(frm++%3===0){readouts(st);drawCharts()}
 };
-build();setStage('all');fill();setBtn();showParams();perf();
+build();setStage('all');resetLS();fill();setBtn();showParams();perf();
 // the atmosphere changed on the flight page: ambient pressure and density feed the blow-down and the flight it produces
 window.addEventListener('dart-env',()=>{build();refill();perf()});
-window.addEventListener('dart-tab',()=>{last=performance.now()});
+// opening the page shows the assembled line from the system view
+window.addEventListener('dart-tab',()=>{last=performance.now();if(window.DART_TAB==='booster'){setStage('all');if(W)goTo('all',true)}});
 if(document.fonts&&document.fonts.load)document.fonts.load('500 11px "Hanken Grotesk"').catch(()=>{});
 requestAnimationFrame(loop);
 }

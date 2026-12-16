@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Final</title>
 <link rel="icon" type="image/svg+xml" href="cronus-favicon.svg">
-<meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Flight page: a 3D model of the airframe in 30 separate components that explodes into labelled parts when zoomed in, distances between the airframes drawn in the 3D view, a "View in AR" export of the full-size model as USDZ and glTF for the phone's own AR viewer, a flight simulation against a props-only and a solid-motor airframe with wind, temperature, elevation and battery wear, force vectors, streamlines, surface pressure and a flow section from an analytical potential-flow model. Propulsion page: an orbitable 3D cutaway of tank, regulator, ball valve, nozzle and jet with labelled parts, coloured from a quasi-one-dimensional gas model, with design values. Firmware page: the boost script dart_boost.lua running in the loop with the simulation. Race page: one flying lap of a 1.4 km gate course for all three airframes with a 3D replay, lap times, speed along the lap and a sweep of lap time against the boost point. Model page: methods, equations, limits and parameters. All values are simulated.">
+<meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Cronus page: the airframe lifts off its stand on the flight model, hovers, and comes apart into ten labelled systems with technical notes. Flight page: a 3D model of the airframe in 30 separate components that explodes into labelled parts when zoomed in, distances between the airframes drawn in the 3D view, a "View in AR" export of the full-size model as USDZ and glTF for the phone's own AR viewer, a flight simulation against a props-only and a solid-motor airframe with wind, temperature, elevation and battery wear, force vectors, streamlines, surface pressure and a flow section from an analytical potential-flow model. Propulsion page: an orbitable 3D cutaway of tank, regulator, ball valve, nozzle and jet with labelled parts, coloured from a quasi-one-dimensional gas model, with design values. Firmware page: the boost script dart_boost.lua running in the loop with the simulation. Race page: one flying lap of a 1.4 km gate course for all three airframes with a 3D replay, lap times, speed along the lap and a sweep of lap time against the boost point. Model page: methods, equations, limits and parameters. All values are simulated.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -130,6 +130,8 @@ h4{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercas
 }
 @media(max-width:620px){
  .brand span,.simtag{display:none}.top{gap:6px}.nav button{padding:0 9px}
+}
+@media(max-width:480px){.brand h1{display:none}.nav{gap:0}.nav button{padding:0 8px;font-size:13px}
  #hl,#rhl{top:58px;font-size:11.5px}#spd,#rspd{font-size:40px;margin-bottom:4px}
  .cams{left:50%;top:10px;max-width:calc(100% - 12px)}.cams .sg button{padding:0 9px}.cams{gap:4px}.arb{padding:0 9px}#arp{left:50%;top:56px}
  .dock{bottom:10px;gap:5px;padding:5px}.dock .btn{padding:0 10px;font-size:12.5px}.dock .cap1{display:none}.dock .sg button{padding:0 7px}
@@ -169,10 +171,36 @@ h4{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercas
 .lt i{display:inline-block;width:12px;height:2px;border-radius:1px;vertical-align:middle;margin-right:9px}
 .lt .lh,.lt .lu{padding:0;font-size:10.5px;color:var(--dim)}.lt .lh{letter-spacing:.1em;text-transform:uppercase}.lt .lh span,.lt .lu span{text-align:right}
 #rbt{color:var(--mut)}#rch1,#rch2{cursor:crosshair;touch-action:none}
+/* cronus */
+#sview{position:relative;height:max(560px,calc(100svh - 112px));background:radial-gradient(110% 85% at 50% 36%,#0d3052 0%,#06192d 50%,#020c16 100%);overflow:hidden;touch-action:none}
+#scv{position:absolute;inset:0;display:block;width:100%;height:100%;outline:0;cursor:grab}#scv:active{cursor:grabbing}
+#slines,#stags{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+#slines path{fill:none;stroke:rgba(234,242,251,.5);stroke-width:1}#slines circle{fill:#eaf2fb}
+.sl{position:absolute;left:0;top:0;pointer-events:auto;border:0;background:none;padding:3px 4px;text-align:right;cursor:pointer;color:var(--ink);white-space:nowrap;text-shadow:0 0 8px #020c16,0 0 2px #020c16}
+.sl.r{text-align:left}.sl.n span{display:none}.sl.n b{font-size:11.5px}.sl b{display:block;font-size:12.5px;font-weight:600;letter-spacing:.02em;line-height:1.25;transition:color .15s}.sl span{display:block;font-size:11px;color:var(--mut);line-height:1.35}
+.sl:hover b,.sl.on b{color:var(--blue2)}
+#shl{left:var(--pad);top:16px;pointer-events:none;color:var(--mut);font-size:12.5px;line-height:1.75}
+#shl .st{margin:0 0 8px}#shl b{color:var(--ink);font-weight:500;margin-left:5px}#shl em{font-style:normal}#shl .hr>span{min-width:120px}
+#shl .sest b::after{content:" · estimate";color:var(--warn);font-size:10.5px;font-weight:400}#shl u{text-decoration:none}
+#shl.off .fv{color:var(--dim)}#shl.off .fv u,#shl.off .sest b::after{display:none}
+#sinfo{right:var(--pad);top:16px;width:330px;max-height:calc(100% - 100px);overflow:auto;padding:12px 16px 14px;font-size:13px;color:var(--mut)}
+#sinfo h3{font-size:18px;font-weight:600;color:#fff;margin:2px 0 2px;letter-spacing:.01em}.sis{font-size:12px;color:var(--dim);margin:0 0 8px}
+.sih{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px -6px 2px 0}.sih .btn{height:28px;padding:0 8px;font-size:12px}.sib::before{content:"‹ ";}
+#sinfo dl{margin:0}#sinfo dt{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);margin:10px 0 2px}#sinfo dd{margin:0;color:var(--ink);line-height:1.5}
+.sic{margin-top:12px}.sic button{display:grid;grid-template-columns:minmax(0,1fr) auto 18px;gap:6px;align-items:baseline;width:100%;border:0;background:none;padding:5px 6px;margin:0 -6px;border-radius:7px;color:var(--mut);font-size:12.5px;text-align:left;cursor:pointer}
+.sic button:hover{background:var(--soft);color:var(--ink)}.sic b{font-weight:500;color:var(--ink);text-align:right}.sic i{font-style:normal;font-size:11px;color:var(--dim)}
+#sdock{gap:6px}.stl{position:relative;width:clamp(150px,24vw,330px);padding:12px 8px 0}.stl input{display:block}
+.stk{position:relative;height:13px;font-size:10px;letter-spacing:.04em;color:var(--dim)}.stk span{position:absolute;top:-1px;transform:translateX(-50%);white-space:nowrap}
+.stk span::before{content:"";position:absolute;left:50%;top:-14px;width:1px;height:5px;background:rgba(255,255,255,.28)}
+#slab[aria-pressed=true]{color:var(--ink)}#slab{min-width:70px}#splay{min-width:72px}
+#snogl{position:absolute;left:24px;right:24px;top:40%;color:var(--mut)}
+@media(max-width:760px){#shl{font-size:11.5px;line-height:1.6}#shl .hr>span{min-width:0}#shl .hr:nth-of-type(4),#shl .hr:nth-of-type(5){display:none}
+ #sinfo{left:8px;right:8px;width:auto;top:auto;bottom:74px;max-height:46%}.stk{display:none}.stl{padding-top:0;width:clamp(90px,30vw,200px)}#sdock .btn{padding:0 10px}#slab{min-width:0}}
 /* propulsion */
 .pro{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:10px 44px;padding:6px var(--pad) 36px}
 @media(max-width:1000px){.pro{grid-template-columns:minmax(0,1fr)}}
-.pbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:12px}.pbar .e{margin-left:auto}
+.pbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:12px}.pbar .e{margin-left:auto}.vb{display:flex;align-items:center;gap:6px}
+#bfire{min-width:112px}#bfire[aria-pressed="true"]{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--blue)}
 .stages{flex-wrap:wrap;max-width:100%}
 #bv{position:relative;height:clamp(420px,64vh,660px);background:radial-gradient(120% 95% at 50% 30%,#0c2c4b 0%,#05192d 50%,#020c16 100%);border-radius:14px;overflow:hidden}
 @media(max-width:700px){#bv{height:440px}}
@@ -229,7 +257,8 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <header class="top">
 <div class="brand"><img class="mark" src="cronus-logo-white.svg" alt="" width="30" height="24"><h1>CRONUS</h1></div>
 <nav class="nav" role="tablist" aria-label="Pages">
-<button role="tab" data-tab="flight" aria-selected="true">Flight</button>
+<button role="tab" data-tab="cronus" aria-selected="true">Cronus</button>
+<button role="tab" data-tab="flight" aria-selected="false">Flight</button>
 <button role="tab" data-tab="race" aria-selected="false">Race</button>
 <button role="tab" data-tab="booster" aria-selected="false">Propulsion</button>
 <button role="tab" data-tab="model" aria-selected="false">Model</button>
@@ -238,7 +267,29 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 </header>
 <main>
 
-<div class="tab" id="flight">
+<div class="tab" id="cronus">
+<div class="stage"><div id="sview">
+<canvas id="scv" tabindex="0" role="img" aria-label="Cronus lifts off its stand, hovers and comes apart into its ten systems, each labelled. Drag to rotate, scroll or pinch to zoom, right-drag to pan. Select a part to focus its system; select again to focus that component."></canvas>
+<svg id="slines" aria-hidden="true"></svg>
+<div id="stags"></div>
+<div class="ov" id="shl"><div id="s-ph" class="st">On the stand</div>
+<div class="hr"><span>Height<b><em id="s-alt">0.00</em> m</b></span><span class="fv">Climb<b><em id="s-vz">0.00</em><u> m/s</u></b></span></div>
+<div class="hr"><span class="fv">Thrust<b><em id="s-th">0.0</em><u> N</u></b></span><span class="fv">Thrust / weight<b id="s-tw">0.00</b></span></div>
+<div class="hr"><span class="fv">Throttle<b><em id="s-thr">0</em><u> %</u></b></span><span class="fv sest">Rotor<b><em id="s-rpm">0.0</em><u> k rpm</u></b></span></div>
+<div class="hr"><span>Pack<b><em id="s-vb">25.2</em> V</b></span><span class="fv">Current<b><em id="s-i">0</em><u> A</u></b></span></div>
+<div class="hr"><span>Disassembly<b><em id="s-ex">0</em> %</b></span></div>
+</div>
+<div class="ov glass" id="sinfo" role="region" aria-label="Selected system" aria-live="polite" hidden></div>
+<div class="ov dock" id="sdock">
+<button id="splay" class="btn pri" aria-pressed="false">Pause</button><button id="srs" class="btn txt">Restart</button>
+<div class="stl"><input type="range" id="stl" min="0" max="1000" step="1" value="0" aria-label="Sequence time"><div class="stk" id="stk" aria-hidden="true"><span>Lift-off</span><span>Hover</span><span>Disassembly</span></div></div>
+<button id="sasm" class="btn">Disassemble</button><button id="slab" class="btn txt" aria-pressed="true">Labels</button>
+</div>
+<p id="snogl" hidden>The 3D view needs WebGL, which is turned off in this browser.</p>
+</div></div>
+</div>
+
+<div class="tab" id="flight" hidden>
 <div class="stage" id="stage">
 <div id="view">
 <canvas id="cv" tabindex="0" role="img" aria-label="3D model of Cronus on a test range with two reference airframes. Drag to rotate, scroll or pinch to zoom, right-drag to pan. Zooming in separates the airframe into labelled components."></canvas>
@@ -496,10 +547,10 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="pbar">
 <div class="sg stages" role="group" aria-label="View"><button data-st="all" aria-pressed="true">System</button><button data-st="tank">Tank</button><button data-st="reg">Regulator</button><button data-st="valve">Valve</button><button data-st="nozzle">Nozzle</button><button data-st="jet">Jet</button></div>
 <div class="f" role="group" aria-label="Contour field"><span>Field</span><div class="sg"><button data-fd="p" aria-pressed="true">Pressure</button><button data-fd="T">Temperature</button><button data-fd="M">Mach</button><button data-fd="u">Velocity</button></div></div>
-<button id="bfire" class="btn acc e">Open valve</button></div>
+<div class="e vb"><button id="bref" class="btn txt" disabled>Refill</button><button id="bfire" class="btn acc" aria-pressed="false" title="Open or close the valve (V)">Open valve</button></div></div>
 <div id="bv"><canvas id="b3" role="img" aria-label="Three-dimensional cutaway of the tank, regulator, ball valve, nozzle and jet with labelled parts. Drag to orbit, scroll to zoom, select a part to frame it. The cut faces are coloured by the selected gas property."></canvas><canvas id="bc" aria-hidden="true"></canvas><p id="bnogl" hidden>The 3D view needs WebGL, which is turned off in this browser. The values, the curve below and the charts still run.</p></div>
 <div class="cap" id="bcap">
-<div data-c="all"><p>Cutaway of the propulsion line with a quarter removed. The cut faces and the curve beneath show the selected property from the quasi-one-dimensional gas model; streaks are tracers carried at the local velocity. Drag to orbit, scroll to zoom, select a part to frame it.</p></div>
+<div data-c="all"><p>The propulsion line, assembled. Zoom in and a quarter of each body lifts away to show the inside; zoom out and it closes again. The cut faces and the curve beneath show the selected property from the quasi-one-dimensional gas model; streaks are tracers carried at the local velocity. The valve opens and closes at any time and the flow follows it. Drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom, select a part to frame it.</p></div>
 <div data-c="tank" hidden><p>0.8 L composite bottle. The blow-down is polytropic with n = <b id="c-n">1.25</b>, so pressure and temperature fall together as mass leaves. Gas temperature now <b id="c-tt">20 °C</b>.</p></div>
 <div data-c="reg" hidden><p>Piston regulator. Outlet pressure on the piston balances the spring stack at <b id="c-reg">40 bar</b>; the seat gap widens as tank pressure falls and is fully open below the set pressure. Gap now <b id="c-gap">closed</b>.</p></div>
 <div data-c="valve" hidden><p>Full-bore ball valve, a quarter turn in <b id="c-vs">0.10 s</b>. Its bore matches the line, so the nozzle throat is the only restriction that sets the flow.</p></div>
@@ -518,7 +569,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="pv"><label for="p-reg">Regulator set pressure</label><output id="o-regBar" for="p-reg">40</output><i>bar</i><input type="range" id="p-reg" min="20" max="60" step="2" value="40"><small><span>20</span><span>60</span></small></div>
 <div class="pv"><label for="p-thr">Throat diameter</label><output id="o-throatMm" for="p-thr">3.50</output><i>mm</i><input type="range" id="p-thr" min="2.5" max="4.5" step="0.25" value="3.5"><small><span>2.50</span><span>4.50</span></small></div>
 <h4>State</h4>
-<div class="r"><span>Time from valve opening</span><b id="d0">0.00</b><i>s</i></div>
+<div class="r"><span>Time with the valve open</span><b id="d0">0.00</b><i>s</i></div>
 <div class="r"><span>Tank pressure</span><b id="d1">310.0</b><i>bar</i></div>
 <div class="r"><span>Tank gas temperature</span><b id="d2b">20</b><i>°C</i></div>
 <div class="r"><span>Air mass</span><b id="d2">273</b><i>g</i></div>
@@ -570,6 +621,8 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <tr><td>Jet cone, rotor blur, air streaks</td><td>Illustrative</td><td>Drawn to follow thrust, rotor state and airspeed</td></tr>
 <tr><td>Boost firmware</td><td>Flight code</td><td>dart_boost.lua from the repository, unmodified, in a Lua 5.3 VM on simulated time; the autopilot is this page’s own, not ArduPilot</td></tr>
 <tr><td>Propulsion cutaway geometry</td><td>Illustrative</td><td>Bodies drawn compressed; bores and nozzle area ratio to scale</td></tr>
+<tr><td>Cronus lift-off and hover</td><td>Numerical simulation</td><td>Vertical form of the flight model: same thrust law, pack and mass, a height controller, 1 ms steps</td></tr>
+<tr><td>Cronus exploded view</td><td>Illustrative</td><td>Real component meshes moved apart by system; the props spin down as their system comes off</td></tr>
 <tr><td>AR model</td><td>Illustrative</td><td>The page’s own model at full size, written as USDZ and glTF in the browser for the phone’s own AR viewer</td></tr>
 <tr><td>Turbulence, separation, wakes</td><td class="est">Not simulated</td><td>Needs a viscous solver, see Limits</td></tr>
 </tbody></table></div>
@@ -616,5 +669,6 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <script src="booster.js"></script>
 <script src="course.js"></script>
 <script src="ar.js"></script>
+<script src="showcase.js"></script>
 </body>
 </html>

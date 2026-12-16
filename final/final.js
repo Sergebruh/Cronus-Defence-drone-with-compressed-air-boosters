@@ -15,7 +15,7 @@ let kick=3;                                    // frames the 3D view still has t
 const poke=()=>{kick=3};
 
 // ---------- pages: fade to deep blue, show the page name, then dissolve into the page ----------
-const TABS=['flight','race','booster','model'],NAMES={flight:'Flight',race:'Race',booster:'Propulsion',model:'Model'};
+const TABS=['cronus','flight','race','booster','model'],NAMES={cronus:'Cronus',flight:'Flight',race:'Race',booster:'Propulsion',model:'Model'};
 let tab=null,want=null,seq=0;
 const veil=el('veil'),veilt=el('veilt'),ind=el('ind');
 const T_IN=reduce?150:250,T_HOLD=reduce?220:470;
@@ -24,7 +24,7 @@ const setInd=()=>{const b=document.querySelector('[data-tab][aria-selected=true]
 const apply=name=>{tab=name;window.DART_TAB=name;for(const t of TABS)el(t).hidden=t!==name;
  qa('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));setInd();window.scrollTo(0,0);poke();
  window.dispatchEvent(new Event('dart-tab'))};
-const go=(name,push)=>{if(!TABS.includes(name))name='flight';if(name===want)return;want=name;
+const go=(name,push)=>{if(!TABS.includes(name))name='cronus';if(name===want)return;want=name;
  if(push){try{history.replaceState(null,'','#'+name)}catch(e){}}
  const k=++seq;
  if(!veil.classList.contains('in')){veil.classList.add('pre');void veil.offsetWidth;veil.classList.remove('pre');veil.classList.add('in')}
@@ -743,7 +743,7 @@ const loop=now=>{requestAnimationFrame(loop);const ms=now-last,dt=Math.min(0.05,
  tick(dt);ui(dt);render3d(dt,ms);chT+=dt;if(chT>0.1){chT=0;if(S.launched&&!S.dead)drawChart()}};
 params();envOut();rwCap();fillAll();showP('flight');
 // first page: it is shown behind the veil, which then dissolves like any other page change
-{const n=location.hash.slice(1);want=TABS.includes(n)?n:'flight';apply(want);
+{const n=location.hash.slice(1);want=TABS.includes(n)?n:'cronus';apply(want);
  requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>veil.classList.remove('in','boot'),reduce?200:420)))}
 requestAnimationFrame(loop);
 }

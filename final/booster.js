@@ -1,5 +1,5 @@
-// Propulsion view: a section through tank -> regulator -> ball valve -> nozzle -> jet, coloured by a field from the
-// quasi-one-dimensional gas model that also drives the flight sim (DartPhys.air). The blow-down is computed once for the
+// Propulsion view: an orbitable 3D cutaway of tank -> regulator -> ball valve -> nozzle -> jet, a quarter removed. The cut faces are coloured
+// by a field from the quasi-one-dimensional gas model that also drives the flight sim (DartPhys.air). The blow-down is computed once for the
 // current design values, then played back. Bodies are drawn compressed; the flow bores and the nozzle area ratio are to one scale.
 {
 const el=id=>document.getElementById(id),qa=s=>document.querySelectorAll(s);
@@ -104,219 +104,339 @@ const fill=()=>{nT=0;nF=0;spawnAcc=0;for(let i=0;i<N0;i++)addTank();
  for(let x=282;x<486;x++){a+=RATE/Math.max(60,sample(x,full,so).u*KU);while(a>=1){a--;addFlow(x+Math.random())}}};
 
 // ---------- playback state ----------
-let tD=T0,playing=false,speed=0.2,stage='all',gap=0;
-let fly=0;
-// film of the boost: an AI-generated render, 10 s. It opens inside the nozzle, pulls back past the hardware to the drone,
-// and the jet lights at TIGN; from there film time = TIGN + simulation time. The drone is in view from TSEEN
-const clip=el('bclip'),TIGN=7.02,TSEEN=5.5;let clipOK=false,clipReq=false,seekT=-1,blocked=false;
-// One press of the button runs the whole show. lead: the section plays first, in slow motion, until TLEAD of simulated time has passed.
-// intro: then the film plays from its first frame and intro is the film time (otherwise -1). The section keeps running under the dissolve
-// until TCUT, when the film covers it; the simulation then goes back to just before t = 0 and waits for the jet to light in the film
-const TLEAD=0.5,TCUT=1.3;let intro=-1,lead=false;
-const filmB=document.querySelector('[data-st=flight]');
-// fetched whole and played from memory, so it can be stepped whatever the host does with range requests; loaded when this tab first opens
-const loadClip=()=>{if(!clip||clipReq||window.DART_TAB!=='booster')return;clipReq=true;
- clip.addEventListener('loadeddata',()=>{clipOK=clip.videoWidth>0;filmB.disabled=!clipOK;fit()});clip.addEventListener('error',()=>{clipOK=false;filmB.disabled=true;if(stage==='flight')setStage('all')});
- fetch('cronus-film.mp4').then(r=>r.ok?r.blob():Promise.reject()).then(bl=>{clip.src=URL.createObjectURL(bl)}).catch(()=>{})};
-const filmT=()=>intro>=0?intro:TIGN+tD;
-// keep the film on the simulation clock: it plays by itself while the show runs and is stepped to the right frame when it does not
-const syncClip=(on,vol)=>{if(!clipOK)return;
- if(!on){if(!clip.paused)clip.pause();seekT=-1;return}
- // on the way out of the film view the picture holds its last frame while it fades
- if(stage!=='flight'){if(!clip.paused)clip.pause();return}
- const d=clip.duration||10,tt=clamp(filmT(),0,d-0.03),live=playing&&tt<d-0.03;
- if(live){seekT=-1;if(clip.muted!==blocked)clip.muted=blocked;clip.volume=clamp(vol,0,1);
-  if(clip.paused){clip.currentTime=tt;const pr=clip.play();
-   // a browser that will not start sound here gets the film silent, until the next press
-   if(pr)pr.catch(e=>{if(e&&e.name==='NotAllowedError'&&!clip.muted)blocked=true})}
-  else if(Math.abs(clip.currentTime-tt)>0.25)clip.currentTime=tt}
- else{if(!clip.paused)clip.pause();if(Math.abs(seekT-tt)>0.015&&!clip.seeking){clip.currentTime=tt;seekT=tt}}};
-// called inside a click: browsers let the film's sound start later only if the film was first started from a press
-let unlocked=false;
-const unlock=()=>{if(!clipOK||!clip.paused||(unlocked&&!blocked))return;blocked=false;unlocked=true;
- const t=clip.currentTime;clip.muted=false;const pr=clip.play();if(pr)pr.catch(()=>{});clip.pause();if(Math.abs(clip.currentTime-t)>0.01)clip.currentTime=t};
-// true while the film is running on its own clock; the simulation then follows that clock so the two cannot drift apart
-const clipLive=()=>clipOK&&stage==='flight'&&!clip.paused&&!clip.seeking&&clip.readyState>2;
-const film=a=>{const sw=clip.videoWidth,sh=clip.videoHeight,k=Math.max(W/sw,Hh/sh),dw=sw*k,dh=sh*k;
- cx.globalAlpha=a;cx.imageSmoothingQuality='high';cx.drawImage(clip,(W-dw)/2,(Hh-dh)/2,dw,dh);cx.globalAlpha=1};
+// the blow-down plays at a fifth of real time so the flow can be followed
+let tD=T0,playing=false,stage='all',gap=0;const speed=0.2,PI=Math.PI;
+const AMB={p:PA,T:293,M:0,u:0};
+const LUTA=LUT.map(s=>s.match(/\d+/g).map(v=>v/255));
+
+// ---------- 3D cutaway ----------
+// World units are drawing units: x along the flow, radius from the axis. A quarter is cut away, the quadrant between +y (up) and +z
+// (toward the default camera), so the two cut faces are the half-planes z = 0, y > 0 and y = 0, z > 0. Hardware is solid of revolution
+// with its cut faces closed and section-lined; the gas is drawn on the same two faces, coloured by the selected field.
+const b3=el('b3');let R=null;
+if(window.THREE&&THREE.OrbitControls){try{R=new THREE.WebGLRenderer({canvas:b3,antialias:true,alpha:true,powerPreference:'high-performance'})}catch(e){R=null}}
+if(!R){el('bnogl').hidden=false;b3.style.display='none'}
+let cam=null,ctl=null,fly=null,userMoved=false,hoverSt=null;
+let upd3=()=>{},goTo=()=>{},proj=()=>null,occluded=()=>false,hover=()=>{},render3=()=>{};
+if(R){
+const T=THREE,P0=PI/2,P1=2*PI,LC=h=>new T.Color(h).convertSRGBToLinear();
+R.setClearColor(0,0);R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.08;
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;R.localClippingEnabled=true;
+const sc=new T.Scene();cam=new T.PerspectiveCamera(30,1.6,4,9000);cam.position.set(300,500,1300);
+ctl=new T.OrbitControls(cam,b3);Object.assign(ctl,{enableDamping:true,dampingFactor:0.09,rotateSpeed:0.7,panSpeed:0.8,minDistance:40,maxDistance:3400,screenSpacePanning:true});
+ctl.target.set(530,0,0);ctl.addEventListener('start',()=>{fly=null;userMoved=true});
+
+// studio: soft boxes for the reflections, a key light that casts the shadows, a cool rim light, a shadow catcher under the line
+{const es=new T.Scene(),bm=(c,k)=>new T.MeshBasicMaterial({color:LC(c).multiplyScalar(k),side:T.DoubleSide});
+ es.add(new T.Mesh(new T.BoxGeometry(24,14,24),new T.MeshBasicMaterial({color:LC(0x0a2038),side:T.BackSide})));
+ const fl=new T.Mesh(new T.PlaneGeometry(24,24),bm(0x030d18,1));fl.rotation.x=-PI/2;fl.position.y=-3;es.add(fl);
+ const sb=(w,h,x,y,z,c,k)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),bm(c,k));m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m)};
+ sb(10,6,0,6.5,1,0xffffff,7);sb(5,7,-9,2.5,5,0xeaf2ff,5);sb(3,8,9,1.5,-6,0x8ec4ff,6);sb(8,1.2,0,0.2,10,0xcfe2ff,2.5);
+ const pm=new T.PMREMGenerator(R);sc.environment=pm.fromScene(es,0.04).texture;pm.dispose()}
+sc.add(new T.HemisphereLight(0xcfe0f5,0x0a1c30,0.35));
+const key=new T.DirectionalLight(0xffffff,1.4);key.position.set(260,900,560);key.target.position.set(530,0,0);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+{const c=key.shadow.camera;c.left=-660;c.right=660;c.top=420;c.bottom=-420;c.near=300;c.far=2000}key.shadow.bias=-0.0004;key.shadow.normalBias=0.5;
+const rim=new T.DirectionalLight(0x8ec4ff,0.7);rim.position.set(1500,260,-900);rim.target.position.set(530,0,0);sc.add(key,key.target,rim,rim.target);
+{const g=new T.Mesh(new T.PlaneGeometry(5000,3000),new T.ShadowMaterial({opacity:.3}));g.rotation.x=-PI/2;g.position.set(530,-100,0);g.receiveShadow=true;sc.add(g)}
+
+// ---------- materials ----------
+const tex=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return t};
+const twill=tex(64,64,g=>{g.fillStyle='#1b1f25';g.fillRect(0,0,64,64);
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){const k=(x+y)%4;g.fillStyle=k<2?'#2b313a':'#15181d';g.fillRect(x*8,y*8,8,8);
+  g.fillStyle=k<2?'rgba(255,255,255,.07)':'rgba(0,0,0,.25)';if(k<2)g.fillRect(x*8,y*8,8,2);else g.fillRect(x*8,y*8,2,8)}});
+// section lining: one line per 6 units at 45 degrees, mapped from the cut face coordinates
+const hatch=tex(16,16,g=>{g.fillStyle='#0d2843';g.fillRect(0,0,16,16);g.fillStyle='#2f6194';g.fillRect(0,7,16,2)});
+const std=(c,r,m,x)=>new T.MeshStandardMaterial(Object.assign({color:LC(c),roughness:r,metalness:m},x||{}));
+const SURF={wrap:()=>new T.MeshPhysicalMaterial({color:LC(0xffffff),roughness:.36,metalness:.25,clearcoat:1,clearcoatRoughness:.12,map:twill}),
+ alu:()=>std(0xc3ccd6,.3,1),blue:()=>std(0x2a64b0,.3,.85),dark:()=>std(0x1c222b,.34,.9),steel:()=>std(0xdfe5eb,.2,1),ti:()=>std(0x939eab,.26,1),
+ ss:()=>std(0xb4bec9,.26,1),alu2:()=>std(0xa9b3be,.28,1),chrome:()=>std(0xf4f7fa,.07,1),peek:()=>std(0xcbbf9f,.55,0),black:()=>std(0x0f1317,.55,.1),white:()=>std(0xe9eef3,.45,0)};
+const capS=std(0xffffff,.8,0,{map:hatch,side:T.DoubleSide}),capM=std(0x24598f,.6,0,{side:T.DoubleSide});
+const edgeM=new T.LineBasicMaterial({color:LC(0x9cc0e2),transparent:true,opacity:.45,toneMapped:false});
+// moving parts that turn about another axis are cut with clipping planes instead; their back faces, seen through the cut, read as the cut face
+const CLIP=[new T.Plane(new T.Vector3(0,-1,0),0),new T.Plane(new T.Vector3(0,0,-1),0)],CL={clippingPlanes:CLIP,clipIntersection:true,clipShadows:true};
+const capB=new T.MeshBasicMaterial(Object.assign({color:LC(0x24598f),side:T.BackSide,toneMapped:false},CL));
+const HL=LC(0x0f3a66);
+
+// ---------- geometry ----------
+const pick=[],occ=[];
+const reg=(m,st,o)=>{m.userData.st=st;pick.push(m);if(o!==false)occ.push(m);m.castShadow=m.receiveShadow=true;return m};
+const arc=(c,r,a0,a1,n)=>{const o=[];for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;o.push([c+r*Math.cos(a),r*Math.sin(a)])}return o};
+// a closed profile [[x, r], ...] turned about the x axis over the remaining three quarters, with both cut faces closed and outlined
+const revolve=(prof,surf,cap,o)=>{o=o||{};const n=prof.length,seg=o.seg||48,ut=o.ut||14,ur=o.ur||60,hd=o.hd||1;
+ let A=0;for(let i=0;i<n;i++){const a=prof[i],b=prof[(i+1)%n];A+=a[0]*b[1]-b[0]*a[1]}const sg=A>0?1:-1;
+ const EN=prof.map((a,i)=>{const b=prof[(i+1)%n],dx=b[0]-a[0],dr=b[1]-a[1],l=Math.hypot(dx,dr)||1;return[sg*dr/l,-sg*dx/l]});
+ const sm=(e,f)=>{if(e[0]*f[0]+e[1]*f[1]<0.8)return e;const x=e[0]+f[0],y=e[1]+f[1],l=Math.hypot(x,y);return[x/l,y/l]};
+ const pos=[],nor=[],uv=[],idx=[];
+ for(let i=0;i<n;i++){const a=prof[i],b=prof[(i+1)%n];if(a[1]<1e-6&&b[1]<1e-6)continue;
+  const e=EN[i],na=sm(e,EN[(i+n-1)%n]),nb=sm(e,EN[(i+1)%n]),q0=pos.length/3;
+  for(let j=0;j<=seg;j++){const f=P0+(P1-P0)*j/seg,c=Math.cos(f),s=Math.sin(f);
+   pos.push(a[0],a[1]*c,a[1]*s,b[0],b[1]*c,b[1]*s);nor.push(na[0],na[1]*c,na[1]*s,nb[0],nb[1]*c,nb[1]*s);uv.push(f*ur/ut,a[0]/ut,f*ur/ut,b[0]/ut)}
+  for(let j=0;j<seg;j++){const q=q0+j*2;sg>0?idx.push(q,q+1,q+2,q+1,q+3,q+2):idx.push(q,q+2,q+1,q+1,q+2,q+3)}}
+ const ns=idx.length,tri=T.ShapeUtils.triangulateShape(prof.map(p=>new T.Vector2(p[0],p[1])),[]),ep=[];
+ for(const[f,nn,want]of[[P1,[0,0,1],1],[P0,[0,1,0],-1]]){const c=Math.abs(Math.cos(f))<1e-9?0:Math.cos(f),s=Math.abs(Math.sin(f))<1e-9?0:Math.sin(f),q0=pos.length/3;
+  for(const p of prof){pos.push(p[0],p[1]*c,p[1]*s);nor.push(nn[0],nn[1],nn[2]);uv.push((p[0]+hd*p[1])/6,(p[0]-hd*p[1])/6)}
+  for(const t of tri){const pa=prof[t[0]],pb=prof[t[1]],pd=prof[t[2]],ar=(pb[0]-pa[0])*(pd[1]-pa[1])-(pd[0]-pa[0])*(pb[1]-pa[1]);
+   (ar>0)===(want>0)?idx.push(q0+t[0],q0+t[1],q0+t[2]):idx.push(q0+t[0],q0+t[2],q0+t[1])}
+  for(let i=0;i<n;i++){const a=prof[i],b=prof[(i+1)%n];if(a[1]<1e-6&&b[1]<1e-6)continue;const k=0.25;
+   ep.push(a[0],a[1]*c+nn[1]*k,a[1]*s+nn[2]*k,b[0],b[1]*c+nn[1]*k,b[1]*s+nn[2]*k)}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.addGroup(0,ns,0);g.addGroup(ns,idx.length-ns,1);
+ const m=new T.Mesh(g,[surf,cap]),eg=new T.BufferGeometry();eg.setAttribute('position',new T.Float32BufferAttribute(ep,3));
+ m.add(new T.LineSegments(eg,edgeM));return m};
+
+// ---------- hardware ----------
+const aN=Math.asin(17/62),bN=Math.asin(17/56),cN=Math.asin(10/54),vA=Math.asin(10/27.5);
+const parts={};
+const add=(name,m,st,o)=>{parts[name]=m;sc.add(m);return reg(m,st,o)};
+add('wrap',revolve([...arc(62,62,PI,P0,16),...arc(228,62,P0,aN,16),...arc(228,56,bN,P0,16),...arc(62,56,P0,PI,16)],SURF.wrap(),capS,{seg:64}),'tank');
+add('liner',revolve([...arc(62,56,PI,P0,16),...arc(228,56,P0,bN,16),[322,17],[322,10],...arc(228,54,cN,P0,16),...arc(62,54,P0,PI,16)],SURF.alu(),capS,{seg:64,hd:-1}),'tank');
+add('body',revolve([[322,10],[326,10],[330,28],[346,28],[350,11.5],[358,11.5],[358,36],[440,36],[444,10],[446,10],[446,42],[442,46],[326,46],[322,42]],SURF.blue(),capS,{seg:56}),'reg');
+add('line1',revolve([[446,10],[478,10],[478,15],[446,15]],SURF.alu(),capS,{seg:40,hd:-1}),'valve');
+add('vbody',revolve([[478,10],...arc(512,27.5,PI-vA,vA,20),[546,10],[546,32],[542,36],[482,36],[478,32]],SURF.ss(),capS,{seg:56}),'valve');
+add('line2',revolve([[546,10],[600,10],[600,15],[546,15]],SURF.alu(),capS,{seg:40,hd:-1}),'nozzle');
+add('nozzle',revolve([[600,10],[645,RT],[651,RT],[740,EXITH],[740,15],[670,23],[600,23]],SURF.alu2(),capS,{seg:56}),'nozzle');
+add('poppet',revolve([...HIN],SURF.peek(),capM,{seg:32}),'reg');
+// hollow piston: stem and head in one part, carried by the seat gap
+const piston=new T.Group();sc.add(piston);
+{const m=revolve([[350,7],[424,7],[424,35],[412,35],[412,11.5],[350,11.5]],SURF.alu(),capM,{seg:48});piston.add(m);parts.piston=m;reg(m,'reg')}
+// spring stack: a helix, cut by the clipping planes; it stretches with the gap
+const spring=new T.Group();spring.position.x=359;sc.add(spring);
+{class Hx extends T.Curve{getPoint(t,o){o=o||new T.Vector3();const a=t*PI*2*7.5;return o.set(t*53,23*Math.cos(a),23*Math.sin(a))}}
+ const g=new T.TubeGeometry(new Hx(),720,2.6,8,false),m=new T.Mesh(g,Object.assign(SURF.steel(),CL,{side:T.DoubleSide}));
+ spring.add(m);parts.spring=m;reg(m,'reg',false)}
+// ball: a sphere with a full bore along x when open, turned a quarter about the stem (y) to close
+const ball=new T.Group();ball.position.x=512;sc.add(ball);
+{const t1=Math.acos(9/27),pts=[];for(let i=0;i<=40;i++){const t=-t1+2*t1*i/40;pts.push(new T.Vector2(27*Math.cos(t),27*Math.sin(t)))}
+ const og=new T.LatheGeometry(pts,64).rotateZ(-P0),bg=new T.CylinderGeometry(9,9,2*27*Math.sin(t1),48,1,true).rotateZ(-P0);
+ // the bore wall faces the axis: turn its normals and winding inward
+ {const nm=bg.attributes.normal;for(let i=0;i<nm.count*3;i++)nm.array[i]*=-1;const ix=bg.index.array;for(let i=0;i<ix.length;i+=3){const t=ix[i+1];ix[i+1]=ix[i+2];ix[i+2]=t}}
+ const cm=Object.assign(SURF.chrome(),CL);
+ const o=new T.Mesh(og,cm),b=new T.Mesh(bg,cm);ball.add(o,b,new T.Mesh(og,capB),new T.Mesh(bg,capB));parts.ball=o;reg(o,'valve',false);reg(b,'valve',false);
+ // the gas in the bore turns with the ball
+ const gm=new T.MeshBasicMaterial(Object.assign({color:new T.Color(),side:T.DoubleSide,toneMapped:false},CL));
+ const gb=new T.Mesh(new T.CylinderGeometry(8.7,8.7,2*27*Math.sin(t1)-0.6,32,1,false).rotateZ(-P0),gm);ball.add(gb);parts.boreGas=gb}
+// stem, servo and its horn
+{const m=new T.Mesh(new T.CylinderGeometry(2.6,2.6,24,24),Object.assign(SURF.steel(),CL));m.position.set(512,38,0);
+ const mb=new T.Mesh(m.geometry,capB);m.add(mb);sc.add(m);parts.stem=m;reg(m,'valve',false);
+ const sv=new T.Mesh(new T.BoxGeometry(44,26,30),SURF.black());sv.position.set(512,63,0);sc.add(sv);parts.servo=sv;reg(sv,'valve');
+ const cp=new T.Mesh(new T.CylinderGeometry(6,6,4,32),SURF.alu());cp.position.set(512,48,0);sc.add(cp);reg(cp,'valve');
+ const hz=new T.Group();hz.position.set(512,77.4,0);sc.add(hz);
+ const hb=new T.Mesh(new T.CylinderGeometry(5,5,2.8,32),SURF.white()),ha=new T.Mesh(new T.BoxGeometry(5,2,30),SURF.white());ha.position.z=-8;hz.add(hb,ha);reg(hb,'valve');reg(ha,'valve');parts.horn=hz}
+// the jet has nothing solid to pick: a hidden cylinder stands in for it
+{const m=new T.Mesh(new T.CylinderGeometry(30,30,300,16).rotateZ(-P0),new T.MeshBasicMaterial({visible:false}));m.position.x=890;sc.add(m);m.userData.st='jet';pick.push(m)}
+// centre line on the axis, where the two cut faces meet
+{const g=new T.BufferGeometry().setFromPoints([new T.Vector3(-14,0,0),new T.Vector3(1075,0,0)]),l=new T.Line(g,new T.LineDashedMaterial({color:LC(0x93a7bb),dashSize:14,gapSize:6,transparent:true,opacity:.45,toneMapped:false}));
+ l.computeLineDistances();l.position.set(0,0.3,0.3);sc.add(l)}
+// thrust on the hardware, opposite to the jet
+const arrow=new T.Group();arrow.position.set(736,60,0);sc.add(arrow);
+const AM=new T.MeshBasicMaterial({color:LC(0x3d95ff),toneMapped:false});
+const shaft=new T.Mesh(new T.CylinderGeometry(1.5,1.5,1,12).rotateZ(-P0).translate(0.5,0,0),AM),head=new T.Mesh(new T.ConeGeometry(5,13,24).rotateZ(P0),AM);arrow.add(shaft,head);
+
+// ---------- gas ----------
+const VS='attribute vec4 c;varying vec4 v;void main(){v=c;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+ FS='varying vec4 v;void main(){if(v.a<0.01)discard;gl_FragColor=v;}';
+const gasMat=o=>new T.ShaderMaterial(Object.assign({vertexShader:VS,fragmentShader:FS,transparent:true,side:T.DoubleSide},o));
+const quads=n=>{const ix=new Uint32Array(n*6);for(let q=0;q<n;q++){const b=q*4;ix[q*6]=b;ix[q*6+1]=b+1;ix[q*6+2]=b+2;ix[q*6+3]=b;ix[q*6+4]=b+2;ix[q*6+5]=b+3}return ix};
+const dyn=(nv,mat,ix,ro)=>{const g=new T.BufferGeometry(),p=new Float32Array(nv*3),c=new Float32Array(nv*4);
+ g.setAttribute('position',new T.BufferAttribute(p,3).setUsage(T.DynamicDrawUsage));g.setAttribute('c',new T.BufferAttribute(c,4).setUsage(T.DynamicDrawUsage));g.setIndex(new T.BufferAttribute(ix,1));
+ g.boundingSphere=new T.Sphere(new T.Vector3(530,0,0),800);const m=new T.Mesh(g,mat);m.frustumCulled=false;m.renderOrder=ro;sc.add(m);return{g,p,c}};
+// tank: one cell on each cut face
+const tankU={value:new T.Color()};
+{const prof=[...arc(62,54,PI,P0,16),...arc(228,54,P0,cN,16),[282,10],[282,0]],tri=T.ShapeUtils.triangulateShape(prof.map(p=>new T.Vector2(p[0],p[1])),[]),pos=[],idx=[];
+ for(const pl of[0,1]){const q0=pos.length/3;for(const p of prof)pl?pos.push(p[0],0,p[1]):pos.push(p[0],p[1],0);for(const t of tri)idx.push(q0+t[0],q0+t[1],q0+t[2])}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);
+ const m=new T.Mesh(g,new T.ShaderMaterial({uniforms:{c:tankU},vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.0);}',side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2}));sc.add(m)}
+// passage and jet on the cut faces: strips across the flow, each coloured by the field at its station; inside the ball the bore carries it
+const XS=[];for(let x=282;x<1060;x+=2){if(x>=486&&x+2<=538)continue;XS.push(x)}
+const NQ=XS.length*4,SEC=dyn(NQ*4,gasMat({polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2}),quads(NQ),1);
+// the jet's own surface beyond the exit, translucent
+const JX=[];for(let x=740;x<=1060;x+=4)JX.push(x);const JS=28,JC=[],JN=[];for(let j=0;j<=JS;j++){const f=P0+(P1-P0)*j/JS;JC.push(Math.cos(f));JN.push(Math.sin(f))}
+const jix=[];for(let i=0;i<JX.length-1;i++)for(let j=0;j<JS;j++){const a=i*(JS+1)+j,b=a+JS+1;jix.push(a,b,a+1,a+1,b,b+1)}
+// its edge is lit where the surface turns away from the camera, so the plume reads against the background whatever the field colour
+const JET=dyn(JX.length*(JS+1),new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,
+ vertexShader:'attribute vec4 c;varying vec4 v;varying float f;void main(){v=c;vec4 mv=modelViewMatrix*vec4(position,1.0);vec3 n=normalize(normalMatrix*vec3(0.0,position.y,position.z));f=1.0-abs(dot(n,normalize(-mv.xyz)));gl_Position=projectionMatrix*mv;}',
+ fragmentShader:'varying vec4 v;varying float f;void main(){if(v.a<0.01)discard;float r=pow(f,2.5);gl_FragColor=vec4(mix(v.rgb,vec3(0.86,0.93,1.0),r*0.55),v.a*(0.55+1.2*r));}'}),new Uint32Array(jix),2);
+// tracers: squares in the tank, streaks along the passage, laid on the cut faces just in front of the gas
+const TQ=N0+MAXF,TRC=dyn(TQ*4,gasMat({depthWrite:false}),quads(TQ),3);
+
+let lg=-1,lv=-1;
+const put=(A,k,x,y,z)=>{A[k]=x;A[k+1]=y;A[k+2]=z};
+const col=(C4,k,c,a)=>{for(let i=0;i<4;i++){C4[k+i*4]=c[0];C4[k+i*4+1]=c[1];C4[k+i*4+2]=c[2];C4[k+i*4+3]=a}};
+// a quad from x0 to x1 between radii (ra0, ra1) and (rb0, rb1) on cut face pl (0: z = 0, upper; 1: y = 0, front), lifted by e toward the viewer
+const quad=(S,q,x0,x1,ra0,ra1,rb0,rb1,pl,c,a,e)=>{const k=q*12;
+ if(pl){put(S.p,k,x0,e,ra0);put(S.p,k+3,x1,e,ra1);put(S.p,k+6,x1,e,rb1);put(S.p,k+9,x0,e,rb0)}
+ else{put(S.p,k,x0,ra0,e);put(S.p,k+3,x1,ra1,e);put(S.p,k+6,x1,rb1,e);put(S.p,k+9,x0,rb0,e)}col(S.c,q*16,c,a)};
+const DK=[2/255,12/255,22/255],LT=[1,1,1];
+upd3=(st,dts,wpp)=>{const F=FIELDS[field];AMB.p=PA;const amb=LUTA[band(F.t(AMB))];
+ piston.position.x=gap;spring.scale.x=(53+gap)/53;ball.rotation.y=(1-st.valve)*P0;parts.horn.rotation.y=st.valve*P0;
+ if(Math.abs(gap-lg)>0.03||Math.abs(st.valve-lv)>0.004){lg=gap;lv=st.valve;R.shadowMap.needsUpdate=true}
+ {const c=LUTA[band(F.t(sample(100,st,so)))];tankU.value.setRGB(c[0],c[1],c[2])}
+ {const c=LUTA[band(F.t(sample(512,st,so)))];parts.boreGas.material.color.setRGB(c[0],c[1],c[2]).convertSRGBToLinear()}
+ let q=0;
+ for(const x0 of XS){const x1=x0+2,xm=x0+1;sample(xm,st,so);const c=LUTA[band(F.t(so))],al=xm>740?Math.max(0,so.j):1,sp=xm>=SEP&&xm<=740;
+  const a0=hinAt(x0),a1=hinAt(x1),f0=flowH(x0),f1=flowH(x1),w0=sp?hAt(x0):f0,w1=sp?hAt(x1):f1;
+  for(let pl=0;pl<2;pl++){quad(SEC,q++,x0,x1,a0,a1,f0,f1,pl,c,al,0);quad(SEC,q++,x0,x1,f0,f1,w0,w1,pl,amb,sp?1:0,0)}}
+ SEC.g.attributes.position.needsUpdate=SEC.g.attributes.c.needsUpdate=true;
+ for(let i=0;i<JX.length;i++){const x=JX[i];sample(x,st,so);const h=flowH(x),c=LUTA[band(F.t(so))],a=Math.max(0,so.j)*0.42;
+  for(let j=0;j<=JS;j++){const k=i*(JS+1)+j;put(JET.p,k*3,x,h*JC[j],h*JN[j]);JET.c[k*4]=c[0];JET.c[k*4+1]=c[1];JET.c[k*4+2]=c[2];JET.c[k*4+3]=a}}
+ JET.g.attributes.position.needsUpdate=JET.g.attributes.c.needsUpdate=true;
+ const k=st.Fb/Math.max(1,PERF.pk);arrow.visible=k>=0.08;if(arrow.visible){const L=Math.max(26,110*k);shaft.scale.x=L-12;shaft.position.x=-(L-12);head.position.x=-L+6.5}
+ // tracers
+ const ps=Math.max(0.8,1.7*wpp),lt=F.t(sample(100,st,so))>0.6,E=0.35;let n=0;
+ for(let i=0;i<nT;i++){const y=ty[i],r=Math.abs(y);quad(TRC,n++,tx[i]-ps/2,tx[i]+ps/2,r-ps/2,r-ps/2,r+ps/2,r+ps/2,y<0?1:0,lt?DK:LT,lt?.42:.5,E)}
+ for(let i=0;i<nF;i++){const x=fx[i];if(x>486&&x<538&&st.valve<0.6)continue;
+  sample(x,st,so);const h=flowH(x),hi=hinAt(x),e=fe[i],r=hi+Math.abs(e)*(h-hi)*0.92,d=F.t(so)>0.6,a=(x>740?Math.max(0,so.j):1)*clamp(so.u/90,0.28,1)*(d?.8:.85);
+  if(a<=0.01)continue;const len=clamp(so.u*KU*dts,ps,70);quad(TRC,n++,x-len,x,r-ps/2,r-ps/2,r+ps/2,r+ps/2,e<0?1:0,d?DK:LT,a,E)}
+ TRC.g.setDrawRange(0,n*6);TRC.g.attributes.position.needsUpdate=TRC.g.attributes.c.needsUpdate=true};
+
+// ---------- camera ----------
+// each view: the box that must fit on screen and the direction the camera looks from (dp: on a tall, narrow view, where a
+// side view of the whole line would leave it a thin strip). The distance is found by keeping every corner of the box in frame.
+const VIEWS={all:{b:[[0,1000],[-62,80],[-62,62]],d:[-0.2,0.5,1],dp:[-0.78,0.55,0.62]},tank:{b:[[0,330],[-62,62],[-62,62]],d:[-0.34,0.46,1]},
+ reg:{b:[[306,462],[-46,56],[-46,46]],d:[-0.3,0.5,1]},valve:{b:[[446,590],[-36,80],[-36,36]],d:[-0.26,0.62,1]},
+ nozzle:{b:[[578,752],[-24,30],[-24,24]],d:[-0.3,0.46,1]},jet:{b:[[690,1060],[-45,66],[-45,45]],d:[-0.2,0.5,1],dp:[-0.7,0.5,0.7]}};
+const fc=new T.PerspectiveCamera(),cv3=new T.Vector3();
+const fit=s=>{const V=VIEWS[s],B=V.b,tg=new T.Vector3((B[0][0]+B[0][1])/2,(B[1][0]+B[1][1])/2,(B[2][0]+B[2][1])/2),dir=new T.Vector3(...(cam.aspect<1.3&&V.dp?V.dp:V.d)).normalize();
+ fc.fov=cam.fov;fc.aspect=cam.aspect;fc.near=1;fc.far=20000;fc.updateProjectionMatrix();
+ let lo=20,hi=8000;
+ for(let i=0;i<26;i++){const d=(lo+hi)/2;fc.position.copy(tg).addScaledVector(dir,d);fc.lookAt(tg);fc.updateMatrixWorld();let ok=true;
+  for(let k=0;k<8&&ok;k++){cv3.set(B[0][k&1],B[1][(k>>1)&1],B[2][(k>>2)&1]).project(fc);if(cv3.z>1||Math.abs(cv3.x)>0.86||Math.abs(cv3.y)>0.72)ok=false}
+  ok?hi=d:lo=d}
+ return{tg,off:dir.multiplyScalar(hi)}};
+goTo=(s,now)=>{const f=fit(s);userMoved=false;
+ if(now||reduce){ctl.target.copy(f.tg);cam.position.copy(f.tg).add(f.off);fly=null;ctl.update();return}
+ fly={tg0:ctl.target.clone(),off0:cam.position.clone().sub(ctl.target),tg1:f.tg,off1:f.off,u:0}};
+const D0=new T.Vector3(),D1=new T.Vector3();
+const flyStep=wdt=>{if(!fly)return;fly.u=Math.min(1,fly.u+wdt/0.9);const u=fly.u,e=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;
+ ctl.target.lerpVectors(fly.tg0,fly.tg1,e);const l0=fly.off0.length(),l1=fly.off1.length();
+ D0.copy(fly.off0).normalize();D1.copy(fly.off1).normalize();D0.lerp(D1,e).normalize();cam.position.copy(ctl.target).addScaledVector(D0,l0*Math.pow(l1/l0,e));if(u>=1)fly=null};
+render3=(wdt,st,dts)=>{flyStep(wdt);ctl.update();const wpp=2*cam.position.distanceTo(ctl.target)*Math.tan(cam.fov*PI/360)/Math.max(1,HV);upd3(st,dts,wpp);R.render(sc,cam)};
+R.compile&&R.compile(sc,cam);
+
+// ---------- picking: hover lights up a component, a click frames it ----------
+const ray=new T.Raycaster(),mv=new T.Vector2(),pv=new T.Vector3();
+const pickAt=(x,y)=>{mv.set(x/W*2-1,-(y/HV)*2+1);ray.setFromCamera(mv,cam);const h=ray.intersectObjects(pick,false);return h.length?h[0].object.userData.st:null};
+let mouse=null,down=null,mouseMoved=false;
+b3.addEventListener('pointermove',e=>{const r=b3.getBoundingClientRect();mouse=[e.clientX-r.left,e.clientY-r.top];mouseMoved=true});
+b3.addEventListener('pointerleave',()=>{mouse=null;mouseMoved=true});
+b3.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+b3.addEventListener('pointerup',e=>{if(!down)return;const m=Math.hypot(e.clientX-down[0],e.clientY-down[1]);down=null;if(m>5)return;
+ const r=b3.getBoundingClientRect(),s=pickAt(e.clientX-r.left,e.clientY-r.top);if(s){setStage(s);goTo(s)}});
+const setHL=s=>{for(const m of pick){const mt=Array.isArray(m.material)?m.material[0]:m.material;if(mt.emissive)mt.emissive.copy(s&&m.userData.st===s?HL:BLACK)}};
+const BLACK=new T.Color(0);
+hover=()=>{if(!mouseMoved||down)return;mouseMoved=false;const s=mouse?pickAt(mouse[0],mouse[1]):null;if(s===hoverSt)return;hoverSt=s;setHL(s);b3.style.cursor=s?'pointer':''};
+proj=(x,y,z)=>{pv.set(x,y,z).project(cam);if(pv.z>1)return null;return[(pv.x+1)/2*W,(1-pv.y)/2*HV]};
+// a note whose point is hidden behind hardware from this camera is drawn faint
+const oc=new T.Vector3(),od=new T.Vector3();
+occluded=(x,y,z)=>{oc.copy(cam.position);od.set(x,y,z).sub(oc);const d=od.length();od.normalize();ray.set(oc,od);ray.far=d-4;const h=ray.intersectObjects(occ,false);ray.far=Infinity;return h.length>0};
+}
 
 // ---------- controls ----------
 const fireB=el('bfire');
 const setBtn=()=>{fireB.textContent=tD>=TEND?'Refill and run':'Open valve';fireB.disabled=playing};
-const refill=()=>{tD=T0;playing=false;intro=-1;lead=false;gap=0;fill();setBtn()};
-fireB.addEventListener('click',()=>{if(playing)return;unlock();if(tD>=TEND)refill();
- // from the film view, go back to the section and give the camera a moment before the valve turns
- if(stage==='flight'){setStage('all');tD=-0.24}else tD=0;
- playing=true;lead=stage==='all';setBtn()});
-const setStage=s=>{stage=s;qa('[data-st]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.st===s));
- if(s!=='flight')intro=-1;
- qa('#bcap [data-c]').forEach(d=>d.hidden=d.dataset.c!==s);fit()};
-// the film gets a taller stage than the section: 16:9 across the panel, as far as the window allows
-const baseH=()=>innerWidth<=700?320:clamp(innerHeight*0.5,340,470);
-const fit=()=>{const big=stage==='flight'&&clipOK;
- bv.style.height=big?Math.round(Math.max(baseH(),Math.min(bv.clientWidth*9/16,innerHeight-150)))+'px':'';
- if(big&&reduce)bv.scrollIntoView({block:'nearest'})};
-addEventListener('resize',fit);
-bv.addEventListener('transitionend',e=>{if(e.propertyName==='height'&&stage==='flight')bv.scrollIntoView({block:'nearest',behavior:'smooth'})});
-// picking a view by hand stops the show from switching to the film by itself
-qa('[data-st]').forEach(b=>b.addEventListener('click',()=>{lead=false;unlock();setStage(b.dataset.st)}));
+const refill=()=>{tD=T0;playing=false;gap=0;fill();setBtn()};
+fireB.addEventListener('click',()=>{if(playing)return;if(tD>=TEND)refill();tD=0;playing=true;setBtn()});
+const setStage=s=>{stage=s;qa('[data-st]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.st===s));qa('#bcap [data-c]').forEach(d=>d.hidden=d.dataset.c!==s)};
+// a view button frames its component, and frames it again if pressed again
+qa('[data-st]').forEach(b=>b.addEventListener('click',()=>{setStage(b.dataset.st);goTo(b.dataset.st)}));
 qa('[data-fd]').forEach(b=>b.addEventListener('click',()=>{field=b.dataset.fd;qa('[data-fd]').forEach(q=>q.setAttribute('aria-pressed',q===b))}));
 
 // ---------- design values: tank fill pressure, regulator set pressure, throat diameter ----------
 const PIN={tankBar:el('p-tank'),regBar:el('p-reg'),throatMm:el('p-thr')},PDEC={tankBar:0,regBar:0,throatMm:2},baseB=el('p-base');
 const showParams=()=>{let same=true;for(const k in PIN){PIN[k].value=P[k];el('o-'+k).textContent=num(P[k],PDEC[k]);if(Math.abs(P[k]-Ph.BASE[k])>1e-9)same=false}baseB.disabled=same};
-const applyParams=o=>{Ph.set(o);build();if(stage==='flight')setStage('all');refill();showParams();perf();window.dispatchEvent(new Event('dart-params'))};
+const applyParams=o=>{Ph.set(o);build();refill();showParams();perf();window.dispatchEvent(new Event('dart-params'))};
 for(const k in PIN)PIN[k].addEventListener('input',()=>applyParams({[k]:+PIN[k].value}));
 baseB.addEventListener('click',()=>applyParams(Ph.BASE));
 
-// ---------- camera ----------
-// each view is centre x, centre y, width and height in drawing units; with the film, the view first dives into the nozzle, where the film opens
-const VIEWS={all:[490,-4,1110,200],tank:[150,0,340,170],reg:[386,0,156,120],valve:[512,-18,150,140],nozzle:[672,0,200,96],jet:[856,0,350,130]},VFILM=[694,0,104,46];
-// snap: the first frame after the page opens takes the view at once
-const cam={x:490,y:-4,s:1};let snap=true;
+// ---------- sizes: the 3D view on top, the field along the flow path in a band beneath it ----------
 let W=0,Hh=0,HV=0,PH=0,dpr=1;
-// called at the start of every frame as well: setting a canvas size clears it, so it must happen before the drawing, not after
-const size=()=>{const w=bv.clientWidth,h=bv.clientHeight,d=Math.min(devicePixelRatio||1,2);if(w===W&&h===Hh&&d===dpr)return;
- W=w;Hh=h;dpr=d;cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr)};
-new ResizeObserver(size).observe(bv);
-const SX=x=>(x-cam.x)*cam.s+W/2,SY=y=>(y-cam.y)*cam.s+HV/2,WX=sx=>(sx-W/2)/cam.s+cam.x;
-const toWorld=()=>cx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(W/2-cam.x*cam.s),dpr*(HV/2-cam.y*cam.s));
-const toScreen=()=>cx.setTransform(dpr,0,0,dpr,0,0);
-cv.addEventListener('click',e=>{if(stage!=='all')return;const r=cv.getBoundingClientRect();if(e.clientY-r.top>HV)return;const wx=WX(e.clientX-r.left);
- lead=false;setStage(wx<310?'tank':wx<460?'reg':wx<565?'valve':wx<745?'nozzle':'jet')});
+const size=()=>{const w=bv.clientWidth,h=bv.clientHeight,d=Math.min(devicePixelRatio||1,2);if(w===W&&h===Hh&&d===dpr)return false;
+ W=w;Hh=h;dpr=d;cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr);PH=Math.round(clamp(Hh*0.24,72,132));HV=Hh-PH;
+ if(R&&W>0){R.setPixelRatio(dpr);R.setSize(W,HV,false);b3.style.height=HV+'px';cam.aspect=W/HV;cam.updateProjectionMatrix()}return W>0};
 
-// ---------- drawing the hardware as a section (drawing units, after the camera transform) ----------
-const rr=(x,y,w,h,r)=>{cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()};
-const px=n=>n/cam.s;
-// a cut solid: fill, 45 degree section lining, outline. path() must leave the shape as the current path
-const solid=(path,x0,x1,dir=1)=>{path();cx.fillStyle=C.solid;cx.fill();cx.save();cx.clip();
- cx.beginPath();const sp=Math.max(6,px(5));for(let x=Math.floor((x0-180)/sp)*sp;x<x1+180;x+=sp){cx.moveTo(x,-90*dir);cx.lineTo(x+180,90*dir)}
- cx.strokeStyle=C.hatch;cx.lineWidth=px(1);cx.stroke();cx.restore();path();cx.strokeStyle=C.edge;cx.lineWidth=px(1);cx.stroke()};
-const part=path=>{path();cx.fillStyle=C.part;cx.fill();cx.strokeStyle=C.pedge;cx.lineWidth=px(1);cx.stroke()};
-const cavity=(x,y,w,h)=>{cx.fillStyle=C.bg;cx.fillRect(x,y,w,h)};
-const nozzlePath=()=>{cx.beginPath();cx.moveTo(600,-26);cx.lineTo(740,-26);cx.lineTo(740,26);cx.lineTo(600,26);cx.closePath()};
-const bodies=()=>{
- solid(()=>rr(0,-62,290,124,62),0,290);
- solid(()=>{cx.beginPath();cx.rect(282,-17,42,34)},282,324,-1);
- solid(()=>rr(322,-46,124,92,2),322,446);
- cavity(328,-28,22,56);cavity(358,-36,82,72);
- solid(()=>{cx.beginPath();cx.rect(446,-15,32,30)},446,478,-1);
- solid(()=>rr(478,-36,68,72,2),478,546);
- solid(()=>{cx.beginPath();cx.rect(546,-15,54,30)},546,600,-1);
- solid(nozzlePath,600,740)};
-const moving=(st,bt)=>{const hx=412+gap;
- // seat seal on its carrier
- cx.fillStyle=C.edge;cx.fillRect(341.8,-28,2.4,56);part(()=>rr(338,-7.5,11.5,15,1.5));
- // spring stack between the body shoulder and the piston head
- cx.strokeStyle=C.pedge;cx.lineWidth=px(1.2);cx.lineJoin='round';
- for(const sy of[-1,1]){cx.beginPath();const n=10;for(let i=0;i<=n;i++){const qx=359+(hx-359)*i/n,qy=sy*(23+(i%2?7:-7));i?cx.lineTo(qx,qy):cx.moveTo(qx,qy)}cx.stroke()}
- // hollow piston: stem walls and head, bore left open
- for(const sy of[-1,1]){part(()=>{cx.beginPath();cx.rect(350+gap,sy>0?7:-11.5,62,4.5)});part(()=>{cx.beginPath();cx.rect(hx,sy>0?7:-35,12,28)})}
- // ball with its bore, stem and servo
- part(()=>{cx.beginPath();cx.arc(512,0,27,0,6.2832)});
- cx.save();cx.translate(512,0);cx.rotate((1-st.valve)*Math.PI/2);cx.fillStyle=st.valve>0.02?bt:C.bg;cx.fillRect(-27.5,-9,55,18);
- cx.strokeStyle=C.pedge;cx.lineWidth=px(1);cx.beginPath();cx.moveTo(-25.5,-9);cx.lineTo(25.5,-9);cx.moveTo(-25.5,9);cx.lineTo(25.5,9);cx.stroke();cx.restore();
- part(()=>{cx.beginPath();cx.rect(509.5,-48,5,21)});
- rr(490,-76,44,28,1.5);cx.fillStyle=C.bg;cx.fill();cx.strokeStyle=C.edge;cx.lineWidth=px(1);cx.stroke();
- cx.save();cx.translate(512,-62);cx.rotate(-0.8+1.6*st.valve);cx.fillStyle=C.pedge;cx.fillRect(-1.5,-11,3,22);cx.restore()};
-// contours: the tank as one cell, the passage and the jet as strips across the flow, each coloured by the field at its station
-const AMB={p:PA,T:293,M:0,u:0};
-const contours=st=>{const F=FIELDS[field],ambC=LUT[band(F.t(AMB))];
- rr(8,-54,274,108,54);cx.fillStyle=LUT[band(F.t(sample(100,st,so)))];cx.fill();
- const x0=Math.max(282,WX(0)),x1=Math.min(1060,WX(W)),dx=Math.max(0.5,px(1.5));
- for(let x=x0;x<x1;x+=dx){sample(x+dx/2,st,so);if(x>=740&&so.j<=0)break;
-  const xm=x+dx/2,h=flowH(xm),hi=hinAt(xm),w=dx+px(0.6);
-  if(xm>=SEP&&xm<=740){const hw=hAt(xm);cx.fillStyle=ambC;cx.fillRect(x,-hw,w,2*hw)}   // still air between the separated jet and the wall
-  cx.fillStyle=LUT[band(F.t(so))];
-  if(x>=740)cx.globalAlpha=so.j;
-  if(hi>0){cx.fillRect(x,-h,w,h-hi);cx.fillRect(x,hi,w,h-hi)}else cx.fillRect(x,-h,w,2*h)}
- cx.globalAlpha=1;return LUT[band(F.t(sample(512,st,so)))]};
-const tracers=(st,dts)=>{const F=FIELDS[field],lt=F.t(sample(100,st,so))>0.6,ps=clamp(0.9+0.25*cam.s,1.1,2.4);
- cx.fillStyle=lt?'rgba(2,12,22,.42)':'rgba(241,245,249,.45)';
- for(let i=0;i<nT;i++)cx.fillRect(tx[i]-px(ps/2),ty[i]-px(ps/2),px(ps),px(ps));
- let dark=null;
- for(let i=0;i<nF;i++){const x=fx[i];if(x>486&&x<538&&st.valve<0.6)continue;
-  sample(x,st,so);const h=flowH(x),hi=hinAt(x),e=fe[i],y=(e<0?-1:1)*(hi+Math.abs(e)*(h-hi)*0.92),d=F.t(so)>0.6;
-  if(d!==dark){cx.fillStyle=d?'rgba(2,12,22,.8)':'rgba(255,255,255,.85)';dark=d}
-  cx.globalAlpha=(x>740?Math.max(0,so.j):1)*clamp(so.u/90,0.28,1);
-  const len=clamp(so.u*KU*dts,px(ps),70);cx.fillRect(x-len,y-px(ps/2),len,px(ps))}
- cx.globalAlpha=1};
-const centreline=()=>{cx.strokeStyle='rgba(147,167,187,.35)';cx.lineWidth=px(1);cx.setLineDash([px(14),px(4),px(2),px(4)]);cx.beginPath();cx.moveTo(-14,0);cx.lineTo(1075,0);cx.stroke();cx.setLineDash([])};
-// thrust on the hardware, opposite to the jet
-const thrust=st=>{const k=st.Fb/Math.max(1,PERF.pk);if(k<0.08||stage!=='all')return;
- const L=90*k,x0=736,y=-40;cx.strokeStyle=C.blue;cx.fillStyle=C.blue;cx.lineWidth=px(2);
- cx.beginPath();cx.moveTo(x0,y);cx.lineTo(x0-L+7,y);cx.stroke();cx.beginPath();cx.moveTo(x0-L,y);cx.lineTo(x0-L+10,y-4.5);cx.lineTo(x0-L+10,y+4.5);cx.closePath();cx.fill()};
-
-// ---------- annotations (screen space) ----------
-// a boxed note with a leader to a point on the drawing: first line is the station name, the rest are live values
-// translucent rounded plate behind a note, no outline
+// ---------- labels (screen space, over the 3D view) ----------
+// a plate with a leader to a point on the hardware: first line is the part, the rest are live values. Plates keep clear of each other;
+// a point hidden behind hardware from the current camera gets a faint plate
 const rbx=(x,y,w,h,r)=>{cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()};
-const note=(wx,wy,lines,dx,dy,col)=>{const ax=SX(wx),ay=SY(wy);cx.font='500 11px '+MONO;let tw=0;for(const l of lines)tw=Math.max(tw,cx.measureText(l).width);
- const bw=tw+14,bh=lines.length*14+8;let lx=clamp(ax+dx-bw/2,6,W-bw-6),ly=clamp(ay+dy-(dy<0?bh:0),6,HV-bh-4);
- const ex=clamp(ax,lx,lx+bw),ey=dy<0?ly+bh:ly;
- cx.strokeStyle='rgba(147,167,187,.7)';cx.lineWidth=1;cx.beginPath();cx.moveTo(ax,ay);cx.lineTo(ex,ey);cx.stroke();cx.fillStyle=C.ink;cx.fillRect(ax-1.5,ay-1.5,3,3);
- cx.fillStyle='rgba(2,12,22,.62)';rbx(lx,ly,bw,bh,5);cx.fill();
- cx.textBaseline='middle';lines.forEach((l,i)=>{cx.fillStyle=i?C.ink:(col||C.mut);cx.fillText(l,lx+7,ly+11+i*14)})};
-const annotate=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,on=st.md>0,small=W<720;
+let NOTES=[],occT=0;const OCC=new Map();
+const note=(p,lines,dx,dy,col)=>NOTES.push({p,lines,dx,dy,col});
+const drawNotes=reserved=>{const boxes=reserved.slice(),chk=occT===0;cx.font='500 11px '+MONO;cx.textBaseline='middle';
+ for(const n of NOTES){const a=proj(n.p[0],n.p[1],n.p[2]);if(!a||a[0]<-60||a[0]>W+60||a[1]<-60||a[1]>HV+60)continue;
+  let tw=0;for(const l of n.lines)tw=Math.max(tw,cx.measureText(l).width);const bw=Math.ceil(tw)+14,bh=n.lines.length*14+8;
+  let lx=clamp(a[0]+n.dx-bw/2,6,W-bw-6),ly=clamp(a[1]+n.dy-(n.dy<0?bh:0),6,HV-bh-6);
+  for(let k=0;k<12;k++){const o=boxes.find(b=>lx<b.x+b.w+6&&lx+bw+6>b.x&&ly<b.y+b.h+5&&ly+bh+5>b.y);if(!o)break;
+   const ny=n.dy<0?o.y-bh-5:o.y+o.h+5;if(ny>=6&&ny<=HV-bh-6)ly=ny;else lx=clamp(a[0]>o.x+o.w/2?o.x+o.w+8:o.x-bw-8,6,W-bw-6)}
+  boxes.push({x:lx,y:ly,w:bw,h:bh});
+  const key=n.lines[0];if(chk||!OCC.has(key))OCC.set(key,occluded(n.p[0],n.p[1],n.p[2]));
+  const ex=clamp(a[0],lx,lx+bw),ey=a[1]<ly?ly:a[1]>ly+bh?ly+bh:a[1];
+  cx.globalAlpha=OCC.get(key)?0.4:1;cx.strokeStyle='rgba(147,167,187,.7)';cx.lineWidth=1;cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(ex,ey);cx.stroke();
+  cx.fillStyle=C.ink;cx.fillRect(a[0]-1.5,a[1]-1.5,3,3);cx.fillStyle='rgba(2,12,22,.66)';rbx(lx,ly,bw,bh,5);cx.fill();
+  n.lines.forEach((l,i)=>{cx.fillStyle=i?C.ink:(n.col||C.mut);cx.fillText(l,lx+7,ly+11+i*14)})}
+ cx.globalAlpha=1};
+const annotate=st=>{NOTES=[];const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,on=st.md>0,small=W<720;
  const th=sample(648,st,{}),ex=sample(740,st,{}),vt=st.valve>=1?'open':st.valve>0?num(st.valve*100)+' %':'closed',gp=gap<0.15?'closed':num(gap/7*100)+' %';
+ const k=st.Fb/Math.max(1,PERF.pk),L=Math.max(26,110*k),thr=k>=0.08;
  if(stage==='all'){
-  if(small){note(145,-62,['TANK'],0,-12);note(384,-46,['REG'],0,-12);note(512,-76,['VALVE'],0,-10);note(648,26,['THROAT'],-14,12);note(740,26,['EXIT'],22,12);return}
-  note(145,-62,['TANK','p  '+num(bar,1)+' bar','T  '+num(tC)+' °C','m  '+num(st.m*1000)+' g'],0,-16);
-  note(384,-46,['REGULATOR','p  '+num(pc,1)+' bar','gap '+gp],-18,-16);
-  note(512,-76,['VALVE',vt],34,-14);
-  note(648,7,['THROAT','M  '+num(th.M,2),'p  '+num(th.p/1e5,1)+' bar','ṁ  '+num(st.md*1000)+' g/s'],-40,44);
-  note(740,12,['EXIT','M  '+num(ex.M,2),'p  '+num(ex.p/1e5,2)+' bar','T  '+num(ex.T-273.15)+' °C','u  '+num(ex.u)+' m/s'],90,40);
-  if(st.Fb>1)note(690,-40,['THRUST','F  '+num(st.Fb,1)+' N'],0,-16,C.blue)}
+  if(small){note([150,59,0],['TANK'],0,-14);note([386,44,0],['REGULATOR'],0,-14);note([512,18,0],['VALVE'],0,40);note([648,0,6],['NOZZLE'],0,26);
+   if(thr)note([736-L/2,60,0],['THRUST'],0,-12,C.blue);return}
+  note([150,59,0],['AIR TANK','p  '+num(bar,1)+' bar','T  '+num(tC)+' °C','m  '+num(st.m*1000)+' g'],0,-22);
+  note([386,44,0],['REGULATOR','p  '+num(pc,1)+' bar','gap '+gp],-10,-22);
+  note([462,15,0],['FEED LINE'],-6,-40);
+  note([526,76,8],['VALVE SERVO'],40,-16);
+  note([512,18,0],['BALL VALVE',vt],-20,70);
+  note([648,0,6],['NOZZLE THROAT','M  '+num(th.M,2),'p  '+num(th.p/1e5,1)+' bar','ṁ  '+num(st.md*1000)+' g/s'],-20,56);
+  note([740,0,13],['NOZZLE EXIT','M  '+num(ex.M,2),'p  '+num(ex.p/1e5,2)+' bar','T  '+num(ex.T-273.15)+' °C','u  '+num(ex.u)+' m/s'],90,44);
+  if(thr)note([736-L/2,60,0],['THRUST','F  '+num(st.Fb,1)+' N'],0,-18,C.blue)}
  else if(stage==='tank'){
-  note(150,0,['TANK  0.8 L','p  '+num(bar,1)+' bar','T  '+num(tC)+' °C','m  '+num(st.m*1000)+' g','ρ  '+num(st.m/(P.tankL/1000))+' kg/m³'],0,-20);
-  if(!small)note(60,-58,['COMPOSITE WRAP'],30,-18);note(284,0,['TO REGULATOR','ṁ  '+num(st.md*1000)+' g/s'],-20,50)}
+  note([150,24,0],['AIR  0.8 L','p  '+num(bar,1)+' bar','T  '+num(tC)+' °C','m  '+num(st.m*1000)+' g','ρ  '+num(st.m/(P.tankL/1000))+' kg/m³'],-30,-86);
+  note([110,-29.7,54.4],['CARBON WRAP'],-40,40);note([215,55,0],['ALUMINIUM LINER'],60,-40);
+  note([306,13.5,0],['NECK','ṁ  '+num(st.md*1000)+' g/s'],20,70)}
  else if(stage==='reg'){
-  note(343,-18,['SEAT','p in  '+num(bar,1)+' bar'],-30,-46);note(385,-9.5,['PISTON, HOLLOW'],6,-60);
-  note(385,26,['SPRING STACK'],10,46);note(436,-22,['OUTLET','p  '+num(pc,1)+' bar'],-6,-52);
-  note(350+gap/2,0,['GAP',gp],small?-34:-60,84,C.blue)}
+  note([341,7.5,0],['POPPET SEAT','p in  '+num(bar,1)+' bar'],-50,-50);note([380,9.2,0],['PISTON, HOLLOW'],10,-74);
+  note([395,0,23],['SPRING STACK'],20,58);note([432,22,0],['OUTLET','p  '+num(pc,1)+' bar'],40,-50);
+  note([350+gap/2,0,8],['SEAT GAP',gp],-70,64,C.blue);note([430,-22,40.4],['REGULATOR BODY'],30,40)}
  else if(stage==='valve'){
-  note(512,0,['BALL','bore '+vt],0,64,C.blue);note(512,-62,['SERVO','90° in '+num(P.valveS,2)+' s'],60,-28);
-  note(486,0,['INLET','p  '+num(pc,1)+' bar'],-40,44)}
+  note([512,18,0],['BALL','bore '+vt],0,80,C.blue);note([512,40,0],['STEM'],-70,-6);
+  note([530,70,15],['SERVO','90° in '+num(P.valveS,2)+' s'],70,-24);note([484,0,10],['INLET','p  '+num(pc,1)+' bar'],-60,48);
+  note([538,-17.2,31.6],['VALVE BODY'],60,40)}
  else if(stage==='nozzle'){
-  note(620,-8,['CONVERGING'],-6,-46);note(648,0,['THROAT  Ø '+num(P.throatMm,2)+' mm','M  '+num(th.M,2),'p  '+num(th.p/1e5,1)+' bar','u  '+num(th.u)+' m/s'],-20,52,C.blue);
-  note(700,-9,['DIVERGING','ε  '+num(EPS,2)],0,-52);
-  if(SEP<=740)note(SEP,-HSEP,['SEPARATION','p = ambient'],-30,-34);
-  note(738,8,['EXIT  Ø '+num(P.throatMm*Math.sqrt(EPS),2)+' mm','M  '+num(ex.M,2),'p  '+num(ex.p/1e5,2)+' bar','T  '+num(ex.T-273.15)+' °C'],small?-10:60,52)}
+  note([620,8.5,0],['CONVERGING'],-10,-46);
+  note([648,0,5.5],['THROAT  Ø '+num(P.throatMm,2)+' mm','M  '+num(th.M,2),'p  '+num(th.p/1e5,1)+' bar','u  '+num(th.u)+' m/s'],-30,52,C.blue);
+  note([700,9,0],['DIVERGING','ε  '+num(EPS,2)],10,-52);
+  if(SEP<=740)note([SEP,HSEP,0],['SEPARATION','p = ambient'],-40,-34);
+  note([738,0,11],['EXIT  Ø '+num(P.throatMm*Math.sqrt(EPS),2)+' mm','M  '+num(ex.M,2),'p  '+num(ex.p/1e5,2)+' bar','T  '+num(ex.T-273.15)+' °C'],small?0:70,52);
+  note([575,15,0],['FEED LINE'],-40,-40)}
  else if(stage==='jet'){
-  const pe=ex.p/1e5;note(900,10,['JET','u  '+num(ex.u)+' m/s','T  '+num(ex.T-273.15)+' °C','F  '+num(st.Fb,1)+' N',!on?'no flow':SEP<=740?'separated in the cone':pe>1.1?'under-expanded':'matched to ambient'],0,48);
-  note(740,-11.6,['EXIT','M  '+num(ex.M,2),'p  '+num(pe,2)+' bar'],30,-40)}};
-// colour scale, time and drawing note
+  const pe=ex.p/1e5;note([900,0,22],['JET','u  '+num(ex.u)+' m/s','T  '+num(ex.T-273.15)+' °C','F  '+num(st.Fb,1)+' N',!on?'no flow':SEP<=740?'separated in the cone':pe>1.1?'under-expanded':'matched to ambient'],0,48);
+  note([740,11.6,0],['EXIT','M  '+num(ex.M,2),'p  '+num(pe,2)+' bar'],30,-40);
+  if(thr)note([736-L/2,60,0],['THRUST','F  '+num(st.Fb,1)+' N'],-30,-18,C.blue)}};
+// colour scale, time and state; returns the areas the labels must keep clear of
 const legend=st=>{const F=FIELDS[field],bw=W<720?120:168,x0=W-bw-14,y0=12;cx.font='500 11px '+MONO;cx.textBaseline='alphabetic';
- 
  cx.fillStyle=C.mut;cx.fillText(F.name.toUpperCase()+(F.unit?'  '+F.unit:''),x0,y0+7);
  for(let i=0;i<NB;i++){cx.fillStyle=LUT[i];cx.fillRect(x0+bw*i/NB,y0+13,bw/NB+0.6,7)}
- 
  cx.fillStyle=C.mut;cx.font='10px '+MONO;F.ticks.forEach((v,i)=>{const qx=x0+bw*F.tk(v);cx.fillRect(qx-.5,y0+20,1,3);if(bw<150&&i%2)return;const s=num(v),w=cx.measureText(s).width;cx.fillText(s,clamp(qx-w/2,x0,x0+bw-w),y0+33)});
  cx.font='500 11px '+MONO;cx.fillStyle=C.ink;cx.fillText('t  '+num(Math.max(0,tD),2)+' s',14,y0+7);
- cx.fillStyle=C.dim;cx.fillText(st.md>0?'FLOW':tD>=TEND?'TANK EMPTY':'VALVE CLOSED',14,y0+22)};
-// the field along the flow path, on the same x axis as the section above it
+ cx.fillStyle=C.dim;cx.fillText(st.md>0?'FLOW  ·  1/5 SPEED':tD>=TEND?'TANK EMPTY':'VALVE CLOSED',14,y0+22);
+ return[{x:x0-6,y:4,w:bw+14,h:42},{x:8,y:4,w:150,h:34}]};
+// the field along the flow path, nose of the tank on the left to the end of the jet on the right; the band of the selected component is lit
 const STN=[[282,'tank outlet'],[347,'seat'],[512,'valve'],[648,'throat'],[740,'exit']];
-const distribution=st=>{const F=FIELDS[field],y0=HV+24,y1=Hh-18,h=y1-y0;if(h<24)return;
- cx.fillStyle=C.dark;cx.fillRect(0,HV,W,Hh-HV);cx.fillStyle=C.line;cx.fillRect(0,HV,W,1);
+const RANGE={tank:[0,290],reg:[322,446],valve:[446,600],nozzle:[600,740],jet:[740,1060]};
+const XD=wx=>44+(W-56)*wx/1060,WD=sx=>(sx-44)/(W-56)*1060;
+const distribution=st=>{const F=FIELDS[field],y0=HV+24,y1=Hh-(W>=720?18:8),h=y1-y0;
+ cx.fillStyle=C.dark;cx.fillRect(0,HV,W,Hh-HV);cx.fillStyle=C.line;cx.fillRect(0,HV,W,1);if(h<20)return;
+ const rg=RANGE[stage];if(rg){cx.fillStyle='rgba(61,149,255,.08)';cx.fillRect(XD(rg[0]),HV+1,XD(rg[1])-XD(rg[0]),Hh-HV-1)}
  cx.font='10px '+MONO;cx.textBaseline='middle';cx.lineWidth=1;
  const Y=t=>y1-h*clamp(t,0,1);
  for(const v of F.ticks){const y=Math.round(Y(F.tk(v)))+.5;cx.strokeStyle='rgba(31,70,103,.55)';cx.beginPath();cx.moveTo(40,y);cx.lineTo(W,y);cx.stroke();cx.fillStyle=C.dim;const s=num(v);cx.fillText(s,36-cx.measureText(s).width,y)}
  cx.textBaseline='alphabetic';
- for(const[wx,name]of STN){const sx=Math.round(SX(wx))+.5;if(sx<44||sx>W-4)continue;cx.strokeStyle='rgba(147,167,187,.3)';cx.setLineDash([2,3]);cx.beginPath();cx.moveTo(sx,HV-4);cx.lineTo(sx,y1);cx.stroke();cx.setLineDash([]);
+ for(const[wx,name]of STN){const sx=Math.round(XD(wx))+.5;cx.strokeStyle='rgba(147,167,187,.3)';cx.setLineDash([2,3]);cx.beginPath();cx.moveTo(sx,HV+18);cx.lineTo(sx,y1);cx.stroke();cx.setLineDash([]);
   if(W>=720){cx.fillStyle=C.dim;const w=cx.measureText(name).width;cx.fillText(name,clamp(sx-w/2,44,W-w-4),Hh-5)}}
  cx.strokeStyle=C.ink;cx.lineWidth=1.5;cx.lineJoin='round';cx.beginPath();let pen=false;
- for(let sx=40;sx<=W;sx+=2){const wx=WX(sx);if(wx<8||wx>1060){pen=false;continue}sample(wx,st,so);if(wx>740&&so.j<=0){pen=false;continue}
+ for(let sx=44;sx<=W-12;sx+=2){const wx=WD(sx);if(wx<8){pen=false;continue}sample(wx,st,so);if(wx>740&&so.j<=0){pen=false;continue}
   const y=Y(F.t(so));pen?cx.lineTo(sx,y):cx.moveTo(sx,y);pen=true}
  cx.stroke();
  cx.fillStyle=C.mut;cx.font='500 10px '+MONO;cx.fillText((F.name+' along the flow path'+(F.unit?', '+F.unit:'')+(field==='p'?' (log scale)':'')).toUpperCase(),12,HV+15)};
-// speed readout over the film
-const hud=(st,v,a)=>{cx.globalAlpha=a;const big=W<640?34:Math.round(clamp(Hh*0.085,44,60)),sm=Math.max(11,Math.round(big*0.24)),y=20+big*0.78;cx.textBaseline='alphabetic';
- cx.font=`500 ${big}px ${MONO}`;cx.fillStyle=C.ink;const t=num(v*3.6);cx.fillText(t,18,y);const w=cx.measureText(t).width;
- cx.font=`500 ${sm+1}px ${MONO}`;cx.fillStyle=C.mut;cx.fillText('km/h',18+w+8,y);
- const dv=(v-V0)*3.6;cx.font=`500 ${sm}px ${MONO}`;
- cx.fillText(tD<=0||intro>=0?'CRUISE ON PROPS':'Δv  +'+num(Math.max(0,dv))+' km/h',18,y+sm*1.7);
- if(st.Fb>1&&intro<0)cx.fillText('F   '+num(st.Fb,1)+' N',18,y+sm*3.1);
- cx.fillStyle=C.dim;cx.fillText('SIMULATED VALUES',18,Hh-16);cx.globalAlpha=1};
 
 // ---------- time histories ----------
 const nice=v=>{const e=Math.pow(10,Math.floor(Math.log10(v))),m=v/e;return[1,1.5,2,2.5,3,4,5,6,8,10].find(c=>m<=c)*e};
@@ -338,29 +458,21 @@ const drawCharts=()=>{for(const[c,series,rng,nt]of charts){const w=c.clientWidth
 const text=(id,v)=>{const e=el(id);if(e&&e.textContent!==v)e.textContent=v};
 const perf=()=>{text('k-pk',num(PERF.pk,1));text('k-treg',num(PERF.treg,2));text('k-tb',num(PERF.tb,2));text('k-imp',num(PERF.imp,1));
  text('k-isp',num(PERF.imp/(PERF.m0*9.81),1));text('k-m0',num(PERF.m0*1000));text('k-v0',num(V0*3.6));text('k-vp',num(PERF.vp*3.6));text('k-dv','+'+num((PERF.vp-V0)*3.6));
- text('c-eps',num(EPS,2));text('c-imp',num(PERF.imp)+' N·s');text('c-v0',num(V0*3.6)+' km/h');text('c-n',num(P.n,2));text('c-vs',num(P.valveS,2)+' s');text('c-reg',num(P.regBar)+' bar')};
+ text('c-eps',num(EPS,2));text('c-imp',num(PERF.imp)+' N·s');text('c-n',num(P.n,2));text('c-vs',num(P.valveS,2)+' s');text('c-reg',num(P.regBar)+' bar')};
 const readouts=st=>{const bar=st.Pt/1e5,pc=st.Pc/1e5,on=st.md>0,ex=sample(740,st,{});
  text('d0',num(Math.max(0,tD),2));text('d1',num(bar,1));text('d2',num(st.m*1000));text('d2b',num(st.Tt-273.15));text('d3',num(pc,1));
  text('d4',num(st.md*1000,1));text('d5',num(st.ve));text('d6',num(st.Fb,1));text('d6b',num(st.imp,1));
  text('c-tt',num(st.Tt-273.15)+' °C');text('c-gap',gap<0.15?'closed':num(gap/7*100)+' % open');
  text('c-md',num((on?st.md:MD0)*1000)+' g/s');text('c-p0',num(pc));text('c-pe',num(ex.p/1e5,2));text('c-me',num(ex.M,2));text('c-te',num(ex.T-273.15)+' °C');
- text('c-f',num(st.md,3)+' kg/s × '+num(st.ve)+' m/s = '+num(st.Fb,1)+' N');
- const vf=vAt(tD),dvf=(vf-V0)*3.6;text('c-v',num(vf*3.6)+' km/h');text('c-dv','+'+num(Math.max(0,dvf))+' km/h')};
+ text('c-f',num(st.md,3)+' kg/s × '+num(st.ve)+' m/s = '+num(st.Fb,1)+' N')};
 
 // ---------- one frame ----------
-let last=performance.now(),frame=0;
+let last=performance.now(),frm=0;
 const loop=now=>{requestAnimationFrame(loop);
  const wdt=Math.min(0.05,(now-last)/1000);last=now;
- if(window.DART_TAB!=='booster')return;size();if(!W)return;
- // the section runs in slow motion so the flow can be followed; the flight runs in real time
- speed=intro>=0?(intro<TCUT?0.2:0):stage==='flight'?1:0.2;
- if(playing){const lv=clipLive();
-  if(intro>=0){intro+=wdt;if(lv){const e=clip.currentTime-intro;if(Math.abs(e)<0.25)intro+=e*Math.min(1,wdt*6)}
-   if(intro<TCUT)tD=Math.min(TEND,tD+wdt*speed);else if(tD!==-DT){tD=-DT;gap=0;fill()}
-   if(intro>=TIGN){tD=intro-TIGN;intro=-1}}
-  else{tD+=wdt*speed;if(lv&&TIGN+tD<clip.duration-0.1){const e=clip.currentTime-TIGN-tD;if(Math.abs(e)<0.25)tD=Math.max(0,tD+e*Math.min(1,wdt*6))}
-   if(lead&&clipOK&&stage!=='flight'&&tD>=TLEAD){lead=false;setStage('flight');intro=0}
-   if(tD>=TEND){tD=TEND;playing=false;lead=false;setBtn()}}}
+ if(window.DART_TAB!=='booster')return;const rs=size();if(!W)return;
+ if(R&&rs&&!userMoved)goTo(stage,true);
+ if(playing){tD+=wdt*speed;if(tD>=TEND){tD=TEND;playing=false;setBtn()}}
  const st=at(tD),dts=playing?wdt*speed:0;setSep(st);
  // regulator opening: closed against the seat until there is flow, then wider as tank pressure falls toward the set pressure
  const gT=st.md>0?7*st.valve*Math.min(1,P.regBar*1e5/st.Pt):0;gap+=(gT-gap)*Math.min(1,wdt*10);
@@ -378,27 +490,18 @@ const loop=now=>{requestAnimationFrame(loop);
  // passage tracers: carried at the local velocity, fed at the tank outlet in proportion to the mass flow
  if(dts>0){const closed=st.valve<0.5;
   for(let i=nF-1;i>=0;i--){let x=fx[i];x+=sample(x,st,so).u*KU*dts;if(closed&&fx[i]<=486&&x>486)x=486-Math.random();
-   if(x>1060||(x>740&&so.j<=0)){nF--;fx[i]=fx[nF];fe[i]=fe[nF]}else fx[i]=x}
+   if(x>1060||(x>740&&sample(x,st,so).j<=0)){nF--;fx[i]=fx[nF];fe[i]=fe[nF]}else fx[i]=x}
   spawnAcc+=RATE*(st.md/Math.max(1e-6,MD0))*dts;while(spawnAcc>=1){spawnAcc--;addFlow(282+Math.random()*2)}}
-
- // camera: eases in log scale, slower on the way into and out of the film
- const inF=stage==='flight';fly+=((inF?1:0)-fly)*(reduce?1:Math.min(1,wdt*2.6));if(fly<0.002&&!inF)fly=0;
- const fa=fly*fly*(3-2*fly),flm=fa>0&&clipOK;
- PH=Math.round(clamp(Hh*0.3,72,150));HV=Hh-PH*(1-fa);
- const V=inF?VFILM:VIEWS[stage],ts=Math.min(W/V[2],HV/V[3]),kc=reduce||snap?1:Math.min(1,wdt*(inF||fly>0.05?2.6:5));snap=false;
- cam.x+=(V[0]-cam.x)*kc;cam.y+=(V[1]-cam.y)*kc;cam.s*=Math.pow(ts/cam.s,kc);
- // draw
- toScreen();cx.fillStyle=C.bg;cx.fillRect(0,0,W,Hh);syncClip(flm,fa);
- if(fa<1){toWorld();bodies();const bt=contours(st);moving(st,bt);tracers(st,dts);centreline();thrust(st);toScreen();
-  if(!inF){annotate(st);distribution(st);legend(st)}}
- if(flm){film(fa);const ha=clamp((filmT()-TSEEN)/0.8,0,1);if(inF&&fly>0.5&&ha>0)hud(st,vAt(tD),(fly-0.5)*2*ha)}
- if(frame++%3===0){readouts(st);drawCharts()}
+ if(R){hover();render3(wdt,st,dts)}
+ cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,Hh);
+ const res=legend(st);if(R){annotate(st);occT=(occT+1)%8;drawNotes(res)}
+ distribution(st);
+ if(frm++%3===0){readouts(st);drawCharts()}
 };
 build();setStage('all');fill();setBtn();showParams();perf();
 // the atmosphere changed on the flight page: ambient pressure and density feed the blow-down and the flight it produces
-window.addEventListener('dart-env',()=>{build();if(stage==='flight')setStage('all');refill();perf()});
-window.addEventListener('dart-tab',()=>{snap=true;size();last=performance.now();loadClip();if(window.DART_TAB!=='booster'&&clipOK)clip.pause()});loadClip();
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&clipOK)clip.pause()});
+window.addEventListener('dart-env',()=>{build();refill();perf()});
+window.addEventListener('dart-tab',()=>{last=performance.now()});
 if(document.fonts&&document.fonts.load)document.fonts.load('500 11px "Hanken Grotesk"').catch(()=>{});
 requestAnimationFrame(loop);
 }

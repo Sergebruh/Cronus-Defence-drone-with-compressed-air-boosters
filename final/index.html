@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Final</title>
 <link rel="icon" type="image/svg+xml" href="cronus-favicon.svg">
-<meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Flight page: a 3D model of the airframe in 30 separate components that explodes into labelled parts when zoomed in, distances between the airframes drawn in the 3D view, a flight simulation against a props-only and a solid-motor airframe with wind, temperature, elevation and battery wear, force vectors, streamlines, surface pressure and a flow section from an analytical potential-flow model. Propulsion page: section view of tank, regulator, ball valve, nozzle and jet from a quasi-one-dimensional gas model, with design values and a rendered film of the boost. Model page: methods, equations, limits and parameters. All values are simulated.">
+<meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Flight page: a 3D model of the airframe in 30 separate components that explodes into labelled parts when zoomed in, distances between the airframes drawn in the 3D view, a flight simulation against a props-only and a solid-motor airframe with wind, temperature, elevation and battery wear, force vectors, streamlines, surface pressure and a flow section from an analytical potential-flow model. Propulsion page: an orbitable 3D cutaway of tank, regulator, ball valve, nozzle and jet with labelled parts, coloured from a quasi-one-dimensional gas model, with design values. Model page: methods, equations, limits and parameters. All values are simulated.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -147,11 +147,11 @@ h4{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercas
 @media(max-width:1000px){.pro{grid-template-columns:minmax(0,1fr)}}
 .pbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:12px}.pbar .e{margin-left:auto}
 .stages{flex-wrap:wrap;max-width:100%}
-#bv{position:relative;height:clamp(340px,50vh,470px);background:#04121f;border-radius:14px;overflow:hidden;touch-action:pan-y;transition:height .8s cubic-bezier(.4,0,.2,1)}
-@media(max-width:700px){#bv{height:320px}}
-@media(prefers-reduced-motion:reduce){#bv{transition:none}}
-#bc{display:block;width:100%;height:100%}
-#bclip{position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+#bv{position:relative;height:clamp(420px,64vh,660px);background:radial-gradient(120% 95% at 50% 30%,#0c2c4b 0%,#05192d 50%,#020c16 100%);border-radius:14px;overflow:hidden}
+@media(max-width:700px){#bv{height:440px}}
+#b3{position:absolute;left:0;top:0;display:block;width:100%;height:76%;cursor:grab}#b3:active{cursor:grabbing}
+#bc{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#bnogl{position:absolute;left:24px;right:24px;top:30%;color:var(--mut);max-width:60ch}
 .cap{padding:14px 2px 6px;color:var(--mut);font-size:13.5px;min-height:62px}.cap p{max-width:96ch}.cap b{color:var(--ink);font-weight:500}.cap [hidden]{display:none}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 34px;margin-top:10px}
 .g3>div{display:flex;flex-direction:column}
@@ -372,18 +372,17 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <div class="pro">
 <section>
 <div class="pbar">
-<div class="sg stages" role="group" aria-label="View"><button data-st="all" aria-pressed="true">System</button><button data-st="tank">Tank</button><button data-st="reg">Regulator</button><button data-st="valve">Valve</button><button data-st="nozzle">Nozzle</button><button data-st="jet">Jet</button><button data-st="flight" disabled>Flight film</button></div>
+<div class="sg stages" role="group" aria-label="View"><button data-st="all" aria-pressed="true">System</button><button data-st="tank">Tank</button><button data-st="reg">Regulator</button><button data-st="valve">Valve</button><button data-st="nozzle">Nozzle</button><button data-st="jet">Jet</button></div>
 <div class="f" role="group" aria-label="Contour field"><span>Field</span><div class="sg"><button data-fd="p" aria-pressed="true">Pressure</button><button data-fd="T">Temperature</button><button data-fd="M">Mach</button><button data-fd="u">Velocity</button></div></div>
 <button id="bfire" class="btn acc e">Open valve</button></div>
-<div id="bv"><canvas id="bc" role="img" aria-label="Section through the tank, regulator, ball valve, nozzle and jet, coloured by the selected gas property, with the same property plotted along the flow path. The film view shows a rendered film of Cronus during the boost."></canvas><video id="bclip" muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video></div>
+<div id="bv"><canvas id="b3" role="img" aria-label="Three-dimensional cutaway of the tank, regulator, ball valve, nozzle and jet with labelled parts. Drag to orbit, scroll to zoom, select a part to frame it. The cut faces are coloured by the selected gas property."></canvas><canvas id="bc" aria-hidden="true"></canvas><p id="bnogl" hidden>The 3D view needs WebGL, which is turned off in this browser. The values, the curve below and the charts still run.</p></div>
 <div class="cap" id="bcap">
-<div data-c="all"><p>Section through the propulsion line. Contours and the curve beneath show the selected property from the quasi-one-dimensional gas model; streaks are tracers carried at the local velocity. Select a component to enlarge it.</p></div>
+<div data-c="all"><p>Cutaway of the propulsion line with a quarter removed. The cut faces and the curve beneath show the selected property from the quasi-one-dimensional gas model; streaks are tracers carried at the local velocity. Drag to orbit, scroll to zoom, select a part to frame it.</p></div>
 <div data-c="tank" hidden><p>0.8 L composite bottle. The blow-down is polytropic with n = <b id="c-n">1.25</b>, so pressure and temperature fall together as mass leaves. Gas temperature now <b id="c-tt">20 °C</b>.</p></div>
 <div data-c="reg" hidden><p>Piston regulator. Outlet pressure on the piston balances the spring stack at <b id="c-reg">40 bar</b>; the seat gap widens as tank pressure falls and is fully open below the set pressure. Gap now <b id="c-gap">closed</b>.</p></div>
 <div data-c="valve" hidden><p>Full-bore ball valve, a quarter turn in <b id="c-vs">0.10 s</b>. Its bore matches the line, so the nozzle throat is the only restriction that sets the flow.</p></div>
 <div data-c="nozzle" hidden><p>Convergent-divergent nozzle, area ratio <b id="c-eps">4.47</b>, sized to reach ambient pressure at the exit from the set pressure. The throat chokes the flow at <b id="c-md">0 g/s</b>; the cone expands it from <b id="c-p0">40</b>&nbsp;bar to <b id="c-pe">1.01</b>&nbsp;bar at Mach&nbsp;<b id="c-me">3.05</b>, static temperature <b id="c-te">−171 °C</b>.</p></div>
 <div data-c="jet" hidden><p>Thrust = mass flow × exit velocity = <b id="c-f">0 kg/s × 0 m/s = 0 N</b>. Once the tank falls below the set pressure the cone is too long for the pressure ratio: the flow is taken to leave the wall where it reaches ambient pressure, the same ideal expansion that sets the thrust. Total impulse <b id="c-imp">135 N·s</b>.</p></div>
-<div data-c="flight" hidden><p>The same blow-down in flight, fired from a <b id="c-v0">275 km/h</b> cruise on the props. Speed now <b id="c-v">275 km/h</b>, <b id="c-dv">+0 km/h</b> from the boost. The footage is an AI-generated render; the overlaid values come from the simulation.</p></div>
 </div>
 <div class="g3">
 <div><h3>Pressure<span>bar · tank (white), regulated (blue)</span></h3><div class="gc"><canvas id="g1" aria-label="Tank and regulated pressure against time"></canvas></div></div>
@@ -427,7 +426,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <h2>Method</h2>
 <h3>Data status</h3><p>Every value on these pages is computed. No airframe has been built or flown, and nothing here is test data or a validated result. Parameters marked estimate have not been measured; top speed could be 10 to 20&nbsp;% lower once they are.</p>
 <h3>Flight</h3><p>A point mass in the vertical plane, integrated with explicit Euler steps of 1 ms: weight, prop thrust that falls with airspeed, pack voltage and air density, drag against the moving air, wing lift with induced drag, and a controller that holds 25 m altitude and puts spare thrust forward. Force vectors in the view share one linear scale, 10 N to 0.1 m.</p>
-<h3>Air system</h3><p>Polytropic tank blow-down, a regulator that holds its set pressure until the tank falls below it, and choked flow through the throat. Thrust is mass flow times the velocity of an ideal expansion to ambient pressure, times a nozzle efficiency. In the section view the flow follows the nozzle area ratio until it reaches ambient pressure, and leaves the wall there.</p>
+<h3>Air system</h3><p>Polytropic tank blow-down, a regulator that holds its set pressure until the tank falls below it, and choked flow through the throat. Thrust is mass flow times the velocity of an ideal expansion to ambient pressure, times a nozzle efficiency. In the propulsion cutaway the flow follows the nozzle area ratio until it reaches ambient pressure, and leaves the wall there.</p>
 <h3>Flow around the airframe</h3><p>An analytical potential-flow model in the body frame. The fuselage is forty line sources on its axis, solved once by least squares so that no flow crosses the surface at 150 stations (residual under 3&nbsp;% of the free stream), plus a doublet in each cross-section for the crossflow. Each rotor is an actuator disc from momentum theory: a contracting slipstream inside, a sink outside. The wing is one horseshoe vortex whose circulation comes from the lift the flight model computes. Streamlines are paths through this field, integrated with the midpoint rule in 10 mm steps. Surface pressure is Bernoulli on the same field with the Prandtl–Glauert factor.</p>
 <h3>Attitude</h3><p>The flight model has no rotational inertia: pitch follows the controller at up to 2 rad/s. The pitching moment and the thrust split between rotor pairs are worked back from that motion with the pitch inertia of the component mass table, so they show what the motors would have to deliver, not a simulated rigid-body response.</p>
 <h3>Battery</h3><p>Open-circuit voltage against state of charge, a pack resistance that rises as the pack empties and ages, and prop power from momentum theory. Below 3.0 V per cell under load, power is limited.</p>
@@ -444,7 +443,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <tr><td>Transition marker</td><td class="est">Estimate</td><td>Flat-plate correlation, Re<sub>x</sub> = 5 × 10⁵</td></tr>
 <tr><td>Rotor speed, tip Mach number</td><td class="est">Estimate</td><td>Thrust model with an assumed 7.5 in pitch</td></tr>
 <tr><td>Jet cone, rotor blur, air streaks</td><td>Illustrative</td><td>Drawn to follow thrust, rotor state and airspeed</td></tr>
-<tr><td>Flight film</td><td>Illustrative</td><td>AI-generated render with simulated values overlaid</td></tr>
+<tr><td>Propulsion cutaway geometry</td><td>Illustrative</td><td>Bodies drawn compressed; bores and nozzle area ratio to scale</td></tr>
 <tr><td>Turbulence, separation, wakes</td><td class="est">Not simulated</td><td>Needs a viscous solver, see Limits</td></tr>
 </tbody></table></div>
 

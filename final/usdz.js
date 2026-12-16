@@ -28,6 +28,39 @@ class USDZExporter {
 		const materials = {};
 		const textures = {};
 
+		// optional grouping: options.groupOf( mesh ) gives a path of Xform names under the scene (or null);
+		// options.groups[ 'A/B' ] = { head, tail } adds lines at the start and end of that Xform;
+		// options.extra is written inside the scene after the objects (targets, behaviours)
+		const tree = { kids: new Map(), body: '' };
+		const place = ( object, text ) => {
+
+			const path = options.groupOf ? options.groupOf( object ) : null;
+			let node = tree;
+			if ( path ) for ( const n of path ) {
+
+				if ( ! node.kids.has( n ) ) node.kids.set( n, { kids: new Map(), body: '' } );
+				node = node.kids.get( n );
+
+			}
+
+			node.body += text;
+
+		};
+		const serialize = ( node, path ) => {
+
+			let s = node.body;
+			for ( const [ n, k ] of node.kids ) {
+
+				const p = path ? path + '/' + n : n;
+				const g = ( options.groups && options.groups[ p ] ) || {};
+				s += `def Xform "${ n }"\n{\n${ g.head || '' }\n${ serialize( k, p ) }${ g.tail || '' }\n}\n\n`;
+
+			}
+
+			return s;
+
+		};
+
 		scene.traverseVisible( ( object ) => {
 
 			if ( object.isMesh ) {
@@ -52,7 +85,7 @@ class USDZExporter {
 
 					}
 
-					output += buildXform( object, geometry, material );
+					place( object, buildXform( object, geometry, material ) );
 
 				} else {
 
@@ -68,6 +101,8 @@ class USDZExporter {
 
 		} );
 
+
+		output += serialize( tree, '' ) + ( options.extra || '' );
 
 		output += buildSceneEnd();
 
@@ -191,6 +226,7 @@ function buildSceneStart( options ) {
 	)
 	{
 		def Xform "Scene" (
+			apiSchemas = ["Preliminary_AnchoringAPI"]
 			customData = {
 				bool preliminary_collidesWithEnvironment = 0
 				string sceneName = "Scene"

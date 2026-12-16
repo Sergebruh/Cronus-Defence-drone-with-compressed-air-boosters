@@ -53,37 +53,58 @@ const fill=()=>{nT=0;nF=0;for(let i=0;i<N0;i++)addTank();
 let tD=T0,playing=false,speed=0.2,stage='all',gap=0,flow=0;
 // fly eases to 1 in the in-flight view; pull is when the camera leaves the drone after the valve opens; goff is metres flown
 let fly=0,pull=0,goff=X0,spin=0;
-// film of the boost for the in-flight view: an AI render that starts from a still of the 3D model. The drawn plain below is the fallback
-const clip=el('bclip'),still=new Image();let clipOK=false,seekT=-1;
-let clipReq=false;
+// film of the boost for the in-flight view: an AI render, 10 s. It opens inside the nozzle, pulls back past the hardware to the drone,
+// and the jet lights at TIGN; from there film time = TIGN + simulation time. The drone is in view from TSEEN. The drawn plain below is the fallback
+const clip=el('bclip'),TIGN=7.02,TSEEN=5.5;let clipOK=false,clipReq=false,seekT=-1,sound=true;
+// intro is the film time while its lead-in plays and the simulation waits at t = 0, otherwise -1; spd0 is the speed to go back to afterwards
+let intro=-1,spd0=null;
 // fetched whole and played from memory, so it can be scrubbed whatever the host does with range requests; loaded when this tab first opens
-const loadClip=()=>{if(!clip||clipReq||window.DART_TAB!=='booster')return;clipReq=true;still.src='cronus-cruise.jpg';
- clip.addEventListener('loadeddata',()=>{clipOK=clip.videoWidth>0});clip.addEventListener('error',()=>{clipOK=false});
- fetch('cronus-boost.mp4').then(r=>r.ok?r.blob():Promise.reject()).then(bl=>{clip.src=URL.createObjectURL(bl)}).catch(()=>{})};
-// keep the film on the simulation clock: let it play at 1x and 1/5x, step it frame by frame when slower, paused or scrubbed
-const syncClip=on=>{if(!clipOK)return;
+const loadClip=()=>{if(!clip||clipReq||window.DART_TAB!=='booster')return;clipReq=true;
+ clip.addEventListener('loadeddata',()=>{clipOK=clip.videoWidth>0;el('bsnd').hidden=!clipOK});clip.addEventListener('error',()=>{clipOK=false});
+ fetch('cronus-film.mp4').then(r=>r.ok?r.blob():Promise.reject()).then(bl=>{clip.src=URL.createObjectURL(bl)}).catch(()=>{})};
+const filmT=()=>intro>=0?intro:TIGN+tD;
+const setSnd=()=>document.querySelectorAll('[data-sn]').forEach(q=>q.setAttribute('aria-pressed',(q.dataset.sn==='1')===sound));
+// keep the film on the simulation clock: let it play at 1x and 1/5x, step it frame by frame when slower, paused or scrubbed.
+// Its sound plays at 1x only, and fades with the picture
+const syncClip=(on,vol)=>{if(!clipOK)return;
  if(!on){if(!clip.paused)clip.pause();seekT=-1;return}
- const d=clip.duration||4,tt=Math.max(0,Math.min(d-0.04,tD)),live=playing&&speed>=0.0625&&tD>0&&tD<d-0.04;
- if(live){seekT=-1;if(clip.playbackRate!==speed)clip.playbackRate=speed;
-  if(clip.paused){clip.currentTime=tt;const pr=clip.play();if(pr)pr.catch(()=>{})}
-  else if(Math.abs(clip.currentTime-tt)>0.2)clip.currentTime=tt}
+ const d=clip.duration||10,tt=Math.max(0,Math.min(d-0.03,filmT())),rate=intro>=0?1:speed,live=playing&&rate>=0.0625&&tt<d-0.03;
+ if(live){seekT=-1;if(clip.playbackRate!==rate)clip.playbackRate=rate;
+  const mute=!sound||rate!==1;if(clip.muted!==mute)clip.muted=mute;clip.volume=Math.max(0,Math.min(1,vol));
+  if(clip.paused){clip.currentTime=tt;const pr=clip.play();
+   // a browser that will not start sound here gets the film silent
+   if(pr)pr.catch(e=>{if(e&&e.name==='NotAllowedError'&&!clip.muted){sound=false;setSnd()}})}
+  else if(Math.abs(clip.currentTime-tt)>0.25)clip.currentTime=tt}
  else{if(!clip.paused)clip.pause();if(Math.abs(seekT-tt)>0.015&&!clip.seeking){clip.currentTime=tt;seekT=tt}}};
-const film=a=>{const src=tD<=0&&still.complete&&still.naturalWidth?still:clip,sw=src.videoWidth||src.naturalWidth,sh=src.videoHeight||src.naturalHeight;
- const k=Math.max(W/sw,Hh/sh),dw=sw*k,dh=sh*k;cx.globalAlpha=a;cx.drawImage(src,(W-dw)/2,(Hh-dh)/2,dw,dh);cx.globalAlpha=1};
+// true while the film is running on its own clock; the simulation then follows that clock so the two cannot drift apart
+const clipLive=()=>clipOK&&stage==='flight'&&!clip.paused&&!clip.seeking&&clip.readyState>2;
+const film=a=>{const sw=clip.videoWidth,sh=clip.videoHeight,k=Math.max(W/sw,Hh/sh),dw=sw*k,dh=sh*k;
+ cx.globalAlpha=a;cx.imageSmoothingQuality='high';cx.drawImage(clip,(W-dw)/2,(Hh-dh)/2,dw,dh);cx.globalAlpha=1};
 const fireB=el('bfire'),tl=el('btl'),timeL=el('btime');
-const setBtn=()=>{fireB.textContent=tD>=TEND?'Refill and fire again':playing?'Pause':tD<=0?'Open the valve':'Resume'};
-const refill=()=>{tD=T0;playing=false;goff=X0;fill();setBtn()};
-fireB.addEventListener('click',()=>{const fresh=!playing&&(tD<=0||tD>=TEND);
- if(tD>=TEND){refill();tD=0;playing=true}else if(playing)playing=false;else{tD=Math.max(tD,0);playing=true}setBtn();
- pull=fresh&&stage!=='flight'?performance.now()+(speed>=1?350:900):0});
+const setBtn=()=>{fireB.textContent=tD>=TEND?'Refill and fire again':playing?'Pause':intro>=0||tD>0?'Resume':'Open the valve'};
+const refill=()=>{tD=T0;playing=false;intro=-1;goff=X0;fill();setBtn()};
+const setSpeed=v=>{speed=v;document.querySelectorAll('[data-bs]').forEach(q=>q.setAttribute('aria-pressed',+q.dataset.bs===v))};
+fireB.addEventListener('click',()=>{const fresh=!playing&&intro<0&&(tD<=0||tD>=TEND);
+ if(tD>=TEND){refill();tD=0;playing=true}else if(playing)playing=false;else{if(intro<0)tD=Math.max(tD,0);playing=true}
+ pull=0;
+ // with the film: it is shot in real time, so switch to 1x, and from a cutaway view play it from its first frame while the simulation waits for the jet
+ if(fresh&&clipOK){if(speed!==1){spd0=speed;setSpeed(1)}if(stage!=='flight'){intro=0;tD=-DT;setStage('flight')}}
+ else if(fresh&&stage!=='flight')pull=performance.now()+(speed>=1?350:900);
+ setBtn();
+ // start or stop the film inside the click, which is what lets its sound play
+ if(stage==='flight'&&clipOK)syncClip(true,fly*fly*(3-2*fly))});
 el('brst').addEventListener('click',refill);
-tl.addEventListener('input',()=>{tD=T0+(TEND-T0)*tl.value/1000;setBtn()});
-document.querySelectorAll('[data-bs]').forEach(b=>b.addEventListener('click',()=>{speed=+b.dataset.bs;document.querySelectorAll('[data-bs]').forEach(q=>q.setAttribute('aria-pressed',q===b))}));
+tl.addEventListener('input',()=>{intro=-1;tD=T0+(TEND-T0)*tl.value/1000;setBtn()});
+document.querySelectorAll('[data-bs]').forEach(b=>b.addEventListener('click',()=>{spd0=null;setSpeed(+b.dataset.bs)}));
+document.querySelectorAll('[data-sn]').forEach(b=>b.addEventListener('click',()=>{sound=b.dataset.sn==='1';setSnd();if(clipOK&&!clip.paused)clip.muted=!sound||clip.playbackRate!==1}));
 const setStage=s=>{stage=s;document.querySelectorAll('[data-st]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.st===s));
+ if(s!=='flight'){if(intro>=0){intro=-1;setBtn()}if(spd0!==null){setSpeed(spd0);spd0=null}}
  document.querySelectorAll('#bcap [data-c]').forEach(d=>d.hidden=d.dataset.c!==s)};
 document.querySelectorAll('[data-st]').forEach(b=>b.addEventListener('click',()=>{pull=0;setStage(b.dataset.st)}));
 
 // ---------- camera ----------
+// with the film, the in-flight view first dives into the nozzle, where the film opens
+const VFILM=[694,0,104,46];
 const VIEWS={flight:[400,110,2300,1000],all:[490,-6,1060,170],tank:[150,0,340,150],reg:[386,0,150,112],valve:[512,-16,140,130],nozzle:[672,0,190,84],jet:[850,-4,330,120]};
 const cam={x:490,y:-6,s:1};let W=0,Hh=0,dpr=1;
 const size=()=>{W=bv.clientWidth;Hh=bv.clientHeight;dpr=Math.min(devicePixelRatio||1,2);cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr)};
@@ -197,7 +218,7 @@ const hud=(st,v,a,flm)=>{cx.globalAlpha=a;const big=W<640?38:54,y=18+big*0.8;cx.
  cx.font=`600 ${big}px "Bodoni Moda",Didot,Georgia,serif`;const t=f0(v*3.6);cx.fillText(t,16,y);const w=cx.measureText(t).width;
  cx.font=`500 ${Math.round(big*0.36)}px Jost,system-ui,sans-serif`;cx.fillStyle=C.mut;cx.fillText('km/h',16+w+7,y);
  const dv=(v-V0)*3.6;cx.font='600 14px Jost,system-ui,sans-serif';cx.fillStyle=C.air;
- cx.fillText(tD<=0?'Cruising on its props':(dv>=0?'+':'')+f0(dv)+' km/h from the boost',16,y+22);
+ cx.fillText(tD<=0||intro>=0?'Cruising on its props':(dv>=0?'+':'')+f0(dv)+' km/h from the boost',16,y+22);
  if(flm&&st.Fb>1){cx.fillStyle=C.mut;cx.fillText('Thrust '+f0(st.Fb)+' N',16,y+42)}cx.globalAlpha=1;
  if(!flm&&st.Fb>1)pill(736,-30,'Thrust '+f0(st.Fb)+' N',0,-34,C.air)};
 
@@ -269,8 +290,12 @@ const loop=now=>{requestAnimationFrame(loop);
  const wdt=Math.min(0.05,(now-last)/1000);last=now;
  if(window.DART_TAB!=='booster'||!W)return;
  if(pull&&now>=pull){pull=0;if(playing)setStage('flight')}
- if(playing){tD+=wdt*speed;if(tD>=TEND){tD=TEND;playing=false;setBtn()}}
- const st=at(tD),dts=playing?wdt*speed:0;
+ if(playing){const lv=clipLive();
+  if(intro>=0){intro+=wdt;if(lv){const e=clip.currentTime-intro;if(Math.abs(e)<0.25)intro+=e*Math.min(1,wdt*6)}
+   if(intro>=TIGN){tD=intro-TIGN;intro=-1}}
+  else{tD+=wdt*speed;if(lv&&speed===1&&TIGN+tD<clip.duration-0.1){const e=clip.currentTime-TIGN-tD;if(Math.abs(e)<0.25)tD=Math.max(0,tD+e*Math.min(1,wdt*6))}
+   if(tD>=TEND){tD=TEND;playing=false;setBtn()}}}
+ const st=at(tD),run=playing&&intro<0,dts=run?wdt*speed:0;
  // regulator opening and flow factor
  const gT=st.md>0?7*st.valve*Math.min(1,40e5/st.Pt):0;gap+=(gT-gap)*Math.min(1,wdt*10);
  flow+=((st.md>0?st.valve:0)-flow)*Math.min(1,wdt*12);
@@ -301,13 +326,13 @@ const loop=now=>{requestAnimationFrame(loop);
  // camera
  // the camera eases in log scale; it moves slower on the way out of the drone and back in
  const inF=stage==='flight';fly+=((inF?1:0)-fly)*(reduce?1:Math.min(1,wdt*2.6));if(fly<0.002&&!inF)fly=0;
- const V=VIEWS[stage],ts=Math.min(W/V[2],Hh/V[3]),kc=reduce?1:Math.min(1,wdt*(inF||fly>0.05?2.6:5));
+ const V=inF&&clipOK?VFILM:VIEWS[stage],ts=Math.min(W/V[2],Hh/V[3]),kc=reduce?1:Math.min(1,wdt*(inF||fly>0.05?2.6:5));
  cam.x+=(V[0]-cam.x)*kc;cam.y+=(V[1]-cam.y)*kc;cam.s*=Math.pow(ts/cam.s,kc);
  const vF=vAt(tD),sdt=wdt*speed*(reduce?0.15:1),fa=fly*fly*(3-2*fly);
  if(fly>0){goff+=vF*sdt;spin+=wdt*(reduce?3:34)}
  // draw
  cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#0a0d13';cx.fillRect(0,0,W,Hh);
- const flm=fa>0&&clipOK;syncClip(flm);
+ const flm=fa>0&&clipOK;syncClip(flm,fa);
  if(fa>0&&!flm){cx.globalAlpha=fa;plain(vF,sdt);cx.globalAlpha=1}
  cx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(W/2-cam.x*cam.s),dpr*(Hh/2-cam.y*cam.s));
  hardware(st);
@@ -315,7 +340,7 @@ const loop=now=>{requestAnimationFrame(loop);
  const ps=Math.max(1.3,Math.min(4,0.9+0.55*cam.s)),hp=ps/2;
  cx.fillStyle=tcol(st.Tt);
  for(let i=0;i<nT;i++){const sx=SX(tx[i]);if(sx<-4||sx>W+4)continue;cx.fillRect(sx-hp,SY(ty[i])-hp,ps,ps)}
- let lastC='';const Te=st.Tt*EXIT.Tr,fdt=playing?wdt*speed:0;
+ let lastC='';const Te=st.Tt*EXIT.Tr,fdt=dts;
  for(let i=0;i<nF;i++){const x=fx[i],sx=SX(x);if(sx<-90||sx>W+90)continue;
   if(x>486&&x<538&&st.valve<0.6)continue;
   const h=hAt(x),hi=hinAt(x),e=fe[i],y=(e<0?-1:1)*(hi+Math.abs(e)*(h-hi));
@@ -329,10 +354,13 @@ const loop=now=>{requestAnimationFrame(loop);
  if(flm)film(fa);
  else if(fa>0){cx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(W/2-cam.x*cam.s),dpr*(Hh/2-cam.y*cam.s));exterior(st,0.9*fa);cx.setTransform(dpr,0,0,dpr,0,0)}
  labels(st);
- if(inF&&fly>0.5)hud(st,vF,(fly-0.5)*2,flm);
+ // the readout waits until the film shows the drone
+ const ha=flm?Math.max(0,Math.min(1,(filmT()-TSEEN)/0.8)):1;
+ if(inF&&fly>0.5&&ha>0)hud(st,vF,(fly-0.5)*2*ha,flm);
  if(frame++%3===0){readouts(st);drawCharts()}
 };
 setStage('all');fill();setBtn();
-window.addEventListener('dart-tab',()=>{size();last=performance.now();loadClip()});loadClip();
+window.addEventListener('dart-tab',()=>{size();last=performance.now();loadClip();if(window.DART_TAB!=='booster'&&clipOK)clip.pause()});loadClip();
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&clipOK)clip.pause()});
 requestAnimationFrame(loop);
 }

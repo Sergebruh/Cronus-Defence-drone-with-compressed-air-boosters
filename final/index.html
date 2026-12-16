@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Final</title>
 <link rel="icon" type="image/svg+xml" href="cronus-favicon.svg">
-<meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Cronus page: tap and the airframe lifts off its stand on the flight model, hovers, falls onto its side and comes apart with every component labelled; tap again to rebuild it. Flight page: a 3D model of the airframe in 30 separate components that explodes into labelled parts when zoomed in, distances between the airframes drawn in the 3D view, a "View in AR" export of the full-size model as USDZ and glTF for the phone's own AR viewer, a flight simulation against a props-only and a solid-motor airframe with wind, temperature, elevation and battery wear, force vectors, streamlines, surface pressure and a flow section from an analytical potential-flow model. Propulsion page: an orbitable 3D cutaway of tank, regulator, ball valve, nozzle and jet with labelled parts, coloured from a quasi-one-dimensional gas model, with design values. Firmware page: the boost script dart_boost.lua running in the loop with the simulation. Race page: one flying lap of a 1.4 km gate course for all three airframes with a 3D replay, lap times, speed along the lap and a sweep of lap time against the boost point. Model page: methods, equations, limits and parameters. All values are simulated.">
+<meta name="claude:search" content="Cronus, a compressed-air boosted racing drone: engineering simulation. Cronus page: tap and the airframe lifts off its stand on the flight model, hovers, floats over onto its side and comes apart with every component labelled; tap again to rebuild it. Flight page: a 3D model of the airframe in 30 separate components that explodes into labelled parts when zoomed in, distances between the airframes drawn in the 3D view, a "View in AR" export of the full-size model as USDZ and glTF for the phone's own AR viewer, a flight simulation against a props-only and a solid-motor airframe with wind, temperature, elevation and battery wear, force vectors, streamlines, surface pressure and a flow section from an analytical potential-flow model. Propulsion page: an orbitable 3D cutaway of tank, regulator, ball valve, nozzle and jet with labelled parts, coloured from a quasi-one-dimensional gas model, with design values. Firmware page: the boost script dart_boost.lua running in the loop with the simulation. Race page: one flying lap of a 1.4 km gate course for all three airframes with a 3D replay, lap times, speed along the lap and a sweep of lap time against the boost point. Model page: methods, equations, limits and parameters. All values are simulated.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -267,7 +267,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 
 <div class="tab" id="cronus">
 <div class="stage"><div id="sview">
-<canvas id="scv" tabindex="0" role="img" aria-label="Cronus on its stand. Tap or press Enter: it lifts off, hovers, falls onto its side and comes apart, every component labelled. Tap again to put it back together. Drag to rotate, scroll or pinch to zoom, right-drag to pan."></canvas>
+<canvas id="scv" tabindex="0" role="img" aria-label="Cronus on its stand. Tap or press Enter: it lifts off, hovers, floats over onto its side and comes apart, every component labelled. Tap again to put it back together. Drag to rotate, scroll or pinch to zoom, right-drag to pan."></canvas>
 <svg id="slines" aria-hidden="true"></svg>
 <div id="stags"></div>
 <div class="ov" id="shl"><div id="s-ph" class="st">On the stand</div>
@@ -614,7 +614,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <tr><td>Boost firmware</td><td>Flight code</td><td>dart_boost.lua from the repository, unmodified, in a Lua 5.3 VM on simulated time; the autopilot is this page’s own, not ArduPilot</td></tr>
 <tr><td>Propulsion cutaway geometry</td><td>Illustrative</td><td>Bodies drawn compressed; bores and nozzle area ratio to scale</td></tr>
 <tr><td>Cronus lift-off and hover</td><td>Numerical simulation</td><td>Vertical form of the flight model: same thrust law, pack and mass, a height controller, 1 ms steps</td></tr>
-<tr><td>Cronus fall onto its side, exploded view</td><td>Illustrative</td><td>Scripted motion of the real component meshes, held above the floor at every point</td></tr>
+<tr><td>Cronus turning onto its side in the air, exploded view</td><td>Illustrative</td><td>Scripted motion of the real component meshes, held clear of the floor</td></tr>
 <tr><td>AR model</td><td>Illustrative</td><td>The page’s own model at full size, written as USDZ and glTF in the browser for the phone’s own AR viewer</td></tr>
 <tr><td>Turbulence, separation, wakes</td><td class="est">Not simulated</td><td>Needs a viscous solver, see Limits</td></tr>
 </tbody></table></div>

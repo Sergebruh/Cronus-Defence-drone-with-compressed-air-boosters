@@ -12,12 +12,14 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v,ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t),ease5=t=>t<
 const g0=9.81;
 
 // ---------- sequence, seconds from the tap ----------
-// spool-up to T1, lift-off to T1+TC, hover to TF, motors cut and the topple to TL, a beat on its side, apart from TX to TXE
-const T1=1.2,TC=2.4,TF=T1+TC+1.0,TL=TF+1.9,TX=TL+0.45,TXE=TX+3.2,TEND=TXE+0.6;
-// back together: parts home by RB1, then it is stood back on its legs by RB2
-const RB1=2.4,RB2=RB1+1.9;
+// spool-up to T1, lift-off to T1+TC, hover to TF, floats over onto its side by TL, a beat on its side, apart from TX to TXE
+const T1=1.2,TC=2.4,TF=T1+TC+1.0,TL=TF+2.4,TX=TL+0.4,TXE=TX+3.2,TEND=TXE+0.6;
+// back together in the air by RB1, then it turns upright and settles back onto its legs by RB2
+const RB1=2.4,RB2=RB1+2.4;
 const HOVER=0.9;   // feet above the ground in the hover, m
-const DRIFT=0.16;  // sideways travel of the centre of gravity in the topple, m
+const DRIFT=0.28;  // sideways travel as it floats over onto its side, m
+const FCLR=0.22;   // clearance under the lowest part when apart, m
+const BOB=0.008;   // slow float in the air, m
 
 // ---------- the lift-off, flown once on the flight sim's models ----------
 // Vertical only: weight, prop thrust T0 (rho/1.2) kV² (1 − V/(Vp kV)) with the climb speed as inflow, pack voltage from its
@@ -106,19 +108,25 @@ const wv=new T.Vector3(),bmin=new T.Vector3(),bmax=new T.Vector3();
 const ground=()=>{att.position.y=0;att.updateMatrixWorld(true);let lo=Infinity;bmin.set(1e9,1e9,1e9);bmax.set(-1e9,-1e9,-1e9);
  for(let i=0;i<SP.length;i+=2){wv.copy(SP[i+1]).applyMatrix4(SP[i].matrixWorld);if(wv.y<lo)lo=wv.y;bmin.min(wv);bmax.max(wv)}return lo};
 const CLEAR=0.003;
+// height of the attitude group when it floats on its side: high enough that the exploded parts clear the floor, never below the hover
+let YS=null;const ySide=()=>{if(YS!==null)return YS;model.setExplode(1);att.rotation.z=0;att.position.x=DRIFT;const lo=ground();
+ YS=Math.max(fl(TF).h+0.12,-lo+FCLR);return YS};
+let tb=0;const bob=()=>BOB*Math.sin(tb*2.1);
+let RPMH=0;
 
 // ---------- the pose at any moment ----------
 const pose=()=>{let rot=PI/2,x=0,y=P.y0,e=0,rpm=0,ph='On the stand';
  if(mode==='run'){const f=fl(Math.min(t,TF));y=f.h;rpm=f.rpm;
-  ph=t<T1?'Spool-up':t<T1+TC?'Lift-off':t<TF?'Hover':t<TL?'Motors cut':t<TX?'On its side':t<TXE?'Disassembly':'Exploded view';
-  if(t>=TF){const u=clamp((t-TF)/(TL-TF),0,1);
-   // the props run down over 0.4 s; it tips as it drops and comes to rest on its side, the floor holding its lowest point
-   rpm=f.rpm*Math.max(0,1-(t-TF)/0.4);rot=PI/2*(1-ease5(u));x=DRIFT*ease5(u);y=f.h+(-0.2-f.h)*Math.pow(ease(u),1.3)}
+  ph=t<T1?'Spool-up':t<T1+TC?'Lift-off':t<TF?'Hover':t<TL?'Turning onto its side':t<TX?'On its side':t<TXE?'Disassembly':'Exploded view';
+  if(t>=TF){const u=clamp((t-TF)/(TL-TF),0,1),w=ease5(u);
+   // it stays in the air: floats sideways and up while it turns over onto its side; the props run down as the parts start to separate
+   rpm=f.rpm*(1-ease(clamp((t-TL)/(TX+0.8-TL),0,1)));rot=PI/2*(1-w);x=DRIFT*w;y=f.h+(ySide()-f.h)*w+bob()*w}
   if(t>=TX)e=ease((t-TX)/(TXE-TX))}
- else if(mode==='apart'){rot=0;x=DRIFT;y=-1;e=1;ph='Exploded view'}
+ else if(mode==='apart'){rot=0;x=DRIFT;y=ySide()+bob();e=1;ph='Exploded view'}
  else if(mode==='back'){const u=clamp((r-RB1)/(RB2-RB1),0,1);e=1-ease(r/RB1);
-  // stood back up about its feet: it turns as the centre of gravity rises to the stand height
-  rot=PI/2*ease5(u);x=DRIFT*(1-ease5(u));y=u>0?-0.2+(P.y0+0.2)*ease5(u):-1;ph=r<RB1?'Reassembly':'Standing up'}
+  // back together in the air, then it turns upright and settles onto its legs, the props running until it is down
+  const w=ease5(u);rot=PI/2*w;x=DRIFT*(1-w);y=ySide()+(P.y0-ySide())*w+bob()*(1-w);
+  rpm=RPMH*ease(clamp(r/(RB1*0.7),0,1))*(1-ease(clamp((u-0.8)/0.2,0,1)));ph=r<RB1?'Reassembly':u<1?'Back to the stand':'On the stand'}
  PZ.rot=rot;PZ.x=x;PZ.y=y;PZ.e=e;PZ.rpm=rpm;PZ.ph=ph;return PZ};
 // apply a pose: explode, attitude, then lift until nothing goes through the floor
 const apply=z=>{model.setExplode(z.e);att.rotation.z=z.rot;att.position.x=z.x;const lo=ground();att.position.y=Math.max(z.y,-lo+CLEAR);att.updateMatrixWorld(true);
@@ -129,7 +137,7 @@ const apply=z=>{model.setExplode(z.e);att.rotation.z=z.rot;att.position.x=z.x;co
 const tg=new T.Vector3(),cp=new T.Vector3(),ctr=new T.Vector3();
 const fitD=(rx,ry)=>{const vf=cam.fov*PI/360,hf=Math.atan(Math.tan(vf)*cam.aspect);return Math.max(ry/Math.tan(vf),rx/Math.tan(hf))*1.12};
 let azS=28,elS=9,dS=1.6,camInit=false;const tgS=new T.Vector3(0,0.35,0);
-// bounds lying on its side and standing on its legs, worked out once. While it falls the camera frames where it is and where it
+// bounds lying on its side and standing on its legs, worked out once. While it turns over the camera frames where it is and where it
 // will come to rest, so it closes in as it lands instead of chasing it; standing up works the same way
 let FB=null;const fbox=()=>{if(FB)return FB;const keep=[mode,t];
  mode='run';t=TX-0.01;apply(pose());const a=[bmin.clone(),bmax.clone()];mode='idle';apply(pose());const b=[bmin.clone(),bmax.clone()];
@@ -158,7 +166,7 @@ bbox2=()=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<8;i++){pv.set(i&1?bma
 const hiC=new Map(),hiM=m=>{let h=hiC.get(m);if(!h){h=m.clone();if(h.emissive){h.emissive=LC(0x2e8bff);h.emissiveIntensity=.3}hiC.set(m,h)}return h};
 let lastSel;
 const mats=()=>{if(sel===lastSel)return;lastSel=sel;for(const o of model.pick){const m0=o.userData.m0,m=sel&&o.userData.comp===sel?hiM(m0):m0;if(o.material!==m)o.material=m}};
-render=wdt=>{const z=pose();apply(z);
+render=wdt=>{tb+=wdt;const z=pose();apply(z);
  const rps=z.rpm/60,spin=rps>12;
  for(const p of model.props){if(spin)p.g.rotation.x+=p.d*wdt*Math.min(rps,38)*2*PI*(reduce?0.1:1);p.disc.visible=spin&&!reduce&&rps>60}
  scripted(wdt,z);if(!userCam){ctl.target.copy(tg);cam.position.copy(cp)}
@@ -231,7 +239,7 @@ const loop=now=>{requestAnimationFrame(loop);const wdt=clamp((now-last)/1000,0,0
  else if(mode==='back'){r+=wdt;if(r>=RB2){mode='idle';r=0}}
  const z=R?render(wdt):(PZ.ph=mode==='apart'?'Exploded view':'On the stand',PZ);
  layout();hud(z)};
-flyOff();
+flyOff();RPMH=fl(TF).rpm;
 window.addEventListener('dart-env',flyOff);
 window.addEventListener('dart-tab',()=>{last=performance.now()});
 if(document.fonts&&document.fonts.load)document.fonts.load('500 12px "Hanken Grotesk"').then(()=>{SZ={}}).catch(()=>{});

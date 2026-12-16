@@ -145,7 +145,24 @@ if(!lite){ // the mark, white on the paint, on both flanks of the lower shell ha
  for(const[ac,sd]of[[228*PI/180,1],[132*PI/180,-1]]){const pos=[],uv=[],idx=[],NU=24;
   for(let i=0;i<=NU;i++)for(let j=0;j<=1;j++){const u=i/NU,a=ac+sd*(u-0.5)*da;pos.push(xc+(j?-h/2:h/2),r*Math.cos(a),r*Math.sin(a));uv.push(u,1-j)}
   for(let i=0;i<NU;i++){const a=i*2,b=a+2;sd>0?idx.push(a,a+1,b,b,a+1,b+1):idx.push(a,b,a+1,b,b+1,a+1)}
-  const dm=new T.Mesh(mkGeo(pos,idx,uv),lm);dm.renderOrder=1;cur.g.add(dm);decals.push(dm)}}
+  const dm=new T.Mesh(mkGeo(pos,idx,uv),lm);dm.renderOrder=1;cur.g.add(dm);decals.push(dm)}
+ // CRONUS along the body between the centre-of-gravity mark and the tail cone, on the belly and the back; it reads from tail to nose
+ const WX0=282,WX1=424,WH=27,WL=WX1-WX0,wc=document.createElement('canvas');wc.height=256;wc.width=Math.round(256*WL/WH);
+ const wt=new T.CanvasTexture(wc);wt.encoding=T.sRGBEncoding;wt.anisotropy=8;
+ const word=()=>{const g=wc.getContext('2d'),F=236,tr=0.24*F,txt='CRONUS';g.clearRect(0,0,wc.width,wc.height);g.fillStyle='#ffffff';
+  g.font=`600 ${F}px "Hanken Grotesk",Helvetica,Arial,sans-serif`;g.textBaseline='alphabetic';
+  const ws=[...txt].map(c=>g.measureText(c).width),tw=ws.reduce((a,b)=>a+b,0)+tr*(txt.length-1),k=Math.min(1,wc.width*0.94/tw);
+  g.save();g.translate(wc.width/2-tw*k/2,128+0.35*F*k);g.scale(k,k);let x=0;[...txt].forEach((c,i)=>{g.fillText(c,x,0);x+=ws[i]+tr});g.restore();wt.needsUpdate=true};
+ word();if(document.fonts&&document.fonts.load)document.fonts.load('600 236px "Hanken Grotesk"').then(word).catch(()=>{});
+ const wm=lm.clone();wm.map=wt;const wr=47.75,wda=WH/wr;
+ for(const[ac,gi]of[[PI,1],[0,0]]){const pos=[],uv=[],idx=[],NV=16;
+  // straight along the body, curved round it
+  for(let i=0;i<=1;i++)for(let j=0;j<=NV;j++){const a=ac+(j/NV-0.5)*wda;pos.push(WX1-i*WL,wr*Math.cos(a),wr*Math.sin(a));uv.push(i,j/NV)}
+  for(let j=0;j<NV;j++){const a=j,b=NV+1+j;idx.push(a,a+1,b,b,a+1,b+1)}
+  // keep the faces pointing out of the shell
+  const P=i=>new T.Vector3(pos[3*i],pos[3*i+1],pos[3*i+2]),n=new T.Vector3().crossVectors(P(idx[1]).sub(P(idx[0])),P(idx[2]).sub(P(idx[0]))),c0=P(idx[0]);c0.x=0;
+  if(n.dot(c0)<0)for(let i=0;i<idx.length;i+=3){const t=idx[i+1];idx[i+1]=idx[i+2];idx[i+2]=t}
+  const dm=new T.Mesh(mkGeo(pos,idx,uv),wm);dm.renderOrder=1;cur.items[gi].add(dm);decals.push(dm)}}
 comp('tail');item(188);xr.push(add(lathe([[47.5,430],[13,540],[12,540],[46.5,430],[47.5,430]],56),M.paint));cur.anchor.set(500,-25,0);
 comp('wing');
 for(const sg of[1,-1]){item(0,0,sg*88);const w=add(wingGeo(sg*46,sg*162,108,0.09),M.carbon,282,0,0);w.rotation.z=-2*PI/180}cur.anchor.set(300,0,-150);

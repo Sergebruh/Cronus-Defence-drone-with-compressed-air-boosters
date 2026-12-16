@@ -39,7 +39,8 @@ const mat=(r0,r1,r2,t)=>`matrix4d xformOp:transform = ( (${r0.map(f6)}, 0), (${r
 const at=t=>mat([1,0,0],[0,1,0],[0,0,1],t);
 // nose from +y (standing) to +x (cruise); the lift side of the wing ends up on top
 const atLevel=t=>mat([0,-1,0],[1,0,0],[0,0,1],t);
-const behaviours=(items,tail)=>{
+const HOLD=7;
+const behaviours=(items,tail,labels)=>{
  let n=0;const id=p=>p+'_'+(n++);
  const act=(nm,lines)=>{const i=id(nm);return{id:i,text:`def Preliminary_Action "${i}"\n{\n${lines.join('\n')}\n}\n`}};
  const wait=d=>act('Wait',[`double duration = ${f6(d)}`,'token info:id = "Wait"']);
@@ -52,7 +53,10 @@ const behaviours=(items,tail)=>{
  const moving=items.filter(r=>r.d.length()>1e-4);
  const apart=grp('serial',[
   grp('parallel',[vis(CR+'/Screws>',false,0.25),...moving.map(r=>after(0.45*r.ord,move(`${CR}/${r.name}>`,`${CR}/Targets/E${r.k}>`,1.1,'inout')))]),
-  wait(1.8),
+  ...(labels.length?[
+   grp('parallel',[vis(`[ ${labels.map(l=>l.group).join(', ')} ]`,true,0.35),
+    act('LookAt',[`rel affectedObjects = [ ${labels.map(l=>l.plate).join(', ')} ]`,`double duration = ${HOLD}`,'token info:id = "LookAtCamera"','vector3d front = (0, 0, 1)','vector3d upVector = (0, 1, 0)']),wait(HOLD)]),
+   vis(`[ ${labels.map(l=>l.group).join(', ')} ]`,false,0.3)]:[wait(1.8)]),
   grp('parallel',moving.map(r=>after(0.45*(1-r.ord),move(`${CR}/${r.name}>`,`${CR}/Targets/Home>`,1.1,'inout')))),
   vis(CR+'/Screws>',true,0.3)],true);
  const fly=grp('serial',[
@@ -84,25 +88,56 @@ const interactive=async()=>{
  // each piece's travel in the AR frame (metres, centre of gravity at the origin)
  const o0=new T.Vector3(),o1=new T.Vector3();
  for(const r of items){const P=r.it.parent;o0.set(0,0,0);P.localToWorld(o0);o1.copy(r.ex).multiplyScalar(SPREAD);P.localToWorld(o1);r.d=o1.sub(o0).clone()}
- const groupOf=o=>{if(o===jet)return['Cronus','Plume'];if(o.name==='screws')return['Cronus','Screws'];
+ // apart, the lowest pieces would sink through the floor: raise the whole spread so the lowest clears it by 3 cm
+ {let lo=Infinity;const bb=new T.Box3();for(const r of items){bb.setFromObject(r.it);if(!bb.isEmpty())lo=Math.min(lo,bb.min.y+r.d.y)}
+  const up=Math.max(0,-LIFT+0.03-lo);for(const r of items)r.d.y+=up}
+ let lpath=null;const groupOf=o=>{if(lpath&&lpath.has(o))return lpath.get(o);if(o===jet)return['Cronus','Plume'];if(o.name==='screws')return['Cronus','Screws'];
   for(let p=o;p;p=p.parent)if(idx.has(p))return['Cronus',idx.get(p).name];return['Cronus','Other']};
  // only pieces that are still their own prims (the instanced screws became one mesh)
  const used=new Set();sc.traverseVisible(o=>{if(o.isMesh&&o.material&&o.material.isMeshStandardMaterial)used.add(groupOf(o)[1])});
  for(let k=items.length-1;k>=0;k--)if(!used.has(items[k].name))items.splice(k,1);
  const tail=new Set(['tail','nozzle','legs']);
+ // name labels: one per component, beside its piece once apart, hidden until then; plates turn to face the viewer
+ lpath=new Map();const labels=[],groups={'Cronus':null,'Cronus/Plume':{head:'token visibility = "invisible"'}},PH=0.03,PX=PH/96;
+ const byIt=new Map(items.map(r=>[r.it,r]));let alt=1;
+ for(const c of m.comps){if(c.id==='fast'||!c.p)continue;const it=c.items[c.ai<0?c.items.length-1:c.ai],r=byIt.get(it);if(!r)continue;
+  const a0=m.root.localToWorld(c.anchor.clone()),a1=a0.clone().add(r.d),h=new T.Vector3(a1.x,0,a1.z);
+  labels.push({c,r,a0,a1,h})}
+ // pieces on the axis get their labels on alternate sides, in order of height
+ labels.sort((A,B)=>A.a1.y-B.a1.y);for(const L of labels){if(L.h.length()<0.015)L.h.set(alt=-alt,0,0);L.h.normalize();L.p=L.a1.clone().addScaledVector(L.h,0.09)}
+ // keep plates that sit side by side from overlapping: push them apart in height
+ for(let n=0;n<160;n++)for(let i=0;i<labels.length;i++)for(let j=i+1;j<labels.length;j++){const A=labels[i],B=labels[j];
+  const dx=A.p.x-B.p.x,dz=A.p.z-B.p.z,dy=A.p.y-B.p.y;if(dx*dx+dz*dz>0.26*0.26||Math.abs(dy)>=PH*1.4)continue;
+  const s2=(PH*1.4-Math.abs(dy))/2*(dy>=0?1:-1);A.p.y+=s2;B.p.y-=s2}
+ for(const L of labels){
+  const cv=document.createElement('canvas'),g=cv.getContext('2d'),F='500 44px "Hanken Grotesk",Helvetica,Arial,sans-serif';g.font=F;
+  const tw=Math.ceil(g.measureText(L.c.p.name).width);cv.width=tw+56;cv.height=96;g.font=F;
+  g.fillStyle='rgba(5,19,34,0.86)';g.beginPath();if(g.roundRect)g.roundRect(0,0,cv.width,96,22);else g.rect(0,0,cv.width,96);g.fill();
+  g.fillStyle='#f4f7fb';g.textBaseline='middle';g.fillText(L.c.p.name,28,50);
+  const tx=new T.CanvasTexture(cv);tx.encoding=T.sRGBEncoding;
+  const plate=new T.Mesh(new T.PlaneGeometry(cv.width*PX,PH),new T.MeshStandardMaterial({color:0x000000,map:tx,emissive:0xffffff,emissiveMap:tx,roughness:1,metalness:0,transparent:true}));
+  sc.add(plate);const base=`Cronus/${L.r.name}/L${L.c.id}`;lpath.set(plate,base.split('/').concat('Plate'));
+  // leader from the piece to the plate, at rest coordinates (it travels with the piece)
+  const p0=L.p.clone().sub(L.r.d),A=L.a0,B=p0.clone().addScaledVector(L.h,-0.012),len=A.distanceTo(B);
+  if(len>0.01){const ld=new T.Mesh(new T.CylinderGeometry(0.0007,0.0007,len,6),new T.MeshStandardMaterial({color:0x000000,emissive:0xcfdbe8,roughness:1,metalness:0}));
+   ld.position.copy(A).add(B).multiplyScalar(0.5);ld.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),B.clone().sub(A).normalize());sc.add(ld);lpath.set(ld,base.split('/'))}
+  groups[base]={head:'token visibility = "invisible"'};groups[base+'/Plate']={head:at([p0.x,p0.y,p0.z])};
+  L.group=`${SCN}/${base}>`;L.plate=`${SCN}/${base}/Plate>`}
+ sc.updateMatrixWorld(true);
  const targets='def Xform "Targets"\n{\n'+at([0,0,0])+'\ndef Xform "Home"\n{\n'+at([0,0,0])+'\n}\n'+items.filter(r=>r.d.length()>1e-4).map(r=>`def Xform "E${r.k}"\n{\n${at([r.d.x,r.d.y,r.d.z])}\n}\n`).join('')+'}\n';
  const flight='def Xform "Flight"\n{\n'+at([0,0,0])+'\n'+
   `def Xform "Stand"\n{\n${at([0,LIFT,0])}\n}\ndef Xform "Hover"\n{\n${at([0,1.4,0])}\n}\ndef Xform "Level"\n{\n${atLevel([0.3,1.6,0])}\n}\ndef Xform "Away"\n{\n${atLevel([45,1.9,0])}\n}\n}\n`;
  const usdz=await new T.USDZWriter().parse(sc,{quickLookCompatible:true,groupOf,
-  groups:{'Cronus':{head:at([0,LIFT,0]),tail:targets},'Cronus/Plume':{head:'token visibility = "invisible"'}},
-  extra:flight+behaviours(items.filter(r=>r.d!==undefined),tail)});
+  groups:Object.assign(groups,{'Cronus':{head:at([0,LIFT,0]),tail:targets}}),
+  extra:flight+behaviours(items,tail,labels)});
  return usdz};
 
 const README=`Cronus, AR model
 
 Full size, standing on its tail legs: about 630 mm tall.
 iPhone or iPad: open cronus.usdz (in Files, tap it). AR Quick Look places it on the floor.
-  Tap the body: it comes apart into its pieces and goes back together.
+  Tap the body: it comes apart into its pieces, each with its name, holds for 7 s and goes back together.
+  (Quick Look passes single taps to a file, not double taps.)
   Tap the tail cone or the legs: it lifts off, pitches over, fires the air jet and flies ahead.
   Pinch resizes it (that gesture belongs to Quick Look).
 Android: open cronus.glb in an AR viewer app that reads glTF (a still model, no taps).

@@ -49,15 +49,15 @@ const goB=el('go'),fireB=el('fire'),bLB=el('bL'),bRB=el('bR'),BB=[bLB,bRB];
 // booster settings that outlive a reset: intensity of each valve (0.1 to 1)
 const KB=[1,1];
 let onCmd=()=>{},boostSeen=false;
-const reset=()=>{S=Ph.init({age});S.B.forEach((b,i)=>b.k=KB[i]);newRivals();acc=0;hist=[];peak=0;boostSpan=null;lastH=-1;boostSeen=false;goB.disabled=false;
+const reset=()=>{S=Ph.init({age});rec=null;tz=null;curT=null;S.B.forEach((b,i)=>b.k=KB[i]);newRivals();acc=0;hist=[];peak=0;boostSpan=null;lastH=-1;boostSeen=false;goB.disabled=false;
  D.q=D.qd=D.M=0;D.thP=0;drawChart();onReset();bstUI();poke()};
-goB.addEventListener('click',()=>{if(!S.launched){S.launched=true;for(const r of RIV)r.s.launched=true;goB.disabled=true}});
+goB.addEventListener('click',()=>{if(!S.launched){log('launch');S.launched=true;for(const r of RIV)r.s.launched=true;goB.disabled=true}});
 // the boosters: Left and Right open or close one valve each, Both opens the pair (or closes it when both are open). The first opening
 // also fires the reference airframes, so the race against them still starts at the same moment
 const cmd=fn=>{if(S.dead)return;onCmd();fn();if(S.fired&&S.tFire==null){S.tFire=S.t;for(const r of RIV){r.s.fired=true;r.s.launched=true}}
  if(S.fired){boostSeen=true;goB.disabled=true}bstUI();poke()};
-const side=i=>{if(FW.on)return;cmd(()=>{const b=S.B[i];b.fired=!b.fired&&b.mair>Ph.mair1*0.01;if(b.fired&&b.tFire==null)b.tFire=S.t})};
-const both=()=>{if(FW.on)return;cmd(()=>{const open=!(S.B[0].fired&&S.B[1].fired);for(const b of S.B){b.fired=open&&b.mair>Ph.mair1*0.01;if(b.fired&&b.tFire==null)b.tFire=S.t}})};
+const side=i=>{if(FW.on)return;log(i?'R':'L');cmd(()=>{const b=S.B[i];b.fired=!b.fired&&b.mair>Ph.mair1*0.01;if(b.fired&&b.tFire==null)b.tFire=S.t})};
+const both=()=>{if(FW.on)return;log('both');cmd(()=>{const open=!(S.B[0].fired&&S.B[1].fired);for(const b of S.B){b.fired=open&&b.mair>Ph.mair1*0.01;if(b.fired&&b.tFire==null)b.tFire=S.t}})};
 bLB.addEventListener('click',()=>side(0));bRB.addEventListener('click',()=>side(1));fireB.addEventListener('click',both);
 const bstUI=()=>{const e=i=>S.B[i].mair<=Ph.mair1*0.01;
  bLB.setAttribute('aria-pressed',S.B[0].fired);bRB.setAttribute('aria-pressed',S.B[1].fired);fireB.setAttribute('aria-pressed',!FW.on&&S.B[0].fired&&S.B[1].fired);
@@ -65,11 +65,11 @@ const bstUI=()=>{const e=i=>S.B[i].mair<=Ph.mair1*0.01;
 document.addEventListener('keydown',e=>{if(tab!=='flight'||e.repeat||e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName))return;
  if(e.key==='1')side(0);else if(e.key==='3')side(1);else if(e.key==='2')both()});
 // intensity: the valve setting of each booster, live
-[['kL',0],['kR',1]].forEach(([id,i])=>{const inp=el(id);inp.addEventListener('input',()=>{const v=+inp.value/100;text(id+'v',fmt(v*100));onCmd();KB[i]=v;S.B[i].k=v;poke()})});
+[['kL',0],['kR',1]].forEach(([id,i])=>{const inp=el(id);inp.addEventListener('input',()=>{const v=+inp.value/100;text(id+'v',fmt(v*100));onCmd();KB[i]=v;log(id,+inp.value);S.B[i].k=v;poke()})});
 // fuselage drag source: the OpenFOAM table or the handbook method (both stay on the Model page)
 qa('[data-fs]').forEach(b=>b.addEventListener('click',()=>{envSet({fuseCfd:+b.dataset.fs});qa('[data-fs]').forEach(q=>q.setAttribute('aria-pressed',q===b))}));
 if(!Ph.cfd){P.fuseCfd=0;qa('[data-fs]').forEach(b=>{b.disabled=true;b.setAttribute('aria-pressed',b.dataset.fs==='0')})}
-qa('[data-yh]').forEach(b=>b.addEventListener('click',()=>{onCmd();P.yawHold=b.dataset.yh==='1';qa('[data-yh]').forEach(q=>q.setAttribute('aria-pressed',q===b));poke()}));
+qa('[data-yh]').forEach(b=>b.addEventListener('click',()=>{onCmd();P.yawHold=b.dataset.yh==='1';log('yh',+b.dataset.yh);qa('[data-yh]').forEach(q=>q.setAttribute('aria-pressed',q===b));poke()}));
 el('rs').addEventListener('click',()=>reset());
 qa('[data-ts]').forEach(b=>b.addEventListener('click',()=>{ts=+b.dataset.ts;press('[data-ts]',b)}));
 // sliders show how far along they are
@@ -84,8 +84,8 @@ const envOut=()=>{text('windo',windTxt(+windI.value));text('tmpo',fmt(P.tempC)+'
  envB.disabled=+windI.value===0&&!env.gust&&P.tempC===Ph.ENV0.tempC&&P.elev===Ph.ENV0.elev&&P.rh===Ph.ENV0.rh;
  text('benv',`Atmosphere, set on the Flight page: ${fmt(P.tempC)} °C, ${fmt(P.pa/100)} hPa, ${fmt(P.rho,3)} kg/m³.`)};
 const envSet=o=>{Ph.set(o);reset();params();envOut();clearTimeout(envT);envT=setTimeout(()=>window.dispatchEvent(new Event('dart-env')),220)};
-windI.addEventListener('input',()=>{env.w=+windI.value/3.6;envOut();poke()});
-gustB.addEventListener('click',()=>{env.gust=!env.gust;gustB.setAttribute('aria-pressed',env.gust);envOut()});
+windI.addEventListener('input',()=>{env.w=+windI.value/3.6;log('wind',+windI.value);envOut();poke()});
+gustB.addEventListener('click',()=>{env.gust=!env.gust;log('gust',env.gust?1:0);gustB.setAttribute('aria-pressed',env.gust);envOut()});
 tmpI.addEventListener('input',()=>envSet({tempC:+tmpI.value}));
 elvI.addEventListener('input',()=>envSet({elev:+elvI.value}));
 humI.addEventListener('input',()=>envSet({rh:+humI.value/100}));
@@ -170,8 +170,6 @@ let uiT=1,slowT=1;
 const ui=dt=>{
  slowT+=dt;if(slowT>=0.2){slowT=0;slow()}
  uiT+=dt;if(uiT<0.08)return;uiT=0;
- // the controller closes a valve once its transducer reads an empty tank
- for(const b of S.B)if(b.fired&&b.mair<=Ph.mair1*0.01)b.fired=false;
  bstUI();
  el('spd').firstChild.textContent=fmt(Math.hypot(S.vx,S.vy,S.vz)*3.6);
  text('alt',fmt(S.y,S.y<10?2:1)+' m');text('dist',fmt(S.x)+' m');text('tim',fmt(S.tl,1)+' s');text('gl',fmt(S.launched?S.a:1,1)+' g');
@@ -211,41 +209,154 @@ const ui=dt=>{
   text('b-s',fmt(Math.max(0,S.ocv-S.Vb),1));text('b-t',fmt(Math.min(1,S.cut)*100));text('b-thr',fmt(S.Tmax>0.5?Math.min(1,S.Tp/S.Tmax)*100:0))}
 };
 
-// ---------- time histories: speed of the three airframes, and pack voltage ----------
-const ch=el('ch'),bch=el('bch');
+// ---------- time histories: two charts, each showing a chosen quantity against time, with saved runs overlaid ----------
+// Every 50 ms of flight one row of COLS is recorded. Both charts share the time window (drag to zoom, double-click for all)
+// and a cursor that reads the values off at one time. Runs can be saved, shown over the current flight, exported as CSV
+// and flown again: the run keeps the settings and every command with its simulated time, and replays them.
+const COLS=[['t','s','time since launch'],['vx','km/h','forward speed, Cronus'],['V','km/h','speed, Cronus'],['y','m','height'],['Vb','V','pack voltage'],
+ ['vr0','km/h','forward speed, props only'],['vr1','km/h','forward speed, solid motor'],['pitch','°','pitch from level'],['psi','°','heading'],['beta','°','sideslip'],
+ ['z','m','sideways offset'],['FL','N','thrust, left booster'],['FR','N','thrust, right booster'],['PL','bar','tank pressure, left'],['PR','bar','tank pressure, right'],
+ ['TL','°C','tank air, left'],['TR','°C','tank air, right'],['mair','g','air left, both tanks'],['D','N','drag'],['Tp','N','rotor thrust, total'],['soc','%','pack charge'],
+ ['I','A','pack current'],['CdA','cm²','drag area']];
+const CI=Object.fromEntries(COLS.map(([k],i)=>[k,i]));
+const histRow=()=>{const L=S.B[0],R=S.B[1],dg=57.2958;return[S.tl,S.vx*3.6,Math.hypot(S.vx,S.vy)*3.6,S.y,S.Vb,RIV[0].s.vx*3.6,RIV[1].s.vx*3.6,90-S.th*dg,S.psi*dg,S.beta*dg,S.z,
+ L.Fb,R.Fb,L.Pt/1e5,R.Pt/1e5,L.Tt-273.15,R.Tt-273.15,(L.mair+R.mair)*1000,S.D,S.Tp,S.soc*100,S.I,(S.CdA||0)*1e4]};
+// what each chart can show: the series of this flight (column, name, colour, width); the first one is the one saved runs show
+const CHS={
+ speed:{n:'Speed',u:'km/h',s:[['vx','Cronus',BLUE,2],['vr0','Props only',GREY,1.5],['vr1','Solid motor',PALE,1.5]],z0:true,span:1},
+ height:{n:'Height',u:'m',s:[['y','Cronus',BLUE,2]],z0:true},
+ thrust:{n:'Booster thrust',u:'N',s:[['FL','Left',BLUE,2],['FR','Right',BLUE2,1.5]],z0:true,span:1},
+ tank:{n:'Tank pressure',u:'bar',s:[['PL','Left',BLUE,2],['PR','Right',BLUE2,1.5]],z0:true,span:1},
+ tankT:{n:'Tank air temperature',u:'°C',s:[['TL','Left',BLUE,2],['TR','Right',BLUE2,1.5]],span:1},
+ drag:{n:'Drag',u:'N',s:[['D','Cronus',BLUE,2]],z0:true},
+ pitch:{n:'Pitch',u:'°',s:[['pitch','Cronus',BLUE,2]]},
+ yaw:{n:'Heading and sideslip',u:'°',s:[['psi','Heading',BLUE,2],['beta','Sideslip',BLUE2,1.5]]},
+ volt:{n:'Pack voltage',u:'V',s:[['Vb','Under load',INK,1.5]],lim:[18,'18 V power limit']},
+ cur:{n:'Pack current',u:'A',s:[['I','Cronus',INK,1.5]],z0:true},
+ soc:{n:'Pack charge',u:'%',s:[['soc','Cronus',INK,1.5]],z0:true},
+ rotor:{n:'Rotor thrust',u:'N',s:[['Tp','Total',INK,1.5]],z0:true}};
+const RUNC=[WARN,MUT,'#e8c48a',DIM];
+const runs=[];let tz=null,curT=null,nRun=0,rec=null,rp=null,replaying=false;
+const ch=el('ch'),bch=el('bch'),cs1=el('cs1'),cs2=el('cs2');
+[[cs1,'speed'],[cs2,'volt']].forEach(([s,d])=>{for(const k in CHS){const o=document.createElement('option');o.value=k;o.textContent=CHS[k].n;s.appendChild(o)}s.value=d;
+ s.addEventListener('change',()=>{keys();drawChart()})});
 const prep=c=>{const dpr=Math.min(devicePixelRatio,2),W=c.clientWidth,H=c.clientHeight;
  if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
  const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.font='500 11px '+FONT;x.lineJoin='round';x.lineCap='round';return[x,W,H]};
-const CL=36,CB=22,CT=16,CR=10;
-// frame: faint horizontal rules with right-aligned values, time along the bottom
-const axes=(cx,W,H,X,Y,yt,tMax,tStep,unit)=>{cx.lineWidth=1;cx.textBaseline='middle';
- yt.forEach((v,i)=>{const y=Math.round(Y(v))+.5;cx.strokeStyle=i?'rgba(255,255,255,.06)':'rgba(255,255,255,.16)';cx.beginPath();cx.moveTo(CL,y);cx.lineTo(W-CR,y);cx.stroke();
-  cx.fillStyle=DIM;const s=String(v);cx.fillText(s,CL-8-cx.measureText(s).width,y)});
- cx.textBaseline='alphabetic';cx.fillStyle=DIM;cx.fillText(unit,CL-8-cx.measureText(unit).width,8);
- for(let t=0;t<=tMax;t+=tStep){const x=X(t);cx.fillStyle=DIM;const s=t+(t===tMax?' s':'');cx.fillText(s,x-cx.measureText(s).width/2,H-5)}};
-const drawChart=()=>{if(!ch.clientWidth)return;
- const tEnd=hist.length?hist[hist.length-1][0]:0,tMax=Math.max(20,Math.ceil((tEnd+3)/10)*10),tStep=tMax>30?10:5;
- {const[cx,W,H]=prep(ch),vMax=Math.max(450,Math.ceil((Math.max(peak,RIV[0].peak,RIV[1].peak)+20)/100)*100+50),X=t=>CL+(W-CL-CR)*t/tMax,Y=v=>CT+(H-CT-CB)*(1-v/vMax);
-  if(boostSpan){cx.fillStyle='rgba(61,149,255,.16)';cx.fillRect(X(boostSpan[0]),CT,Math.max(1,X(boostSpan[1])-X(boostSpan[0])),H-CT-CB)}
-  axes(cx,W,H,X,Y,vMax>450?[0,100,200,300,400,500]:[0,100,200,300,400],tMax,tStep,'km/h');
-  const line=(j,col,w)=>{cx.strokeStyle=col;cx.lineWidth=w;cx.beginPath();let st=false,lx=0,ly=0;
-   for(const p of hist){if(p[0]>tMax)break;lx=X(p[0]);ly=Y(Math.max(0,p[j]));st?cx.lineTo(lx,ly):cx.moveTo(lx,ly);st=true}cx.stroke();
-   if(st){cx.fillStyle=col;cx.beginPath();cx.arc(lx,ly,3,0,6.283);cx.fill()}};
-  if(hist.length){line(3,GREY,1.5);line(4,PALE,1.5);line(1,BLUE,2)}}
- {const[cx,W,H]=prep(bch),v0=16,v1=26,X=t=>CL+(W-CL-CR)*t/tMax,Y=v=>CT+(H-CT-CB)*(1-(v-v0)/(v1-v0));
-  axes(cx,W,H,X,Y,[16,18,20,22,24,26],tMax,tStep,'V');
-  cx.strokeStyle=WARN;cx.lineWidth=1;cx.setLineDash([3,5]);cx.beginPath();cx.moveTo(CL,Math.round(Y(18))+.5);cx.lineTo(W-CR,Math.round(Y(18))+.5);cx.stroke();cx.setLineDash([]);
-  if(hist.length){cx.strokeStyle=INK;cx.lineWidth=1.5;cx.beginPath();hist.forEach((p,i)=>{const y=Y(Math.max(v0,p[2]));i?cx.lineTo(X(p[0]),y):cx.moveTo(X(p[0]),y)});cx.stroke()}}};
+const CL=40,CB=22,CT=22,CR=10;
+// rounded axis steps: 1, 2 or 5 times a power of ten, about five of them
+const nice=(a,b,n=5)=>{if(b-a<1e-9){b=a+1}const r=(b-a)/n,p=Math.pow(10,Math.floor(Math.log10(r))),m=r/p,st=(m<1.5?1:m<3?2:m<7?5:10)*p;return[Math.floor(a/st)*st,Math.ceil(b/st)*st,st]};
+const tfmt=st=>st>=1?0:st>=0.1?1:2;
+// the time window: the zoom if set, else the flight so far rounded up (at least 20 s), and any saved run shown
+const tWin=()=>{if(tz)return tz;let e=hist.length?hist[hist.length-1][0]:0;for(const r of runs)if(r.on)e=Math.max(e,r.h[r.h.length-1][0]);return[0,Math.max(20,Math.ceil((e+3)/10)*10)]};
+// samples of one column inside the window (one point either side so lines reach the edges)
+const inWin=(h,c,t0,t1,f)=>{let s=0;while(s<h.length-1&&h[s+1][0]<t0)s++;for(let i=s;i<h.length;i++){f(h[i][0],h[i][c]);if(h[i][0]>t1)break}};
+const at=(h,c,t)=>{if(!h.length||t<h[0][0]||t>h[h.length-1][0])return null;let i=Math.min(h.length-1,Math.max(0,Math.round(t/0.05)));while(i>0&&h[i][0]>t)i--;while(i<h.length-1&&h[i+1][0]<=t)i++;
+ const a=h[i],b=h[Math.min(h.length-1,i+1)],f=b[0]>a[0]?(t-a[0])/(b[0]-a[0]):0;return a[c]+(b[c]-a[c])*f};
+const draw1=(cv,key,curEl,pkEl)=>{if(!cv.clientWidth)return;const C=CHS[key],[t0,t1]=tWin(),[cx,W,H]=prep(cv);
+ const X=t=>CL+(W-CL-CR)*(t-t0)/(t1-t0);let lo=Infinity,hi=-Infinity;const acc=(t,v)=>{if(t>=t0&&t<=t1&&isFinite(v)){if(v<lo)lo=v;if(v>hi)hi=v}};
+ for(const s of C.s)inWin(hist,CI[s[0]],t0,t1,acc);for(const r of runs)if(r.on)inWin(r.h,CI[C.s[0][0]],t0,t1,acc);
+ if(C.lim){lo=Math.min(lo,C.lim[0]-1);hi=Math.max(hi,C.lim[0]+1)}if(!isFinite(lo)){lo=0;hi=1}if(C.z0)lo=Math.min(0,lo);
+ const[y0,y1,st]=nice(lo,hi),Y=v=>CT+(H-CT-CB)*(1-(v-y0)/(y1-y0));
+ cx.save();if(key==='speed'&&boostSpan){cx.fillStyle='rgba(61,149,255,.16)';const a=X(Math.max(t0,boostSpan[0])),b=X(Math.min(t1,boostSpan[1]));if(b>a)cx.fillRect(a,CT,Math.max(1,b-a),H-CT-CB)}
+ cx.lineWidth=1;cx.textBaseline='middle';const d=tfmt(st);
+ for(let v=y0;v<=y1+st*1e-6;v+=st){const y=Math.round(Y(v))+.5;cx.strokeStyle=Math.abs(v)<st*1e-6?'rgba(255,255,255,.16)':'rgba(255,255,255,.06)';cx.beginPath();cx.moveTo(CL,y);cx.lineTo(W-CR,y);cx.stroke();
+  cx.fillStyle=DIM;const s=fmt(v,d);cx.fillText(s,CL-8-cx.measureText(s).width,y)}
+ cx.textBaseline='alphabetic';cx.fillStyle=DIM;cx.fillText(C.u,CL-8-cx.measureText(C.u).width,8);
+ const[,,ts]=nice(t0,t1,(W-CL-CR)/90),td=tfmt(ts);for(let t=Math.ceil(t0/ts-1e-9)*ts;t<=t1+1e-9;t+=ts){const x=X(t),s=fmt(t,td)+(t+ts>t1+1e-9?' s':'');cx.fillText(s,Math.min(W-CR-cx.measureText(s).width,Math.max(CL-4,x-cx.measureText(s).width/2)),H-5)}
+ cx.beginPath();cx.rect(CL,0,W-CL-CR+1,H-CB+2);cx.clip();
+ if(C.lim){cx.strokeStyle=WARN;cx.lineWidth=1;cx.setLineDash([3,5]);const y=Math.round(Y(C.lim[0]))+.5;cx.beginPath();cx.moveTo(CL,y);cx.lineTo(W-CR,y);cx.stroke();cx.setLineDash([])}
+ const line=(h,c,col,w,dash,dot)=>{cx.strokeStyle=col;cx.lineWidth=w;cx.setLineDash(dash||[]);cx.beginPath();let n=0,lx=0,ly=0;inWin(h,c,t0,t1,(t,v)=>{lx=X(t);ly=Y(v);n++?cx.lineTo(lx,ly):cx.moveTo(lx,ly)});cx.stroke();cx.setLineDash([]);
+  if(dot&&n&&h===hist&&h[h.length-1][0]<=t1){cx.fillStyle=col;cx.beginPath();cx.arc(lx,ly,3,0,6.283);cx.fill()}};
+ runs.forEach(r=>{if(r.on)line(r.h,CI[C.s[0][0]],r.col,1.5,[6,4])});
+ if(hist.length)for(let i=C.s.length-1;i>=0;i--){const s=C.s[i];line(hist,CI[s[0]],s[2],s[3],null,true)}
+ cx.restore();
+ // selection while dragging, and the cursor with its values
+ if(drag&&drag.cv===cv&&Math.abs(drag.x1-drag.x0)>4){cx.fillStyle='rgba(169,207,255,.12)';cx.fillRect(Math.min(drag.x0,drag.x1),CT,Math.abs(drag.x1-drag.x0),H-CT-CB)}
+ const parts=[];
+ if(curT!=null&&curT>=t0&&curT<=t1){const x=Math.round(X(curT))+.5;cx.strokeStyle='rgba(244,247,251,.45)';cx.lineWidth=1;cx.beginPath();cx.moveTo(x,CT);cx.lineTo(x,H-CB);cx.stroke();
+  const pt=(h,c,col)=>{const v=at(h,c,curT);if(v==null)return null;cx.fillStyle=col;cx.beginPath();cx.arc(x,Y(v),3,0,6.283);cx.fill();return v};
+  const dd=st>=10?0:st>=1?1:2;C.s.forEach(s=>{const v=pt(hist,CI[s[0]],s[2]);if(v!=null)parts.push(`<span>${s[1]} <b>${fmt(v,dd)}</b></span>`)});
+  runs.forEach(r=>{if(r.on){const v=pt(r.h,CI[C.s[0][0]],r.col);if(v!=null)parts.push(`<span>${r.name} <b>${fmt(v,dd)}</b></span>`)}});
+  parts.unshift(`<span><b>${fmt(curT,2)}</b> s</span>`);parts.push(`<span>${C.u}</span>`)}
+ const show=parts.length>1;curEl.hidden=!show;if(show){const h=parts.join('');if(curEl.innerHTML!==h)curEl.innerHTML=h}if(pkEl)pkEl.hidden=show||key!=='speed'};
+const drawChart=()=>{draw1(ch,cs1.value,el('cur1'),el('pk1'));draw1(bch,cs2.value,el('cur2'),null);el('rfull').disabled=!tz;el('rcsv').disabled=!hist.length;el('rsave').disabled=!hist.length||!S.launched};
+// legends: the series of this flight, the boost shading, the limit line, then the saved runs shown
+const keys=()=>[[cs1,'key1'],[cs2,'key2']].forEach(([s,id])=>{const C=CHS[s.value];let h=C.s.map(x=>`<span><i style="background:${x[2]}"></i>${x[1]}</span>`).join('');
+ if(s.value==='speed')h+='<span><i style="background:#3d95ff40;height:8px"></i>Boost on</span>';if(C.lim)h+=`<span><i style="background:${WARN}"></i>${C.lim[1]}</span>`;
+ runs.forEach(r=>{if(r.on)h+=`<span><i style="background:none;height:0;border-top:2px dashed ${r.col}"></i>${r.name}${C.s.length>1?', '+C.s[0][1]:''}</span>`});el(id).innerHTML=h});
 new ResizeObserver(drawChart).observe(ch);
+// pointer: hover or touch moves the cursor; a horizontal drag selects a span to zoom to; double-click shows the whole flight
+let drag=null;
+const tAt=(cv,cx)=>{const r=cv.getBoundingClientRect(),[t0,t1]=tWin();return t0+(t1-t0)*(cx-r.left-CL)/(r.width-CL-CR)};
+[ch,bch].forEach(cv=>{
+ cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();if(drag&&drag.cv===cv)drag.x1=e.clientX-r.left;const t=tAt(cv,e.clientX),[t0,t1]=tWin();curT=t>=t0&&t<=t1?t:null;drawChart()});
+ cv.addEventListener('pointerleave',()=>{if(!drag){curT=null;drawChart()}});
+ cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();drag={cv,x0:e.clientX-r.left,x1:e.clientX-r.left,id:e.pointerId}});
+ cv.addEventListener('pointerup',e=>{if(!drag)return;const r=cv.getBoundingClientRect(),d=drag;drag=null;
+  if(Math.abs(d.x1-d.x0)>8){const a=tAt(cv,r.left+Math.min(d.x0,d.x1)),b=tAt(cv,r.left+Math.max(d.x0,d.x1)),[t0,t1]=tWin();tz=[Math.max(t0,a),Math.min(t1,b)];if(tz[1]-tz[0]<0.2)tz=null}
+  drawChart()});
+ cv.addEventListener('pointercancel',()=>{drag=null;drawChart()});
+ cv.addEventListener('dblclick',()=>{tz=null;drawChart()})});
+el('rfull').addEventListener('click',()=>{tz=null;drawChart()});
+// ---------- runs: settings, the command log, saving, CSV and flying a run again ----------
+const settings=()=>({tempC:P.tempC,elev:P.elev,rh:P.rh,fuseCfd:P.fuseCfd,yawHold:P.yawHold,wind:+el('wind').value,gust:env.gust,match,age,firmware:FW.on,k:KB.slice()});
+// the log of this flight: what was pressed, at which simulated time (S.t counts from the start of the flight, on the stand)
+const log=(a,v)=>{if(!rec)rec={st:settings(),ev:[]};rec.ev.push({t:S.t,a,v});if(!replaying&&rp){rp=null;runUI()}};
+const csvOf=(h,meta)=>{const L=['# Cronus flight simulation export. Simulated values, not measurements: no Cronus has been built or flown.',
+ ...Object.entries(meta).map(([k,v])=>'# '+k+': '+(Array.isArray(v)?v.join(' / '):v)),COLS.map(([k,u])=>k+(u?' ('+u+')':'')).join(','),'# '+COLS.map(c=>c[2]).join(', ')];
+ for(const r of h)L.push(r.map((v,i)=>i?(Math.abs(v)<1e-9?0:+v.toPrecision(7)):v.toFixed(3)).join(','));return L.join('\n')+'\n'};
+const save=(name,txt)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
+const metaOf=(st,ev,name)=>({run:name,'exported':new Date().toISOString(),'air temperature (°C)':st.tempC,'field elevation (m)':st.elev,'relative humidity':st.rh,
+ 'fuselage drag':st.fuseCfd?'OpenFOAM table':'handbook','heading hold':st.yawHold?'on':'off','wind (km/h)':st.wind+(st.gust?', gusting':''),'reference airframes':st.match?'matched mass':'own mass',
+ 'pack wear (flights)':st.age,'boost control':st.firmware?'firmware':'direct','booster intensity, left / right (%)':st.k.map(x=>Math.round(x*100)),
+ 'commands (simulated time s: action)':ev.map(e=>e.t.toFixed(3)+': '+e.a+(e.v!=null?' '+e.v:'')).join('; ')||'none'});
+el('rcsv').addEventListener('click',()=>{if(hist.length)save('cronus-flight.csv',csvOf(hist,metaOf(rec?rec.st:settings(),rec?rec.ev:[],'current flight')))});
+const summary=r=>{const pk=r.h.reduce((m,x)=>Math.max(m,x[CI.V]),0),f=r.ev.filter(e=>/^(L|R|both)$/.test(e.a));
+ return `peak ${fmt(pk)} km/h`+(f.length?`, ${f.map(e=>e.a==='both'?'both':e.a).join(', ')} first at ${fmt(f[0].t-(r.ev.find(e=>e.a==='launch')||{t:0}).t,1)} s`:', props only')};
+const runUI=()=>{const L=el('rlist');L.innerHTML='';
+ runs.forEach((r,i)=>{const d=document.createElement('span');d.className='run';d.title=summary(r);
+  d.innerHTML=`<button class="rn" aria-pressed="${r.on}" style="--c:${r.col}"><i style="color:${r.col}"></i>${r.name}</button><button data-a="csv">CSV</button><button data-a="fly"${r.st.firmware?' disabled title="Recorded with the firmware flying the boost; only direct runs can be replayed"':''}>${rp&&rp.r===r?'Flying':'Fly again'}</button><button data-a="x" aria-label="Remove ${r.name}">×</button>`;
+  d.querySelector('.rn').addEventListener('click',()=>{r.on=!r.on;runUI();keys();drawChart()});
+  d.querySelector('[data-a="csv"]').addEventListener('click',()=>save(r.name.toLowerCase().replace(/\s+/g,'-')+'.csv',csvOf(r.h,metaOf(r.st,r.ev,r.name))));
+  d.querySelector('[data-a="fly"]').addEventListener('click',()=>fly(r));
+  d.querySelector('[data-a="x"]').addEventListener('click',()=>{runs.splice(runs.indexOf(r),1);if(rp&&rp.r===r)rp=null;store();runUI();keys();drawChart()});
+  L.appendChild(d)});keys()};
+el('rsave').addEventListener('click',()=>{if(!hist.length||!rec)return;if(runs.length>=4)runs.shift();nRun++;
+ const used=new Set(runs.map(r=>r.col));runs.push({name:'Run '+nRun,col:RUNC.find(c=>!used.has(c))||RUNC[0],on:true,h:hist.map(r=>r.slice()),st:rec.st,ev:rec.ev.slice()});store();runUI();drawChart()});
+// set the page up as the run had it, start a fresh flight and queue its commands; any button pressed by hand ends the replay
+const press1=(sel,v)=>{const b=document.querySelector(`${sel}="${v}"]`);if(b&&b.getAttribute('aria-pressed')!=='true')b.click()};
+const fly=r=>{const st=r.st;
+ press1('[data-fwm',st.firmware?1:0);press1('[data-rw',st.match?1:0);press1('[data-age',st.age);press1('[data-yh',st.yawHold?1:0);
+ if(Ph.cfd)press1('[data-fs',st.fuseCfd);
+ const sl=(id,v)=>{const i=el(id);if(+i.value!==v){i.value=v;i.dispatchEvent(new Event('input'))}};
+ sl('tmp',st.tempC);sl('elv',st.elev);sl('hum',Math.round(st.rh*100));sl('wind',st.wind);if(env.gust!==st.gust)el('gust').click();
+ sl('kL',Math.round(st.k[0]*100));sl('kR',Math.round(st.k[1]*100));
+ reset();rp={r,ev:r.ev,i:0};runUI();tz=null;drawChart()};
+// apply the queued commands due at the start of this step
+const replayStep=()=>{if(!rp)return;while(rp&&rp.i<rp.ev.length&&S.t>=rp.ev[rp.i].t-1e-9){const e=rp.ev[rp.i++];replaying=true;
+  if(e.a==='launch')goB.click();else if(e.a==='L')side(0);else if(e.a==='R')side(1);else if(e.a==='both')both();
+  else if(e.a==='kL'||e.a==='kR'||e.a==='wind'){const i=el(e.a);i.value=e.v;i.dispatchEvent(new Event('input'))}
+  else if(e.a==='yh')document.querySelector(`[data-yh="${e.v}"]`).click();else if(e.a==='gust'){if(env.gust!==!!e.v)el('gust').click()}replaying=false}
+ if(rp&&rp.i>=rp.ev.length){rp=null;runUI()}};
+// saved runs outlive a reload in this browser when storage is allowed
+const SK='cronus-runs-1';
+const store=()=>{try{localStorage.setItem(SK,JSON.stringify({n:nRun,runs:runs.map(r=>({name:r.name,col:r.col,on:r.on,st:r.st,ev:r.ev,h:r.h.map(x=>x.map(v=>+v.toPrecision(6)))}))}))}catch(e){}};
+try{const o=JSON.parse(localStorage.getItem(SK)||'null');if(o&&Array.isArray(o.runs)&&o.runs.every(r=>r.h&&r.h[0]&&r.h[0].length===COLS.length)){nRun=o.n||o.runs.length;runs.push(...o.runs)}}catch(e){}
+runUI();
 
 // ---------- physics tick ----------
 let simDt=0;
 const tick=dt=>{
  acc+=Math.min(dt,0.05)*ts;simDt=0;
- while(acc>=0.001){Ph.step(S,0.001,env);if(FW.on&&FW.ok&&S.t*1000>=FW.due)fwCall();acc-=0.001;simDt+=0.001;
+ if(!rec)rec={st:settings(),ev:[]};
+ while(acc>=0.001){replayStep();Ph.step(S,0.001,env);
+  // the controller closes a valve once its transducer reads an empty tank (every step, so a replay closes it at the same step)
+  for(const b of S.B)if(b.fired&&b.mair<=Ph.mair1*0.01)b.fired=false;
+ if(FW.on&&FW.ok&&S.t*1000>=FW.due)fwCall();acc-=0.001;simDt+=0.001;
   if(S.launched&&!S.dead){const V=Math.hypot(S.vx,S.vy)*3.6;if(V>peak)peak=V;
    if(S.Fb>0.5){if(!boostSpan)boostSpan=[S.tl,S.tl];boostSpan[1]=S.tl}
-   if(S.tl-lastH>=0.05){hist.push([S.tl,S.vx*3.6,S.Vb,RIV[0].s.vx*3.6,RIV[1].s.vx*3.6]);lastH=S.tl}}
+   if(S.tl-lastH>=0.05){hist.push(histRow());lastH=S.tl}}
   if(!S.dead)for(const r of RIV){Ph.step(r.s,0.001,env);const v=Math.hypot(r.s.vx,r.s.vy)*3.6;if(v>r.peak)r.peak=v}}
  if(S.launched)goB.disabled=true;
  if(S.dead)fireB.disabled=true;

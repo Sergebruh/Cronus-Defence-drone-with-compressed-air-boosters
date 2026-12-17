@@ -154,6 +154,18 @@ h4{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercas
 .chh h2,.doc h2{font-size:15px;font-weight:500;letter-spacing:.01em;color:#fff}
 .pk{display:flex;flex-wrap:wrap;gap:2px 14px;margin-left:auto;font-size:12px;color:var(--dim)}.pk b{color:var(--ink);font-weight:500}
 .cw{position:relative;height:214px}.cw canvas,.gc canvas{position:absolute;inset:0;width:100%;height:100%}
+.rb{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-bottom:4px}
+.rbb{display:flex;gap:6px}.btn.sm{height:28px;padding:0 11px;font-size:12px}.btn:disabled{opacity:.4;cursor:default}
+.rl{display:flex;flex-wrap:wrap;gap:6px}.rh{font-size:12px;color:var(--dim);margin-left:auto}
+.run{display:inline-flex;align-items:center;gap:2px;height:28px;padding:0 3px 0 4px;border-radius:9px;background:var(--soft);font-size:12px;color:var(--mut)}
+.run>button{height:24px;border:0;border-radius:7px;background:none;color:inherit;font:inherit;padding:0 7px;cursor:pointer}.run>button:hover{background:var(--soft2);color:var(--ink)}
+.run>button:disabled{opacity:.35;cursor:default;background:none}
+.run .rn{display:inline-flex;align-items:center;gap:7px;color:var(--ink)}.run .rn[aria-pressed=false]{color:var(--dim)}.run .rn i{width:16px;height:0;border-top:2px dashed currentColor}
+.run .rn[aria-pressed=false] i{opacity:.35}
+.chs{appearance:none;-webkit-appearance:none;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a6b6c7' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 2px center;border:0;color:#fff;font:500 15px var(--font);letter-spacing:.01em;padding:0 18px 0 0;cursor:pointer}
+.chs option{background:#072c50;color:#f4f7fb}
+.pk.cur{font-variant-numeric:tabular-nums}.pk[hidden]{display:none}.cw canvas{touch-action:pan-y}
+@media(max-width:700px){.rh{display:none}}
 .key{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px;font-size:12px;color:var(--mut)}.key i{display:inline-block;width:16px;height:2px;border-radius:1px;vertical-align:middle;margin-right:7px}
 /* air schematic */
 #sch{display:block;width:100%;height:auto;margin:0 0 6px}
@@ -231,6 +243,13 @@ h4{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercas
 .doc h3{font-size:13px;font-weight:600;color:var(--ink);margin:14px 0 3px}.doc p{color:var(--mut);font-size:13.5px;max-width:74ch}
 .cfdf{margin:14px 0 6px;max-width:640px}.cfdf svg{display:block;width:100%;height:auto}.cfdf figcaption{font-size:12px;color:var(--dim);margin-top:6px;max-width:74ch}
 .cfdf text{font:400 10.5px var(--font);fill:var(--dim)}@media(max-width:520px){.cfdf text{font-size:17px}.cfdf .ax{display:none}}
+.stu{grid-column:1/-1}.stu>p{color:var(--mut);font-size:13.5px;max-width:110ch}
+.sw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 56px}@media(max-width:1000px){.sw{grid-template-columns:minmax(0,1fr)}}
+.sf{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;margin:8px 0 4px}.sf label{display:flex;flex-direction:column;gap:3px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.sf select,.sf input{height:30px;border:0;border-radius:8px;background:var(--soft2);color:var(--ink);font:500 13px var(--font);padding:0 9px;letter-spacing:0;text-transform:none}
+.sf input{width:84px}.sf select option{background:#072c50}.sbt{display:flex;gap:6px;margin-left:auto}
+.sst{font-size:12px;color:var(--dim);min-height:18px;margin:4px 0}.stc{position:relative;height:220px;margin:4px 0 8px}
+.cbar{display:inline-block;height:6px;border-radius:2px;vertical-align:middle;margin-right:8px}
 .eq{display:grid;grid-template-columns:168px minmax(0,1fr);gap:14px;align-items:baseline;padding:6px 0;font-size:13px;color:var(--mut)}
 .eq code{font:400 13.5px var(--font);color:var(--ink);letter-spacing:.01em}.eq sub,.eq sup{font-size:.74em;line-height:0}
 @media(max-width:520px){.eq{grid-template-columns:minmax(0,1fr);gap:1px}}
@@ -480,15 +499,20 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 </div>
 
 <div class="strip">
+<div class="rb" id="rbar">
+<div class="rbb"><button class="btn sm" id="rsave" disabled>Save run</button><button class="btn sm" id="rcsv" disabled>Export CSV</button><button class="btn sm" id="rfull" disabled>Full time range</button></div>
+<div class="rl" id="rlist" aria-label="Saved runs"></div>
+<p class="rh" id="rhint">Drag across a chart to zoom in on a time span, double-click to see it all. Point at a chart to read values.</p>
+</div>
 <section class="ch">
-<div class="chh"><h2>Speed</h2><div class="pk">peak <span>Cronus <b id="pk">0</b></span><span>Props only <b id="pk2">0</b></span><span>Solid motor <b id="pk3">0</b></span><span>km/h</span></div></div>
-<div class="cw"><canvas id="ch" aria-label="Speed against time for the three airframes"></canvas></div>
-<div class="key"><span><i style="background:#3d95ff"></i>Cronus</span><span><i style="background:#7f93a8"></i>Props only</span><span><i style="background:#d7e2ec"></i>Solid motor</span><span><i style="background:#3d95ff40;height:8px"></i>Boost on</span></div>
+<div class="chh"><h2><select class="chs" id="cs1" aria-label="Left chart quantity"></select></h2><div class="pk" id="pk1">peak <span>Cronus <b id="pk">0</b></span><span>Props only <b id="pk2">0</b></span><span>Solid motor <b id="pk3">0</b></span><span>km/h</span></div><div class="pk cur" id="cur1" hidden></div></div>
+<div class="cw"><canvas id="ch" aria-label="Time history chart, left: the quantity chosen above for the airframes in this flight and any saved runs shown"></canvas></div>
+<div class="key" id="key1"></div>
 </section>
 <section class="ch">
-<div class="chh"><h2>Pack voltage</h2></div>
-<div class="cw"><canvas id="bch" aria-label="Battery voltage against time"></canvas></div>
-<div class="key"><span><i style="background:#f4f7fb"></i>Under load</span><span><i style="background:#f2a33a"></i>18 V power limit</span></div>
+<div class="chh"><h2><select class="chs" id="cs2" aria-label="Right chart quantity"></select></h2><div class="pk cur" id="cur2" hidden></div></div>
+<div class="cw"><canvas id="bch" aria-label="Time history chart, right: the quantity chosen above"></canvas></div>
+<div class="key" id="key2"></div>
 </section>
 </div>
 </div>
@@ -611,6 +635,30 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 
 <div class="tab" id="model" hidden>
 <div class="doc">
+<section class="stu" id="stu">
+<h2>Studies</h2>
+<p>Many flights of the same model, run in the background. Every case lifts off, climbs and cruises on the props, opens both boosters together at 10&nbsp;s and runs to 16&nbsp;s, with the atmosphere and fuselage drag set on the Flight page. Results are simulated, like everything here.</p>
+<div class="sw">
+<div class="sp">
+<h3>Sweep one parameter</h3>
+<div class="sf"><label>Parameter<select id="swp"></select></label><label>From<input id="swa" type="number" step="any"></label><label>To<input id="swb" type="number" step="any"></label><label>Points<input id="swn" type="number" min="2" max="21" value="9"></label></div>
+<div class="sf"><label>Chart<select id="swo"><option value="peak">Peak speed</option><option value="gain">Speed gain from the boost</option><option value="imp">Boost impulse, both</option><option value="v0">Cruise speed before the boost</option></select></label><span class="sbt"><button class="btn sm acc" id="swr">Run sweep</button><button class="btn sm" id="swc" disabled>Export CSV</button></span></div>
+<p class="sst" id="sws"></p>
+<div class="gc stc"><canvas id="swg" aria-label="Sweep result: the chosen output against the swept parameter"></canvas></div>
+<div class="tw"><table id="swt"><thead><tr><th id="swth">Value</th><th>Peak, km/h</th><th>Gain, km/h</th><th>Impulse, N·s</th><th>Cruise, km/h</th></tr></thead><tbody></tbody></table></div>
+</div>
+<div class="sp">
+<h3>Monte Carlo over the estimates</h3>
+<div class="sf"><label>Samples<select id="mcn"><option>50</option><option selected>200</option><option>500</option></select></label><label>Seed<input id="mcs" type="number" value="1" min="1" step="1"></label><span class="sbt"><button class="btn sm acc" id="mcr">Run</button><button class="btn sm" id="mcc" disabled>Export CSV</button></span></div>
+<p class="sst" id="mcst"></p>
+<div class="gc stc"><canvas id="mcg" aria-label="Monte Carlo result: histogram of peak speed over the samples"></canvas></div>
+<p class="note">Peak speed of each sample, counted in bins.</p>
+<p class="note" id="mcsum"></p>
+<div class="tw"><table id="mct"><thead><tr><th>Estimated input</th><th>Nominal</th><th>Range sampled</th><th>Rank correlation with peak speed</th></tr></thead><tbody></tbody></table></div>
+<p class="note">Each input is drawn uniformly and independently from the range shown. The ranges are judgement about how far each estimate could be off, not measured spreads, so the spread of results shows how much the answer depends on the estimates, not how likely any speed is for a real airframe. The fuselage factor spans the grid uncertainty of the OpenFOAM study.</p>
+</div>
+</div>
+</section>
 <section>
 <h2>Method</h2>
 <h3>Data status</h3><p>Every value on these pages is computed. No airframe has been built or flown, and nothing here is test data or a validated result. Parameters marked estimate have not been measured; top speed could be 10 to 20&nbsp;% lower once they are.</p>
@@ -631,6 +679,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <h3>Battery</h3><p>Open-circuit voltage against state of charge, a pack resistance that rises as the pack empties and ages, and prop power from momentum theory. Below 3.0 V per cell under load, power is limited.</p>
 <h3>Race course</h3><p>A point mass on a fixed line through nine gates, 1.4 km round, stepped every 2 ms with the same props, battery, air system and drag as the flight model. To follow the curve against gravity the airframe needs a force across the line: the wing gives what it can, up to the lift coefficient the flight model uses, and the rest comes from tilting the thrust axis off the line, which takes thrust from the forward direction and adds broadside drag. Before each turn it brakes broadside to the air, as hard as a 6&nbsp;g load limit allows, to arrive at the highest speed it can hold there. The booster fires once, at a set distance. The fastest fire point comes from running the lap at 160 points and then every metre near the best. Every lap is a flying lap on a fresh pack, and all three cross the start gate at the speed the props-only airframe finishes its own lap with. Attitude changes are instant: there are no roll or pitch dynamics and no wind.</p>
 <h3>Reference airframes</h3><p>The same airframe without the air system, and one with a solid motor of 40 N for 2 s on its axis. Matched mass ballasts both to the Cronus take-off mass, so only the booster differs. Own mass flies them at about 1.2 kg and 1.3 kg.</p>
+<h3>Time histories and runs</h3><p>Every 50&nbsp;ms of flight the page records 23 quantities, from speeds and attitude to each booster’s thrust, tank pressure and tank air temperature, the drag, the rotor thrust and the pack. Either chart shows any of them; dragging across a chart zooms both to that span, and the cursor reads every series at one time. Export CSV writes the whole record with the settings and the command log at the top. A saved run keeps its record, the settings it was flown with and every command with the simulated time it was given; Fly again sets the page up the same way and gives the same commands at the same simulated steps, so the replay matches the run exactly (checked step by step in a browser test). Runs recorded with the firmware flying the boost cannot be replayed this way. Up to four runs are kept in this browser.</p>
 <h3>Paths ahead</h3><p>The two paths in the view are the flight model itself run forward 5 s from a copy of the current state: the dashed one from the moment of the last booster command, as if nothing had changed, and the solid one from now, refreshed five times a second. They use 8 ms steps, which move the end point by under 0.2 m against 1 ms. They are predictions of this model, not of a real airframe.</p>
 
 <h2>What each result is</h2>
@@ -648,6 +697,8 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <tr><td>Rotor inflow and slipstream</td><td>Analytical model</td><td>Momentum theory, uniform over the disc</td></tr>
 <tr><td>Heading, sideslip, sideways drift</td><td>Numerical simulation</td><td>Part of the six-degree-of-freedom model; side-force coefficients are estimates</td></tr>
 <tr><td>Each booster’s pressure, flow, thrust, air left</td><td>Numerical simulation</td><td>The gas model run separately for each side</td></tr>
+<tr><td>Sweeps and Monte Carlo</td><td>Numerical simulation</td><td>The flight model in 2 ms steps, run in background workers; the Monte Carlo input ranges are judgement, not measured spreads</td></tr>
+<tr><td>Time histories, CSV export, saved runs</td><td>Numerical simulation</td><td>The flight model’s own state every 50 ms; a replayed run gives the same commands at the same simulated steps</td></tr>
 <tr><td>Projected paths</td><td>Numerical simulation</td><td>The flight model run 5 s ahead from a copy of the state</td></tr>
 <tr><td>Fin size and stall at 20°</td><td class="est">Estimate</td><td>Sized so one booster turns the airframe without spinning it; flat-plate lift slope, not tested</td></tr>
 <tr><td>Booster intensity</td><td>Numerical simulation</td><td>The servo’s valve opening; open area from the ball geometry, an idealisation of the real port shape</td></tr>
@@ -718,6 +769,8 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <script src="fengari-web.js"></script>
 <script src="model.js"></script>
 <script src="final.js"></script>
+<script src="study.js"></script>
+<script src="studies.js"></script>
 <script src="booster.js"></script>
 <script src="course.js"></script>
 <script src="ar.js"></script>

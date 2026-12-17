@@ -127,6 +127,13 @@ const Ek=(y,I)=>{const w=y.slice(10,13);let e=0;for(let i=0;i<3;i++)for(let j=0;
 {let A=null;try{A=require(path.join(__dirname,'..','aero.js'))}catch(e){}const C=Ph.cfd;if(A&&C){const st=A.mk();st.Ua=70;st.V=70;st.Vax=70;st.a=1e9;
  let mx=0,ss=0,n=0;for(const q of C.cp70){if(q[0]<0.02||q[0]>0.41)continue;const d=q[2]-A.cp(st,q[0],0);mx=Math.max(mx,Math.abs(d));ss+=d*d;n++}
  check('OpenFOAM vs analytical flow model, surface pressure on the nose and parallel body within 0.06',mx<0.06,`max difference ${mx.toFixed(3)}, rms ${Math.sqrt(ss/n).toFixed(3)} over ${n} faces`)}}
+// 7o. the study runner (study.js, used by the sweeps and the Monte Carlo study) gives the flight model's own answer and
+// leaves the model's parameters as it found them
+{const vm=require('vm');global.DartPhys=Ph;vm.runInThisContext(require('fs').readFileSync(path.join(__dirname,'..','study.js'),'utf8'));const St=global.CronusStudy;
+ const keep=JSON.stringify(P);St.base({});const a=St.run({}),b=St.run({set:{regBar:50}}),c=St.run({});
+ const f=flight({cmd:'both',tCmd:10,tEnd:16,dt:0.002});
+ check('study runner: same peak as the flight model, repeatable, parameters restored',Math.abs(a.peak-f.peak_kmh)<1e-9&&a.peak===c.peak&&b.peak>a.peak&&JSON.stringify(P)===keep,
+  `${a.peak.toFixed(3)} vs ${f.peak_kmh.toFixed(3)} km/h, regulator 50 bar ${b.peak.toFixed(1)}`)}
 // 14. attitude quaternion stays unit length through a whole boosted flight
 {const s=Ph.init({kind:'air'});s.launched=true;let dq=0;for(let i=0;i<20000;i++){if(i===10000)s.B[0].fired=true;Ph.step(s,0.001,{w:0});dq=Math.max(dq,Math.abs(norm(s.q)-1))}
  check('6-DOF, attitude quaternion stays unit length (left boost flight)',dq<1e-12,`max error ${dq.toExponential(2)}`)}

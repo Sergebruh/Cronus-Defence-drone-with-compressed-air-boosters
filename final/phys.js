@@ -30,6 +30,7 @@ const P={
   AfootCd:0.0004,   // four TPU feet and leg ends, drag area together, m^2 (estimate)
   leak:0.05,        // leakage, gaps and protuberances, share of the total (estimate)
   fuseCfd:1,        // 1: fuselage drag (with its base) from the OpenFOAM table, 0: from the handbook method
+  cfdScale:1,       // factor on the OpenFOAM fuselage value (1; the Monte Carlo study varies it within the grid uncertainty)
   CdAside:0.06,     // drag area broadside to the airflow, m^2 (guess)
   S:0.035,CL:0.5,AR:3, // stub wing
   nB:2,tankL:0.4,tankBar:310,regBar:40,throatMm:2.5, // per booster: tank volume L, throat mm (two together match the old 0.8 L, 3.5 mm)
@@ -146,7 +147,7 @@ function dragBuild(V,jets,list){const M=Math.max(0.01,V/P.aS),nu=P.mu/P.rho,cfK=
   // computed speeds the table's end value is scaled with the handbook trend (skin friction with Reynolds number)
   if(P.fuseCfd&&CFD){const hb=v=>{const Mv=Math.max(0.01,v/P.aS),cK=Math.pow(1+0.144*Mv*Mv,-0.65),Re=Math.max(1e4,v*0.54/nu);
       return 0.455/Math.pow(Math.log10(Re),2.58)*cK*ffB*P.SwB+(0.139+0.419*Math.pow(Mv-0.161,2))*aBase};
-    it[0]=['Fuselage and base, CFD',cfdFuse(V,hb)];it[7][1]-=cdb*aBase}
+    it[0]=['Fuselage and base, CFD',cfdFuse(V,hb)*P.cfdScale];it[7][1]-=cdb*aBase}
   let t=0;for(const[,a]of it)t+=a;const lk=t*P.leak/(1-P.leak);t+=lk;
   if(list){list.length=0;for(const[n,a]of it)list.push([n,a]);list.push(['Leakage, protuberances',lk])}
   return t}

@@ -247,8 +247,10 @@ h4{font-size:10.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercas
 .sw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 56px}@media(max-width:1000px){.sw{grid-template-columns:minmax(0,1fr)}}
 .sf{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;margin:8px 0 4px}.sf label{display:flex;flex-direction:column;gap:3px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 .sf select,.sf input{height:30px;border:0;border-radius:8px;background:var(--soft2);color:var(--ink);font:500 13px var(--font);padding:0 9px;letter-spacing:0;text-transform:none}
-.sf input{width:84px}.sf select option{background:#072c50}.sbt{display:flex;gap:6px;margin-left:auto}
+.sf input{width:84px}.sf label.btn{flex-direction:row;font-size:12px;letter-spacing:0;text-transform:none;color:#021120;cursor:pointer}.sf select option{background:#072c50}.sbt{display:flex;gap:6px;margin-left:auto}
 .sst{font-size:12px;color:var(--dim);min-height:18px;margin:4px 0}.stc{position:relative;height:220px;margin:4px 0 8px}
+#vvt td:nth-child(3).ok{color:var(--blue2)}#vvt td:nth-child(3).no{color:var(--warn)}#vvt td:last-child{color:var(--mut);font-size:12.5px}
+.doc code{font:500 12.5px var(--font);color:var(--ink);background:var(--soft);padding:1px 5px;border-radius:4px}
 .cbar{display:inline-block;height:6px;border-radius:2px;vertical-align:middle;margin-right:8px}
 .eq{display:grid;grid-template-columns:168px minmax(0,1fr);gap:14px;align-items:baseline;padding:6px 0;font-size:13px;color:var(--mut)}
 .eq code{font:400 13.5px var(--font);color:var(--ink);letter-spacing:.01em}.eq sub,.eq sup{font-size:.74em;line-height:0}
@@ -659,6 +661,31 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 </div>
 </div>
 </section>
+<section class="stu" id="vv">
+<h2>Verification and validation</h2>
+<p>Verification asks whether the equations are solved correctly; validation asks whether they describe the real airframe. Every check on this page is verification of one of five kinds: <b>analytical</b>, against a closed-form solution; <b>numerical</b>, conservation, convergence, symmetry, determinism and bookkeeping; <b>reference data</b>, against values computed with CoolProp from the reference equation of state for air; <b>other models</b>, against an independent model of the same thing; and <b>regression</b>, unchanged against the recorded reference. <b>Experimental</b> validation needs measurements of Cronus, and none exist, so every result on these pages is unvalidated. The same checks run in Node from the repository (node test/run.js).</p>
+<div class="sf"><span class="sbt" style="margin-left:0"><button class="btn sm acc" id="vvr">Run the checks in this browser</button></span><p class="sst" id="vvs" style="margin:0 0 0 6px">About 15 s, in the background.</p></div>
+<div class="tw" style="max-width:640px"><table id="vvk"><thead><tr><th>Kind</th><th>Checks</th><th>Passed</th><th>Failed</th></tr></thead><tbody></tbody></table></div>
+<div class="tw"><table id="vvt"><thead><tr><th>Kind</th><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody></tbody></table></div>
+<h3>Validation status of each result</h3>
+<div class="tw"><table id="vvm"><thead><tr><th>Result</th><th>Verified by</th><th>Measured</th><th>Test that would validate it</th></tr></thead><tbody>
+<tr><td>Booster thrust, mass flow and burn time</td><td>Choked flow, exit velocity and Mach, mass and energy conservation, CoolProp isentrope and Joule-Thomson values</td><td class="est">No</td><td>Static firing of one booster on a load cell, with tank and nozzle supply pressure transducers and a tank thermocouple, logged at 1 kHz</td></tr>
+<tr><td>Tank pressure and temperature through a burn</td><td>CoolProp isentrope (no wall heat), energy bookkeeping, heat-flow direction</td><td class="est">No</td><td>The same static firing; the wall heat transfer factor is fitted from it</td></tr>
+<tr><td>Regulator outlet pressure, droop</td><td>Joule-Thomson values; droop and rise are estimates</td><td class="est">No</td><td>Bench flow test of the regulator at several flows and inlet pressures</td></tr>
+<tr><td>Drag area</td><td>Build-up bookkeeping; fuselage by OpenFOAM with a grid study; OpenFOAM against the analytical flow model on surface pressure</td><td class="est">No</td><td>Coast-down from steady speed with a logged airspeed, or a wind-tunnel test of the airframe with arms and pods</td></tr>
+<tr><td>Prop thrust against airspeed</td><td>Momentum theory; static thrust and pitch speed are estimates</td><td class="est">No</td><td>Thrust stand at several airspeeds, or the makers’ dynamic thrust data for the chosen prop and motor</td></tr>
+<tr><td>Peak speed, speed gain from the boost</td><td>Timestep independence, determinism, symmetry, 6-DOF against the earlier 3-DOF model, regression</td><td class="est">No</td><td>Flight log (GPS and airspeed) of a boosted run in still air</td></tr>
+<tr><td>Attitude, heading, sideways drift</td><td>Torque-free invariants, constant-moment spin-up, free fall, quaternion norm, inertia against the parts table, mirror symmetry</td><td class="est">No</td><td>Flight log of the attitude estimate and rates during a one-sided boost</td></tr>
+<tr><td>Pack voltage and current</td><td>Regression only</td><td class="est">No</td><td>Bench discharge of the pack at the flight current profile</td></tr>
+<tr><td>Race lap times</td><td>Regression only; the lap model is a point mass</td><td class="est">No</td><td>Timed laps on a marked course</td></tr>
+</tbody></table></div>
+<h3>Compare with test data</h3>
+<p>When a test is run, its data can be loaded here and laid over the model. Nothing is sent anywhere: the file is read in this browser. Two kinds are recognised from the column names. A static booster test (valve opened at t&nbsp;=&nbsp;0): <code>t_s</code> with <code>thrust_N</code> and/or <code>tank_pressure_bar</code>, compared with one booster blown down at the settings in use. A flight log, from launch: <code>t_s</code> with <code>speed_kmh</code> and/or <code>height_m</code>, compared with the flight on the Flight page, so fly the same commands there first. Lines starting with # are skipped. The templates are the header lines only.</p>
+<div class="sf"><span class="sbt" style="margin-left:0"><button class="btn sm" id="vtb">Template, booster test</button><button class="btn sm" id="vtf">Template, flight log</button><label class="btn sm acc" id="vfl" style="display:inline-flex;align-items:center">Load CSV<input type="file" id="vff" accept=".csv,text/csv" hidden></label></span></div>
+<p class="sst" id="vfs">No test data loaded.</p>
+<div class="gc stc" id="vfw" hidden><canvas id="vfg" aria-label="Test data (orange points) against the model (blue line)"></canvas></div>
+<div class="tw"><table id="vfm" hidden><thead><tr><th>Quantity</th><th>Points</th><th>RMS difference</th><th>Largest difference</th><th>Measured / model</th></tr></thead><tbody></tbody></table></div>
+</section>
 <section>
 <h2>Method</h2>
 <h3>Data status</h3><p>Every value on these pages is computed. No airframe has been built or flown, and nothing here is test data or a validated result. Parameters marked estimate have not been measured; top speed could be 10 to 20&nbsp;% lower once they are.</p>
@@ -771,6 +798,7 @@ tr.grp{box-shadow:none}tr.grp td{font-size:10.5px;font-weight:500;letter-spacing
 <script src="final.js"></script>
 <script src="study.js"></script>
 <script src="studies.js"></script>
+<script src="vv.js"></script>
 <script src="booster.js"></script>
 <script src="course.js"></script>
 <script src="ar.js"></script>

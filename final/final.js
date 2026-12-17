@@ -219,6 +219,7 @@ const COLS=[['t','s','time since launch'],['vx','km/h','forward speed, Cronus'],
  ['TL','°C','tank air, left'],['TR','°C','tank air, right'],['mair','g','air left, both tanks'],['D','N','drag'],['Tp','N','rotor thrust, total'],['soc','%','pack charge'],
  ['I','A','pack current'],['CdA','cm²','drag area']];
 const CI=Object.fromEntries(COLS.map(([k],i)=>[k,i]));
+window.CronusFlight={get hist(){return hist},CI,COLS};
 const histRow=()=>{const L=S.B[0],R=S.B[1],dg=57.2958;return[S.tl,S.vx*3.6,Math.hypot(S.vx,S.vy)*3.6,S.y,S.Vb,RIV[0].s.vx*3.6,RIV[1].s.vx*3.6,90-S.th*dg,S.psi*dg,S.beta*dg,S.z,
  L.Fb,R.Fb,L.Pt/1e5,R.Pt/1e5,L.Tt-273.15,R.Tt-273.15,(L.mair+R.mair)*1000,S.D,S.Tp,S.soc*100,S.I,(S.CdA||0)*1e4]};
 // what each chart can show: the series of this flight (column, name, colour, width); the first one is the one saved runs show

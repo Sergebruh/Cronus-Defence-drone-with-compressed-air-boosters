@@ -4,7 +4,7 @@
 // Scenario of every case: lift-off, climb and cruise on the props, both boosters opened together at 10 s at the case's
 // intensity and held until empty, run to 16 s, which is after the peak. 2 ms steps (the peak moves under 0.01 % against 1 ms).
 (function(root){
-  const inWorker=typeof importScripts==='function'&&typeof window==='undefined';
+  const inWorker=typeof importScripts==='function'&&typeof window==='undefined'&&!root.__studyLib;
   if(inWorker)importScripts('airprops.js','cfd.js','phys.js');
   const Ph=root.DartPhys,P=Ph.P;
   const T_FIRE=10,T_END=16,DT=0.002;

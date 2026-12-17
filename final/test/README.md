@@ -1,17 +1,16 @@
-# Cronus tests
+# Tests
 
-Run from the folder above this one:
+`checks.js` holds every check: regression against `baseline.json`, then verification. Each check has a kind:
+Analytical (closed-form solution), Numerical (conservation, convergence, symmetry, determinism, bookkeeping),
+Reference data (CoolProp values from the reference equation of state for air), Other models (an independent model of
+the same thing) or Regression (unchanged against the recorded reference, to 0.01 %). None compares with measurements:
+no Cronus has been built or flown.
 
-    node test/run.js
+The same file runs in two places:
 
-It recomputes every regression case and compares it with `baseline.json` (relative tolerance 1e-6), then runs the
-verification checks: mass conservation, timestep independence, left/right symmetry, determinism, analytical choked
-flow and exit velocity, force balance in level cruise, and the invalid-state guard. Then the six-degree-of-freedom
-checks: a torque-free tumbling body keeps its energy and angular momentum, free fall matches the closed form, a constant
-moment spins the body up at M/I, the attitude quaternion stays unit length, the inertia tensor agrees with the
-part-by-part build-up in model.js, and peak speeds agree with the earlier three-degree-of-freedom model (kept in
-phys.js as stepLegacy) within 2 %. Exit code 0 means all passed.
+    node test/run.js            # in Node, from the repository's final/ folder
+    node test/run.js --json     # also writes test/report.json with every check, its kind, result and detail
+    node test/run.js --record   # writes a new baseline; only after a deliberate model change, explained in the commit
 
-`node test/run.js --record` rewrites the baseline. Do that only after a deliberate model change, and say in the commit
-which numbers moved and why. The baseline is a regression reference for this code, not a validated result: Cronus has
-not been built or flown.
+and in the browser, from the Model page (Verification and validation, "Run the checks in this browser"), in a worker
+(`vvworker.js`) that loads the same modules the pages use.

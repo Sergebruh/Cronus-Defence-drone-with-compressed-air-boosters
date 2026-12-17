@@ -1,0 +1,410 @@
+{
+ "run": "2026-12-17T00:23:10.528Z",
+ "node": "v22.23.5",
+ "pass": 67,
+ "fail": 0,
+ "checks": [
+  {
+   "cat": "Regression",
+   "name": "regression cruise_props.peak_kmh",
+   "ok": true,
+   "detail": "now 238.87858 was 238.87858"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression cruise_props.x_m",
+   "ok": true,
+   "detail": "now 1027.708463 was 1027.708463"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression cruise_props.y_m",
+   "ok": true,
+   "detail": "now 24.977401 was 24.977401"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression cruise_props.soc",
+   "ok": true,
+   "detail": "now 0.459552 was 0.459552"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_both.peak_kmh",
+   "ok": true,
+   "detail": "now 322.225989 was 322.225989"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_both.x_m",
+   "ok": true,
+   "detail": "now 1103.701855 was 1103.701855"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_both.y_m",
+   "ok": true,
+   "detail": "now 24.968501 was 24.968501"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_both.soc",
+   "ok": true,
+   "detail": "now 0.503042 was 0.503042"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_both.mair_g",
+   "ok": true,
+   "detail": "now 1.090655 was 1.090655"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_left_hold.peak_kmh",
+   "ok": true,
+   "detail": "now 267.152064 was 267.152064"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_left_hold.x_m",
+   "ok": true,
+   "detail": "now 1034.24713 was 1034.24713"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_left_hold.z_m",
+   "ok": true,
+   "detail": "now 89.198079 was 89.198079"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_left_hold.psi_max_deg",
+   "ok": true,
+   "detail": "now 22.897667 was 22.897667"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_left_hold.psi_end_deg",
+   "ok": true,
+   "detail": "now 0.587991 was 0.587991"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_right_hold.peak_kmh",
+   "ok": true,
+   "detail": "now 267.152064 was 267.152064"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_right_hold.x_m",
+   "ok": true,
+   "detail": "now 1034.24713 was 1034.24713"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_right_hold.z_m",
+   "ok": true,
+   "detail": "now -89.198079 was -89.198079"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_right_hold.psi_max_deg",
+   "ok": true,
+   "detail": "now -22.897667 was -22.897667"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_right_hold.psi_end_deg",
+   "ok": true,
+   "detail": "now -0.587991 was -0.587991"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_left_free.x_m",
+   "ok": true,
+   "detail": "now 500.578558 was 500.578558"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_left_free.z_m",
+   "ok": true,
+   "detail": "now 0.220563 was 0.220563"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression boost_left_free.psi_end_deg",
+   "ok": true,
+   "detail": "now 43.249425 was 43.249425"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression rival_solid.peak_kmh",
+   "ok": true,
+   "detail": "now 308.920975 was 308.920975"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression rival_solid.x_m",
+   "ok": true,
+   "detail": "now 1080.029441 was 1080.029441"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression booster_one.charge_g",
+   "ok": true,
+   "detail": "now 132.325472 was 132.325472"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression booster_one.impulse_Ns",
+   "ok": true,
+   "detail": "now 57.334379 was 57.334379"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression booster_one.peak_N",
+   "ok": true,
+   "detail": "now 23.459144 was 23.459144"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression booster_one.burn_s",
+   "ok": true,
+   "detail": "now 4.939 was 4.939"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression race.air_lap_s",
+   "ok": true,
+   "detail": "now 25.943692 was 25.943692"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression race.solid_lap_s",
+   "ok": true,
+   "detail": "now 26.888824 was 26.888824"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression race.none_lap_s",
+   "ok": true,
+   "detail": "now 28.241885 was 28.241885"
+  },
+  {
+   "cat": "Regression",
+   "name": "regression race.v0_kmh",
+   "ok": true,
+   "detail": "now 167.809869 was 167.809869"
+  },
+  {
+   "cat": "Numerical",
+   "name": "mass conservation, one booster blow-down",
+   "ok": true,
+   "detail": "relative error 5.24e-15"
+  },
+  {
+   "cat": "Numerical",
+   "name": "timestep independence, booster impulse (1 ms vs 0.5 ms)",
+   "ok": true,
+   "detail": "57.334 vs 57.334 N s"
+  },
+  {
+   "cat": "Numerical",
+   "name": "timestep independence, both boost peak speed",
+   "ok": true,
+   "detail": "322.226 vs 322.218 km/h"
+  },
+  {
+   "cat": "Numerical",
+   "name": "timestep independence, both boost path",
+   "ok": true,
+   "detail": "dx 0.081 m, dz 0.000 m"
+  },
+  {
+   "cat": "Numerical",
+   "name": "timestep independence, L boost peak speed",
+   "ok": true,
+   "detail": "267.152 vs 267.148 km/h"
+  },
+  {
+   "cat": "Numerical",
+   "name": "timestep independence, L boost path",
+   "ok": true,
+   "detail": "dx 0.077 m, dz 0.007 m"
+  },
+  {
+   "cat": "Numerical",
+   "name": "symmetry, left vs right drift mirrored",
+   "ok": true,
+   "detail": "z 89.1981 / -89.1981 m"
+  },
+  {
+   "cat": "Numerical",
+   "name": "symmetry, both boosters give no yaw or drift",
+   "ok": true,
+   "detail": "z 1.1028544563691742e-11, psi 5.627713210315065e-11"
+  },
+  {
+   "cat": "Numerical",
+   "name": "determinism, repeated run identical",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "cat": "Analytical",
+   "name": "analytical, choked mass flow at the nozzle supply pressure; valve and line pass the same flow",
+   "ok": true,
+   "detail": "45.012 vs 45.012 (throat) and 45.012 g/s (valve), supply 37.33 bar"
+  },
+  {
+   "cat": "Analytical",
+   "name": "analytical, exit velocity (isentropic, times efficiency)",
+   "ok": true,
+   "detail": "533.20 vs 533.20 m/s"
+  },
+  {
+   "cat": "Analytical",
+   "name": "analytical, exit Mach number from the area ratio",
+   "ok": true,
+   "detail": "M 3.0568, area ratio 4.47000 vs 4.47"
+  },
+  {
+   "cat": "Reference data",
+   "name": "real gas, compressibility at 310 bar and 20 °C",
+   "ok": true,
+   "detail": "Z 1.1136 vs 1.1136 (reference)"
+  },
+  {
+   "cat": "Reference data",
+   "name": "real gas, adiabatic blow-down follows the isentrope (200, 100, 40, 20 bar)",
+   "ok": true,
+   "detail": "259.7/259.7 K, 213.0/213.0 K, 162.0/162.0 K, 131.3/131.3 K"
+  },
+  {
+   "cat": "Reference data",
+   "name": "real gas, Joule-Thomson cooling through the regulator to 40 bar",
+   "ok": true,
+   "detail": "259.92 vs 259.93 K, 198.93 vs 198.93 K"
+  },
+  {
+   "cat": "Numerical",
+   "name": "energy balance, tank over a full blow-down",
+   "ok": true,
+   "detail": "residual 5.27e-15 of the initial energy, heat in 2014 J"
+  },
+  {
+   "cat": "Numerical",
+   "name": "heat transfer direction, gas warmer than adiabatic and liner cooler than ambient",
+   "ok": true,
+   "detail": "169.8 K vs 162.0 K adiabatic, liner 10.2 °C"
+  },
+  {
+   "cat": "Reference data",
+   "name": "atmosphere, moist air density (20 °C 50 %, 35 °C 80 %)",
+   "ok": true,
+   "detail": "1.1989 vs 1.1994, 1.1263 vs 1.1266"
+  },
+  {
+   "cat": "Analytical",
+   "name": "valve, open area from the ball geometry",
+   "ok": true,
+   "detail": "half turn 18.2 % of the bore"
+  },
+  {
+   "cat": "Numerical",
+   "name": "invalid-state, free left boost for 25 s stays finite",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "cat": "Numerical",
+   "name": "force balance, level cruise at 25 m: mean vertical acceleration",
+   "ok": true,
+   "detail": "mean ay 0.0017 m/s2, height error up to 0.023 m"
+  },
+  {
+   "cat": "Numerical",
+   "name": "invalid-state guard trips on a non-finite state",
+   "ok": true,
+   "detail": "non-finite state"
+  },
+  {
+   "cat": "Numerical",
+   "name": "drag build-up: parts sum to the total, jets fill the pod bases, friction falls with Reynolds number",
+   "ok": true,
+   "detail": "96.5 cm² at 70 m/s, 0.83 cm² less with both jets"
+  },
+  {
+   "cat": "Analytical",
+   "name": "wing lift slope: Helmbold at low speed, compressibility at 100 m/s",
+   "ok": true,
+   "detail": "3.3628 and 3.4284 per rad"
+  },
+  {
+   "cat": "Numerical",
+   "name": "static stability in pitch and yaw, full and empty tanks",
+   "ok": true,
+   "detail": "full: pitch -0.081, yaw 0.215 N·m at 1.7°; empty: pitch -0.125, yaw 0.230 N·m at 1.7°"
+  },
+  {
+   "cat": "Analytical",
+   "name": "6-DOF, torque-free body conserves energy and angular momentum (20 s, near the unstable middle axis)",
+   "ok": true,
+   "detail": "energy 1.46e-13, momentum 1.45e-12 relative"
+  },
+  {
+   "cat": "Analytical",
+   "name": "6-DOF, free fall matches the closed form",
+   "ok": true,
+   "detail": "height error 9.59e-13 m"
+  },
+  {
+   "cat": "Analytical",
+   "name": "6-DOF, constant yaw moment: rate and angle match M/I t and M/(2I) t^2",
+   "ok": true,
+   "detail": "rate 0.408163 vs 0.408163 rad/s, angle 0.408163 vs 0.408163 rad"
+  },
+  {
+   "cat": "Numerical",
+   "name": "OpenFOAM fuselage table in the build-up: table values at computed speeds, base not counted twice",
+   "ok": true,
+   "detail": "40 m/s 7.87 vs 9.04 cm², 70 m/s 7.01 vs 8.23 cm², 100 m/s 6.57 vs 7.79 cm²"
+  },
+  {
+   "cat": "Numerical",
+   "name": "OpenFOAM grid study: observed order, extrapolate and GCI reproduce from the stored mesh results",
+   "ok": true,
+   "detail": "order 1.881, GCI fine 6.70 %, extrapolated 6.634 cm², monotonic true"
+  },
+  {
+   "cat": "Other models",
+   "name": "OpenFOAM vs analytical flow model, surface pressure on the nose and parallel body within 0.06",
+   "ok": true,
+   "detail": "max difference 0.048, rms 0.009 over 269 faces"
+  },
+  {
+   "cat": "Numerical",
+   "name": "study runner: same peak as the flight model, repeatable, parameters restored",
+   "ok": true,
+   "detail": "322.237 vs 322.237 km/h, regulator 50 bar 331.7"
+  },
+  {
+   "cat": "Numerical",
+   "name": "6-DOF, attitude quaternion stays unit length (left boost flight)",
+   "ok": true,
+   "detail": "max error 3.33e-16"
+  },
+  {
+   "cat": "Numerical",
+   "name": "6-DOF, inertia and CG agree with the part-by-part build-up (within 2 %, 1 mm)",
+   "ok": true,
+   "detail": "roll 0.00 %, pitch 1.17 %, yaw 0.96 %, CG 0.00 mm"
+  },
+  {
+   "cat": "Other models",
+   "name": "6-DOF vs earlier 3-DOF model, peak speeds within 2 %",
+   "ok": true,
+   "detail": "props 238.9 vs 240.6, both 322.2 vs 322.3 km/h"
+  }
+ ]
+}

@@ -1,0 +1,63 @@
+# Dart tailsitter: starting parameters for ArduPlane (4.5 or newer)
+# Load in Mission Planner: Config > Full Parameter List > Load from file > Write Params, then reboot.
+# Values marked GUESS come from the design numbers, not from a flown aircraft.
+# Serial ports, compass and board orientation depend on your exact H7 board: set those in the setup wizards.
+
+# --- VTOL / tailsitter ---
+Q_ENABLE,1
+Q_TAILSIT_ENABLE,2
+Q_FRAME_CLASS,1
+Q_FRAME_TYPE,1
+# Q_OPTIONS = bit 5 (QRTL on radio loss in VTOL modes) + bit 18 (arm only in VTOL modes)
+Q_OPTIONS,262176
+Q_TAILSIT_ANGLE,45
+# GUESS: transition pitch rates, deg/s
+Q_TAILSIT_RAT_FW,50
+Q_TAILSIT_RAT_VT,50
+# GUESS: 1.89 kg on about 108 N of static thrust
+Q_M_THST_HOVER,0.35
+# DShot600 for a modern 4-in-1 ESC (GUESS: check your ESC supports it)
+Q_M_PWM_TYPE,6
+# Switch to QRTL (hover down) once home on RTL
+Q_RTL_MODE,1
+
+# --- Motor and valve outputs ---
+SERVO1_FUNCTION,33
+SERVO2_FUNCTION,34
+SERVO3_FUNCTION,35
+SERVO4_FUNCTION,36
+# Output 5 = boost valve servo, driven by the Lua script (Script Out 1)
+SERVO5_FUNCTION,94
+# Closed = 1000, open = 2000 until you find the real ends on the bench
+SERVO5_MIN,1000
+SERVO5_MAX,2000
+SERVO5_TRIM,1000
+
+# --- Radio switches for the boost ---
+# RC7: 2-position safe/arm switch (Scripting1)
+RC7_OPTION,300
+# RC8: spring-loaded fire button (Scripting2)
+RC8_OPTION,301
+
+# --- Lua scripting ---
+SCR_ENABLE,1
+
+# --- Failsafes ---
+THR_FAILSAFE,1
+FS_LONG_ACTN,1
+BATT_MONITOR,4
+# GUESS: 6S under load
+BATT_LOW_VOLT,21.0
+BATT_CRT_VOLT,19.8
+# Low battery = RTL, critical = QLand where it is
+BATT_FS_LOW_ACT,1
+BATT_FS_CRT_ACT,4
+
+# --- Geofence: 300 m circle, 110 m ceiling, RTL on breach ---
+FENCE_ENABLE,1
+FENCE_TYPE,3
+FENCE_RADIUS,300
+FENCE_ALT_MAX,110
+FENCE_ACTION,1
+
+ARMING_CHECK,1

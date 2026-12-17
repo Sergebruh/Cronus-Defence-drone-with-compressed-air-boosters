@@ -1,0 +1,23 @@
+Cronus, Whole System to In Flight: Higgsfield prompt that keeps the design and sequence
+
+Use with: cronus-whole-system-to-in-flight.mp4 as the video reference (5 s, 1920 x 1080, 24 fps), 16:9, 5 seconds.
+
+Prompt:
+
+Use the reference video as the exact blueprint. Keep every shape, position, proportion, colour role, camera move, timing and the order of events exactly as they are. Do not add, remove, redesign or re-stage anything. Only upgrade how it is rendered, so it looks like a professional, cinematic, high-end technical film.
+
+Sequence to preserve:
+1. First 1.4 seconds: the whole air booster system in side cutaway, fully visible and centred on a near-black background: the rounded high-pressure tank on the left filled with warm glowing air particles, the regulator with its two springs, the round gold ball valve with its lever above, and the long nozzle on the right. Hold this view steady.
+2. The ball valve turns open, the particles rush from the tank through the regulator and the valve into the nozzle, and a sapphire-blue jet with shock diamonds shoots out to the right.
+3. The camera pulls back and the view dissolves to the drone that carries this system: a dark blue-grey torpedo-shaped drone with four propellers around its nose, stub wings and four thin tail legs with red tips, firing the same sapphire jet from its tail.
+4. The drone accelerates away from the camera over a dark open plain lined with red marker posts while the camera pulls back and rises, until the drone is small near the horizon.
+
+Rendering upgrade: physically based materials and lighting. Brushed dark gunmetal and anodised aluminium for the hardware, a deep bronze-gold valve, carbon fibre on the drone. Soft volumetric light, gentle reflections and fine edge highlights. The air particles glow like embers, amber in the tank and cooling to violet and sapphire through the nozzle. The jet is a luminous sapphire plume with a volumetric glow. Subtle depth of field, smooth motion blur, a faint haze over the plain, fine film grain.
+
+Colour: dark and rich only. Near-black background, deep sapphire, bronze-gold, ruby red and amethyst accents, high contrast, deep shadows. No white, pastel, light grey or washed-out areas.
+
+Any on-screen labels and numbers stay exactly where they are, small, sharp and unchanged. Do not add any new text.
+
+Negative prompt:
+
+redesign, different drone, different layout, new objects, extra parts, missing parts, camera cuts, scene change, daylight, white background, bright colours, pastel, washed out, cartoon, low poly, flat shading, fire, flames, smoke, people, logos, watermark, garbled text

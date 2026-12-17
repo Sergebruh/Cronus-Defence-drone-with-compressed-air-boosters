@@ -1,0 +1,30 @@
+Part,Buy this,Link,Shop,Qty,GBP each,GBP total,Price check
+E4 Camera + video unit,DJI O4 Air Unit Pro,https://www.hobbyrc.co.uk/dji-o4-air-unit-pro,HobbyRC UK,1,209.0,209.00,Checked
+E1 Flight controller,Matek H743-Mini V3,https://hobbyrc.co.uk/matek-h743-mini-flight-controller,HobbyRC UK,1,89.55,89.55,Checked
+E1 ESC (4-in-1),"SpeedyBee BLS 60A 4-in-1, 30 x 30",https://hobbyrc.co.uk/speedybee-bls-60a-4in1-esc,HobbyRC UK,1,39.25,39.25,Checked
+E1 Receiver,RadioMaster RP3 V2 ExpressLRS,https://www.unmannedtechshop.co.uk/products/radiomaster-rp3-v2-expresslrs-2-4ghz-nano-receiver,Unmanned Tech,1,19.99,19.99,Checked
+E3 GPS,GEPRC GEP-M10,https://www.hobbyrc.co.uk/geprc-gep-m10-gps-module,HobbyRC UK,1,14.55,14.55,Checked
+P4 Battery,Tattu R-Line V5 1400 mAh 6S 150C,https://www.unmannedtechshop.co.uk/products/tattu-r-line-v-5-0-1400mah-22-2v-150c-6s1p-lipo-battery,Unmanned Tech,2,34.95,69.90,Checked
+"P4 Lead, plug, capacitor","XT90 plugs, 12 AWG silicone wire, 1000 uF 35 V low-ESR capacitor",,Any FPV shop,1,10.0,10.00,Estimate
+P1 Motors,FlashHobby Mars 2807 1300KV 6S,https://www.flyingtech.co.uk/product/flashhobby-mars-2807-1300kv-6s-multirotor-brushless-motor,Flying Tech,4,15.9,63.60,Checked
+P2 Props,"HQProp Thin Electric 7x7, CW and CCW pairs",https://www.unmannedtechshop.co.uk/products/hqprop-thin-electric-prop-7x7-2ccw,Unmanned Tech,6,1.99,11.94,Checked
+A1 Shell,"Polymaker Fiberon PA6-CF20, 500 g",https://www.3djake.uk/polymaker/fiberon-pa6-cf20-black,3DJake UK,1,40.5,40.50,Checked
+A2 Bulkheads,"Carbon sheet 2 mm, 250 x 230",https://www.easycomposites.co.uk/high-strength-carbon-fibre-sheet,Easy Composites,1,30.0,30.00,Estimate
+A3 Motor plate,"Carbon sheet 4 mm, 250 x 230",https://www.easycomposites.co.uk/high-strength-carbon-fibre-sheet,Easy Composites,1,50.0,50.00,Estimate
+A4 Stub wing and fins,"Carbon sheet 1 or 2 mm, 250 x 470",https://www.easycomposites.co.uk/high-strength-carbon-fibre-sheet,Easy Composites,1,35.0,35.00,Estimate
+A5 Tail legs,"5 mm carbon tube, 1 m",https://www.easycomposites.co.uk/5mm-pultruded-carbon-fibre-tube,Easy Composites,1,7.68,7.68,Checked
+A6 Tank saddles + straps,TPU filament (about 250 g) and hook-and-loop straps,,"3DJake, any FPV shop",1,25.0,25.00,Estimate
+"B1 Air tanks, 0.37 L each",Tuxing 0.37 L 300 bar carbon bottle,https://www.ypc.co.uk/product/tuxing-300bar-4500psi-0-37l-carbon-fiber-hpa-tankpcp-air-tank-gas-cylinder-22cu-in-370ccfor-pcp-airguns-paintball-hunting-gun-daystate-thread-m181-5/,YPC UK,2,107.39,214.78,Checked
+"B2 Regulator, adjustable to 40 bar","Ninja Flex adjustable, 300 to 900 psi",https://ansgear.com/ninja-flex-adjustable-tank-regulator-4500-psi,ANS Gear (USA),2,120.0,240.00,Estimate
+AIR Fill,Air fill to 300 bar,https://www.diverutland.com/air-fills.html,"Dive Rutland, Oakham",2,4.5,9.00,Checked
+B3 On/off valve,Valken Ultra On/Off ASA with degas,https://moderncombatsports.co.uk/products/valken-ultra-on-off-asa-adapter,Modern Combat Sports,2,24.96,49.92,Checked
+"B4 Relief valve, 50 bar","Tameson G1/4 brass preset safety valve, 50 bar",https://tameson.com/products/sfl-b-8-50-014-g-1-4-inch-brass-pre-set-safety-valve-50-bar-dn-8,Tameson (Netherlands),2,40.0,80.00,Estimate
+B5 Air line tube,"316 stainless, 8 x 1.5 mm, 1 m",https://www.bearingboys.co.uk/Seamless-Tube-Metric-Stainless-Steel-316/8mm-OD-x-15mm-Seamless-Tube-Stainless-Steel-316L-1-Metre-673120-p,Bearing Boys,1,22.64,22.64,Checked
+B5 Fittings,"8 mm compression to 1/4 BSP male stud, stainless",https://fluid-air.co.uk/product/8mm-od-x-14-bspt-male-stud-s-form-b,Fluid-Air,4,15.0,60.00,Estimate
+B6 Ball valve,"RS PRO stainless full-bore ball valve, 1/4 BSPP",https://uk.rs-online.com/web/p/products/7644256,RS Components,2,28.03,56.06,Checked
+B7 Valve servo,DS3225 25 kg metal gear servo,https://proto-pic.co.uk/product/25kg-waterproof-digital-servo-motor-with-metal-gears,Proto-PIC,2,23.0,46.00,Checked
+B7 Servo power (BEC),"Matek PM12S-3, 6 V/8 V, 15 A",https://www.flyingtech.co.uk/product/matek-power-module-pm12s-3-9-55v-input-5-25v-6v-8v-12v,Flying Tech,1,49.9,49.90,Checked
+B1 Tank thread adapter,"M18 x 1.5 tank neck to the regulator's thread, rated 300 bar",,Airgun or paintball tech shop,2,15.0,30.00,Estimate
+B9 Pressure transducer,"0 to 60 bar, 0.5 to 4.5 V, 1/4 BSP, stainless",,eBay UK or AliExpress,2,20.0,40.00,Estimate
+B8 Nozzle,"Turned aluminium or brass: 2.5 mm throat, 5.3 mm exit, 15 deg cone",,Local machinist or online CNC,2,30.0,60.00,Estimate
+"Total inc VAT, before delivery",,,,,,1674.26,

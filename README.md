@@ -40,10 +40,9 @@ How these were worked out, what was tested and what still needs real measurement
 | [`firmware/`](firmware/) | ArduPilot parameters and the Lua boost-valve script, with a bench test and a test harness. |
 | [`docs/`](docs/) | Write-ups: simulation methodology, phase 1 audit, coding guide, UK parts list (CSV). |
 | [`brand/`](brand/) | Cronus logo, black and white, PNG and SVG. |
-| [`media/`](media/) | Videos, renders, stills, screenshots and the prompts used for the videos. |
+| [`media/`](media/) | Images and videos of the current Cronus, captured from the app. |
 | [`concept/`](concept/) | The original concept page and first speed simulation (Dart era). |
 | [`production/`](production/) | The first build plan: interactive 3D model with parts (Dart era). |
-| [`data/`](data/) | Early simulation results: race video, speed chart, boost clip (Dart era). |
 
 The Dart-era folders are kept for history; their numbers are from the first, simpler model.
 

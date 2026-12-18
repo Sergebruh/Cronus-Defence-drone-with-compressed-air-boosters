@@ -2,6 +2,13 @@
 
 Cronus (first called Dart) is a design and physics simulation of a small, fast tailsitter drone: four 7 in props on a 540 mm body, with two side booster pods that each hold a 0.4 L, 300 bar compressed-air tank and fire through a 2.5 mm throat nozzle for a burst of extra thrust.
 
+<p>
+  <img src="media/images/cronus.jpg" alt="Cronus standing on its legs: blue fuselage, four props and a booster pod on each side" width="42%">
+  <img src="media/images/boosters.jpg" alt="The two compressed-air boosters with the valves open: tank, regulator, ball valve and nozzle" width="56%">
+</p>
+
+*Renders from the app: Cronus on its stand, and its two air boosters firing.*
+
 Cronus has not been built or flown. Every speed and force in this repository comes from simulation.
 
 ## Key numbers (current model, December 2026)

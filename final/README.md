@@ -20,6 +20,10 @@ rather than opening index.html from disk:
 Tabs: Cronus (#cronus), Flight (#flight), Race (#race), Propulsion (#booster),
 Model (#model).
 
+## Single-file build
+
+`python3 final/tools/bundle.py` (from the repository root) writes `cronus.html` at the root: every script, three.js, the logo and the font inlined, and the background workers rebuilt from blobs, so it runs offline straight from disk. The vendored three.js and font are in tools/vendor/.
+
 ## Tests
 
     cd final

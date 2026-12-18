@@ -9,6 +9,12 @@ Cronus (first called Dart) is a design and physics simulation of a small, fast t
 
 *Renders from the app: Cronus on its stand, and its two air boosters firing.*
 
+## Try it
+
+<a href="https://sergebruh.github.io/dart-boost-drone/cronus.html"><img src="https://img.shields.io/badge/Play_Cronus-open_the_simulator-3d95ff?style=for-the-badge&labelColor=020c16" alt="Play Cronus: open the simulator"></a>
+
+Or download [`cronus.html`](cronus.html) (the Download raw file button on that page) and double-click it. It is the whole simulator in one file, about 1.7 MB, and runs offline in a desktop browser (tested in Chrome): fly it, fire the boosters, race the course, open the booster cutaway, run the studies and the 67 checks.
+
 Cronus has not been built or flown. Every speed and force in this repository comes from simulation.
 
 ## Key numbers (current model, December 2026)
@@ -48,4 +54,4 @@ cd final
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000/. The 3D pages load three.js from a CDN, so they need an internet connection.
+Then open http://localhost:8000/. This multi-file version loads three.js from a CDN. To rebuild the single-file `cronus.html` after changing the app: `python3 final/tools/bundle.py`.

@@ -233,4 +233,4 @@ No UK rule covers a compressed-air booster specifically, but a 280 to 390 km/h a
 - [ArduPilot: Lua scripts](https://ardupilot.org/copter/docs/common-lua-scripts.html)
 - [CAA: Getting what you need to fly legally](https://www.caa.co.uk/drones/open-category/drone-code/getting-what-you-need-to-fly-legally/)
 - [CAA: Remote ID](https://www.caa.co.uk/drones/drone-regulations/policy-programmes/remote-id-rid/)
-- Dart design and parts: [dart-boost-drone repo](https://github.com/Sergebruh/dart-boost-drone)
+- Dart design and parts: [dart-boost-drone repo](https://github.com/Sergebruh/Cronus-Defence-drone-with-compressed-air-boosters)

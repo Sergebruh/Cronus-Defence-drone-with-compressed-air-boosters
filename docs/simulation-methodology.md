@@ -168,7 +168,7 @@ Tests 1 to 4 are bench tests and need no flying. Tests 5 to 8 need a flying airf
 
 ## Files, install and how to run
 
-Everything is in the final/ folder of [the repository](https://github.com/Sergebruh/dart-boost-drone/tree/main/final), on both main and final-sim, with a README that repeats this section. The live app is the [Final artifact](https://claude.ai/artifact/RTYQvCqa77RoCX3gD7R8wi).
+Everything is in the final/ folder of [the repository](https://github.com/Sergebruh/Cronus-Defence-drone-with-compressed-air-boosters/tree/main/final), on both main and final-sim, with a README that repeats this section. The live app is the [Final artifact](https://claude.ai/artifact/RTYQvCqa77RoCX3gD7R8wi).
 
 | Path | Contents |
 | --- | --- |

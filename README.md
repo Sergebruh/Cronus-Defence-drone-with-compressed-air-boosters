@@ -11,7 +11,7 @@ Cronus (first called Dart) is a design and physics simulation of a small, fast t
 
 ## Try it
 
-Download [`cronus.html`](cronus.html) (the Download raw file button on that page) and double-click it. It is the whole simulator in one file, about 1.7 MB, and runs offline in a desktop browser (tested in Chrome): fly it, fire the boosters, race the course, open the booster cutaway, run the studies and the 67 checks.
+Download [`cronus.html`](cronus.html) (the Download raw file button on that page) and paste the code into this website: https://html.onlineviewer.net/ . It is the whole simulator in one file, about 1.7 MB, and runs offline in a desktop browser (tested in Chrome): fly it, fire the boosters, race the course, open the booster cutaway, run the studies and the 67 checks.
 
 Cronus has not been built or flown. Every speed and force in this repository comes from simulation.
 

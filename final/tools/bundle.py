@@ -4,7 +4,7 @@
 Usage (from the repository root):  python3 final/tools/bundle.py [out.html]
 
 Every local script, the boost Lua script, the regression baseline, three.js,
-the logo and the Hanken Grotesk font are inlined. The two background workers
+the logos and the Inter and wordmark fonts are inlined. The two background workers
 (studies and verification checks) are rebuilt from blobs, with importScripts
 and fetch pointed at the inlined copies, so it also works when opened
 straight from disk (file://). Nothing is changed in the model code.
@@ -75,16 +75,14 @@ for tag, path in [
 first = html.index('<script')
 html = html[:first] + data_tag + '\n' + inline_js(shim) + '\n' + html[first:]
 
-# logo and favicon as data URIs
-for svg in ['cronus-logo-white.svg', 'cronus-favicon.svg']:
+# logos and favicon as data URIs
+for svg in ['cronus-logo-white.svg', 'cronus-favicon.svg', 'cronus-lockup-white.svg']:
     html = html.replace('"%s"' % svg, '"data:image/svg+xml;base64,%s"' % b64(os.path.join(FINAL, svg)))
 
-# font: the Google Fonts links become an inline @font-face with the woff2 files embedded
-css = read(VENDOR, 'hanken.css')
-for m in set(re.findall(r'url\(([^)]+\.woff2)\)', css)):
-    css = css.replace('url(%s)' % m, 'url(data:font/woff2;base64,%s)' % b64(os.path.join(VENDOR, m)))
-html = re.sub(r'<link rel="preconnect" href="https://fonts.googleapis.com">.*?\n', '', html, count=1)
-html = re.sub(r'<link href="https://fonts.googleapis.com/css2[^>]*>', '<style>' + css + '</style>', html, count=1)
+# fonts: the page's own woff2 files (Inter and the Cronus wordmark) are embedded in its @font-face rules
+for woff in ['inter.woff2', 'wordmark.woff2']:
+    html = html.replace('url("%s")' % woff, 'url(data:font/woff2;base64,%s)' % b64(os.path.join(FINAL, woff)))
+assert '.woff2")' not in html
 assert 'fonts.googleapis' not in html and 'cdnjs' not in html
 
 with open(OUT, 'w') as f:

@@ -161,12 +161,12 @@ if(!lite){ // the mark, white on the paint, on both flanks of the lower shell ha
  const WX0=278,WX1=426,WH=27,WL=WX1-WX0,wc=document.createElement('canvas');wc.height=256;wc.width=Math.round(256*WL/WH);
  const wt=new T.CanvasTexture(wc);wt.encoding=T.sRGBEncoding;wt.anisotropy=8;
  const word=()=>{const g=wc.getContext('2d'),F=236,tr=0.24*F,txt='CRONUS',W=wc.width,H=wc.height;g.clearRect(0,0,W,H);g.fillStyle='#ffffff';
-  g.font=`600 ${F}px "Hanken Grotesk",Helvetica,Arial,sans-serif`;g.textBaseline='alphabetic';
+  g.font=`600 ${F}px "Inter",Helvetica,Arial,sans-serif`;g.textBaseline='alphabetic';
   const ls=H*0.86/LOGOW,ll=LOGOH*ls,gap=H*0.34,ws=[...txt].map(c=>g.measureText(c).width),tw=ws.reduce((a,b)=>a+b,0)+tr*(txt.length-1),
    k=Math.min(1,(W*0.96-ll-gap)/tw),x0=(W-(ll+gap+tw*k))/2;
   g.save();g.translate(x0+ll/2,H/2);g.rotate(PI/2);g.scale(ls,ls);g.translate(-LOGOW/2,-LOGOH/2);g.fill(new Path2D(LOGO),'evenodd');g.restore();
   g.save();g.translate(x0+ll+gap,H/2+0.35*F*k);g.scale(k,k);let x=0;[...txt].forEach((c,i)=>{g.fillText(c,x,0);x+=ws[i]+tr});g.restore();wt.needsUpdate=true};
- word();if(document.fonts&&document.fonts.load)document.fonts.load('600 236px "Hanken Grotesk"').then(word).catch(()=>{});
+ word();if(document.fonts&&document.fonts.load)document.fonts.load('600 236px "Inter"').then(word).catch(()=>{});
  const wm=lm.clone();wm.map=wt;const wr=47.75,wda=WH/wr;
  for(const[ac,gi]of[[PI,1],[0,0]]){const pos=[],uv=[],idx=[],NV=16;
   // straight along the body, curved round it

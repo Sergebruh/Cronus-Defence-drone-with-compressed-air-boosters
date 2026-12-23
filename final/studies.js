@@ -2,8 +2,8 @@
 // Workers (study.js), several at once; if workers are not allowed they run on the page in short slices. Every number shown
 // comes back from those flights.
 (function(){'use strict';
-const Ph=window.DartPhys,P=Ph.P,el=id=>document.getElementById(id),FONT='"Hanken Grotesk",system-ui,sans-serif';
-const INK='#f4f7fb',MUT='#a6b6c7',DIM='#6d8298',BLUE='#3d95ff',BLUE2='#a9cfff',WARN='#f2a33a';
+const Ph=window.DartPhys,P=Ph.P,el=id=>document.getElementById(id),FONT='"Inter",system-ui,sans-serif';
+const INK='#F5F7FA',MUT='#A8B7CA',DIM='#7C8CA3',BLUE='#397BFF',BLUE2='#6FA0FF',WARN='#E8DE9C';
 const fmt=(v,d=0)=>{const s=Math.abs(v).toFixed(d);return(v<0&&+s!==0?'−':'')+s};
 // parameters that can be swept: key in the model (k is the booster intensity), label, unit, display scale, default span
 const SWP=[['regBar','Regulator set pressure','bar',1,20,60],['tankBar','Tank fill pressure','bar',1,150,350],['throatMm','Nozzle throat diameter','mm',1,1.5,3.5],
@@ -17,22 +17,22 @@ const MCI=[['Cd','Nozzle discharge coefficient',0.95,0.99],['eta','Nozzle veloci
  ['Vp','Prop pitch speed',P.Vp*0.95,P.Vp*1.05],['cfdScale','Fuselage drag factor (OpenFOAM grid uncertainty)',1-gci,1+gci]];
 // ---------- workers ----------
 const NW=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1));
-let pool=null,poolOK=null;
-const mkPool=()=>{if(pool)return pool;try{pool=[];for(let i=0;i<NW;i++){const w=new Worker('study.js');pool.push(w)}poolOK=true}catch(e){pool=[];poolOK=false}return pool};
+let poolOK=null;
 const base=()=>({tempC:P.tempC,elev:P.elev,rh:P.rh,fuseCfd:P.fuseCfd,tankBar:P.tankBar,regBar:P.regBar,throatMm:P.throatMm});
-// run a list of cases; onRes(i, result) for each, onDone at the end; returns a stop function
-function runCases(cases,onRes,onDone){let next=0,done=0,stopped=false;const b=base();
-  const finish=()=>{if(!stopped&&done===cases.length){stopped=true;onDone(false)}};
-  const ws=mkPool();
+// run a list of cases on a pool of its own (so a sweep and a Monte Carlo study can run at once); onRes(i, result) for each,
+// onDone(stopped) at the end; returns a stop function
+function runCases(cases,onRes,onDone){let next=0,done=0,stopped=false,ws=[];const b=base();
+  const end=st=>{if(stopped)return;stopped=true;ws.forEach(w=>w.terminate());ws=[];onDone(st)};
   const local=()=>{const S=window.CronusStudy;S.base(b);const slice=()=>{if(stopped)return;const t0=performance.now();
       while(next<cases.length&&performance.now()-t0<30){const i=next++;onRes(i,S.run(cases[i]));done++}
-      if(next<cases.length)setTimeout(slice,0);else{S.base(base());finish()}};slice()};
-  if(!poolOK||!ws.length){local();return()=>{stopped=true;onDone(true)}}
+      if(next<cases.length)setTimeout(slice,0);else{S.base(base());end(false)}};slice()};
+  if(poolOK!==false){try{for(let i=0;i<Math.min(NW,cases.length);i++)ws.push(new Worker('study.js'));poolOK=true}catch(e){ws=[];poolOK=false}}
+  if(!ws.length){local();return()=>end(true)}
   let failed=false;
-  ws.forEach(w=>{w.onmessage=e=>{if(stopped)return;onRes(e.data.i,e.data.r);done++;if(next<cases.length){const i=next++;w.postMessage({c:cases[i],i})}finish()};
-    w.onerror=e=>{e.preventDefault&&e.preventDefault();if(failed||stopped)return;failed=true;pool.forEach(x=>x.terminate());pool=null;poolOK=false;next=done;local()};
+  ws.forEach(w=>{w.onmessage=e=>{if(stopped)return;onRes(e.data.i,e.data.r);done++;if(next<cases.length){const i=next++;w.postMessage({c:cases[i],i})}else if(done===cases.length)end(false)};
+    w.onerror=e=>{e.preventDefault&&e.preventDefault();if(failed||stopped)return;failed=true;ws.forEach(x=>x.terminate());ws=[];poolOK=false;next=done;local()};
     w.postMessage({base:b});if(next<cases.length){const i=next++;w.postMessage({c:cases[i],i})}});
-  return()=>{stopped=true;if(pool){pool.forEach(x=>x.terminate());pool=null}onDone(true)}}
+  return()=>end(true)}
 // ---------- charts ----------
 const prep=c=>{const dpr=Math.min(devicePixelRatio,2),W=c.clientWidth,H=c.clientHeight;
   if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
@@ -75,7 +75,7 @@ function drawSw(){if(!swg.clientWidth)return;const[cx,W,H]=prep(swg);if(!SW){cx.
     cx.fillStyle=WARN;const s='model value';cx.fillText(s,Math.min(W-R-cx.measureText(s).width,X(xn)+5),T+8)}
   pts.sort((p,q)=>p[0]-q[0]);cx.strokeStyle=BLUE;cx.lineWidth=2;cx.beginPath();pts.forEach((p,i)=>i?cx.lineTo(X(p[0]),Y(p[1])):cx.moveTo(X(p[0]),Y(p[1])));cx.stroke();
   cx.fillStyle=BLUE2;pts.forEach(p=>{cx.beginPath();cx.arc(X(p[0]),Y(p[1]),3,0,6.283);cx.fill()})}
-function tableSw(){const d=SW.d;el('swth').textContent=d[1]+(d[2]?', '+d[2]:'');
+function tableSw(){const d=SW.d;el('swt').hidden=false;el('swth').textContent=d[1]+(d[2]?', '+d[2]:'');
   el('swt').tBodies[0].innerHTML=SW.xs.map((x,i)=>{const r=SW.r[i];return`<tr><td>${String(+(x*d[3]).toFixed(3)).replace('-','−')}</td>`+(r&&r.ok?`<td>${fmt(r.peak,1)}</td><td>${fmt(r.gain,1)}</td><td>${fmt(r.imp,1)}</td><td>${fmt(r.v0,1)}</td>`:'<td colspan="4">'+(r?'failed the model’s checks':'not run')+'</td>')+'</tr>'}).join('')}
 swc.addEventListener('click',()=>{if(!SW)return;const d=SW.d;save('cronus-sweep-'+d[0]+'.csv',[...head(),`# swept: ${d[1]} (${d[0]}), model value ${+(SW.nom*d[3]).toPrecision(6)}${d[2]?' '+d[2]:''}`,
   `${d[0]}${d[2]?' ('+d[2]+')':''},peak (km/h),gain (km/h),impulse both (N s),cruise before boost (km/h),charge both (g),ok`,
@@ -121,5 +121,9 @@ mcc.addEventListener('click',()=>{if(!MC)return;save(`cronus-monte-carlo-seed${M
   [...MCI.map(m=>m[0]),'peak (km/h)','gain (km/h)','impulse both (N s)','cruise before boost (km/h)','ok'].join(','),
   ...MC.xs.map((x,i)=>{const r=MC.r[i];return[...x.map(v=>+v.toPrecision(6)),...(r?[r.peak,r.gain,r.imp,r.v0].map(v=>+v.toPrecision(7)):['','','','']),r?r.ok:''].join(',')})].join('\n')+'\n')});
 new ResizeObserver(()=>{drawSw();drawMc()}).observe(swg);
+el('swt').hidden=true;
+// the first time the Model page is shown, both studies run once with their defaults, so the page opens with results
+let auto=false;const autoRun=()=>{if(auto||window.DART_TAB!=='model')return;auto=true;setTimeout(()=>{if(!SW)swr.click();if(!MC)mcr.click()},700)};
+window.addEventListener('dart-tab',autoRun);autoRun();
 window.addEventListener('dart-env',()=>{tableMc()});
 })();

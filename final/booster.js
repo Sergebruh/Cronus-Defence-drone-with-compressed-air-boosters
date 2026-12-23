@@ -8,7 +8,7 @@ const Ph=window.DartPhys,P=Ph.P;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cv=el('bc'),bv=el('bv'),cx=cv.getContext('2d');
 const ga=1.4,Rg=287;let PA=P.pa;   // ambient pressure follows the field elevation set on the flight page
-const MONO='"Hanken Grotesk",system-ui,sans-serif';
+const MONO='"Inter",system-ui,sans-serif';
 const num=(v,d=0)=>{const s=Math.abs(v).toFixed(d);return(v<0&&+s!==0?'−':'')+s};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
@@ -90,7 +90,7 @@ for(let i=0;i<NB;i++){const t=i/(NB-1);let c=STOPS[STOPS.length-1][1];
  for(let k=1;k<STOPS.length;k++)if(t<=STOPS[k][0]){const a=STOPS[k-1],b=STOPS[k],f=(t-a[0])/(b[0]-a[0]);c=a[1].map((q,j)=>Math.round(q+(b[1][j]-q)*f));break}
  LUT.push(`rgb(${c[0]},${c[1]},${c[2]})`)}
 const band=t=>clamp(Math.floor(t*NB),0,NB-1);
-const C={bg:'#04121f',solid:'#0e2a45',hatch:'#255079',edge:'#7fa5ca',part:'#1a4470',pedge:'#d5e4f2',ink:'#f4f7fb',mut:'#a6b6c7',dim:'#6d8298',line:'rgba(255,255,255,.13)',blue:'#3d95ff',dark:'#020c16'};
+const C={bg:'#050A12',solid:'#0e2a45',hatch:'#255079',edge:'#7fa5ca',part:'#1a4470',pedge:'#d5e4f2',ink:'#F5F7FA',mut:'#A8B7CA',dim:'#7C8CA3',line:'rgba(255,255,255,.13)',blue:'#397BFF',dark:'#050A12'};
 
 // ---------- tracers ----------
 // Tank: points whose number follows the air mass. Passage: points carried at the local gas velocity, drawn as streaks.
@@ -274,7 +274,7 @@ for(const m of covs.slice(c0))m.traverse(o=>{if(o.isMesh)o.userData.st=m.userDat
  l.computeLineDistances();l.position.set(0,0.3,0.3);grp.add(l)}
 // thrust on the hardware, opposite to the jet
 const arrow=new T.Group();arrow.position.set(736,60,0);grp.add(arrow);
-const AM=new T.MeshBasicMaterial({color:LC(0x3d95ff),toneMapped:false});
+const AM=new T.MeshBasicMaterial({color:LC(0x397BFF),toneMapped:false});
 const shaft=new T.Mesh(new T.CylinderGeometry(1.5,1.5,1,12).rotateZ(-P0).translate(0.5,0,0),AM),head=new T.Mesh(new T.ConeGeometry(5,13,24).rotateZ(P0),AM);arrow.add(shaft,head);
 
 // ---------- gas ----------
@@ -440,7 +440,7 @@ let NOTES=[],occT=0;const OCC=new Map();
 const note=(p,lines,dx,dy,col,fn)=>NOTES.push({p:[p[0],p[1],p[2]+ZO[side]],lines,dx,dy,col,fn:W<520?null:fn});
 const drawNotes=reserved=>{const boxes=reserved.slice(),chk=occT===0;cx.textBaseline='middle';
  for(const n of NOTES){const a=proj(n.p[0],n.p[1],n.p[2]);if(!a||a[0]<-60||a[0]>W+60||a[1]<-60||a[1]>HV+60)continue;
-  const rows=n.fn?[n.lines[0],n.fn,...n.lines.slice(1)]:n.lines;
+  const t0=n.lines[0].charAt(0)+n.lines[0].slice(1).toLowerCase(),rows=n.fn?[t0,n.fn,...n.lines.slice(1)]:[t0,...n.lines.slice(1)];
   let tw=0;rows.forEach((l,i)=>{cx.font=(n.fn&&i===1?'400 ':'500 ')+'11px '+MONO;tw=Math.max(tw,cx.measureText(l).width)});
   const bw=Math.ceil(tw)+14,bh=rows.length*14+8;
   let lx=clamp(a[0]+n.dx-bw/2,6,W-bw-6),ly=clamp(a[1]+n.dy-(n.dy<0?bh:0),6,HV-bh-6);
@@ -497,13 +497,13 @@ const annotate=st=>{NOTES=[];const bar=st.Pt/1e5,pc=st.Pc/1e5,tC=st.Tt-273.15,on
   if(thr)note([736-L/2,60,0],['THRUST','F  '+num(st.Fb,1)+' N'],-30,-18,C.blue)}};
 // colour scale, time and state; returns the areas the labels must keep clear of
 const legend=st=>{const F=FIELDS[field],bw=W<720?120:168,x0=W-bw-14,y0=12;cx.font='500 11px '+MONO;cx.textBaseline='alphabetic';
- cx.fillStyle=C.mut;cx.fillText(F.name.toUpperCase()+(F.unit?'  '+F.unit:''),x0,y0+7);
+ cx.fillStyle=C.mut;cx.fillText(F.name+(F.unit?', '+F.unit:''),x0,y0+7);
  for(let i=0;i<NB;i++){cx.fillStyle=LUT[i];cx.fillRect(x0+bw*i/NB,y0+13,bw/NB+0.6,7)}
  cx.fillStyle=C.mut;cx.font='10px '+MONO;F.ticks.forEach((v,i)=>{const qx=x0+bw*F.tk(v);cx.fillRect(qx-.5,y0+20,1,3);if(bw<150&&i%2)return;const s=num(v),w=cx.measureText(s).width;cx.fillText(s,clamp(qx-w/2,x0,x0+bw-w),y0+33)});
  cx.font='500 11px '+MONO;cx.fillStyle=C.ink;cx.fillText('t  '+num(tL,2)+' s',14,y0+7);
- const vs=(side?'RIGHT':'LEFT')+'  ·  '+(LS.fired&&LS.valve<1?'VALVE OPENING':!LS.fired&&LS.valve>0?'VALVE CLOSING':st.md>0?'FLOW  ·  1/5 SPEED':LS.fired?'TANK EMPTY':'VALVE CLOSED');
+ const vs=(side?'Right':'Left')+'  ·  '+(LS.fired&&LS.valve<1?'valve opening':!LS.fired&&LS.valve>0?'valve closing':st.md>0?'flowing  ·  1/5 speed':LS.fired?'tank empty':'valve closed');
  cx.fillStyle=st.md>0||LS.valve>0?C.blue:C.dim;cx.fillText(vs,14,y0+22);
- cx.fillStyle=C.dim;cx.fillText(openK<0.02?'ASSEMBLED  ·  ZOOM IN TO OPEN':'CUTAWAY  '+num(openK*100)+' %',14,y0+37);
+ cx.fillStyle=C.dim;cx.fillText(openK<0.02?'Assembled  ·  zoom in to open':'Cutaway  '+num(openK*100)+' %',14,y0+37);
  return[{x:x0-6,y:4,w:bw+14,h:42},{x:8,y:4,w:210,h:48}]};
 // the field along the flow path, nose of the tank on the left to the end of the jet on the right; the band of the selected component is lit
 const STN=[[282,'tank outlet'],[347,'seat'],[512,'valve'],[648,'throat'],[740,'exit']];
@@ -522,7 +522,7 @@ const distribution=st=>{const F=FIELDS[field],y0=HV+24,y1=Hh-(W>=720?18:8),h=y1-
  for(let sx=44;sx<=W-12;sx+=2){const wx=WD(sx);if(wx<8){pen=false;continue}sample(wx,st,so);if(wx>740&&so.j<=0){pen=false;continue}
   const y=Y(F.t(so));pen?cx.lineTo(sx,y):cx.moveTo(sx,y);pen=true}
  cx.stroke();
- cx.fillStyle=C.mut;cx.font='500 10px '+MONO;cx.fillText((F.name+' along the flow path'+(F.unit?', '+F.unit:'')+(field==='p'?' (log scale)':'')).toUpperCase(),12,HV+15)};
+ cx.fillStyle=C.mut;cx.font='500 10px '+MONO;cx.fillText((F.name+' along the flow path'+(F.unit?', '+F.unit:'')+(field==='p'?' (log scale)':'')),12,HV+15)};
 
 // ---------- time histories ----------
 const nice=v=>{const e=Math.pow(10,Math.floor(Math.log10(v))),m=v/e;return[1,1.5,2,2.5,3,4,5,6,8,10].find(c=>m<=c)*e};
@@ -532,8 +532,8 @@ const drawCharts=()=>{for(const[c,series,rng,nt]of charts){const w=c.clientWidth
  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);g.font='10px '+MONO;g.textBaseline='middle';
  const TX=Math.max(TEND,tL),[y0,y1]=rng(),L=38,B=18,T=8,R=10,X=t=>L+(w-L-R)*Math.max(0,t)/TX,Y=v=>T+(h-T-B)*(1-(v-y0)/(y1-y0));
  g.lineWidth=1;
- for(let i=0;i<=nt;i++){const v=y0+(y1-y0)*i/nt,y=Math.round(Y(v))+.5;g.strokeStyle=i?'rgba(255,255,255,.07)':'rgba(255,255,255,.13)';g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();g.fillStyle='#6d8298';const s=num(v);g.fillText(s,L-6-g.measureText(s).width,y)}
- g.textBaseline='alphabetic';const ts=TX>12?4:TX>6?2:1;for(let t=0;t<=TX;t+=ts){const x=Math.round(X(t))+.5;g.fillStyle='rgba(255,255,255,.13)';g.fillRect(x-.5,h-B,1,4);g.fillStyle='#6d8298';g.fillText(t+' s',x-8,h-3)}
+ for(let i=0;i<=nt;i++){const v=y0+(y1-y0)*i/nt,y=Math.round(Y(v))+.5;g.strokeStyle=i?'rgba(255,255,255,.07)':'rgba(255,255,255,.13)';g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();g.fillStyle='#7C8CA3';const s=num(v);g.fillText(s,L-6-g.measureText(s).width,y)}
+ g.textBaseline='alphabetic';const ts=TX>12?4:TX>6?2:1;for(let t=0;t<=TX;t+=ts){const x=Math.round(X(t))+.5;g.fillStyle='rgba(255,255,255,.13)';g.fillRect(x-.5,h-B,1,4);g.fillStyle='#7C8CA3';g.fillText(t+' s',x-8,h-3)}
  // the uninterrupted blow-down as a faint dashed reference, the run so far solid on top
  for(const[key,mul,col,off]of series){g.strokeStyle=col;g.globalAlpha=.32;g.setLineDash([3,3]);g.lineWidth=1;g.beginPath();let pen=false;
   for(let i=0;i<H.length;i+=2){const p=H[i];if(p.t<0)continue;const y=Y(p[key]*mul+(off||0));pen?g.lineTo(X(p.t),y):g.moveTo(X(p.t),y);pen=true}g.stroke();
@@ -602,6 +602,6 @@ build();setStage('all');resetLS();fill();setBtn();showParams();perf();
 window.addEventListener('dart-env',()=>{build();refill();perf()});
 // opening the page shows the assembled line from the system view
 window.addEventListener('dart-tab',()=>{last=performance.now();if(window.DART_TAB==='booster'){setStage('all');if(W)goTo('all',true)}});
-if(document.fonts&&document.fonts.load)document.fonts.load('500 11px "Hanken Grotesk"').catch(()=>{});
+if(document.fonts&&document.fonts.load)document.fonts.load('500 11px "Inter"').catch(()=>{});
 requestAnimationFrame(loop);
 }

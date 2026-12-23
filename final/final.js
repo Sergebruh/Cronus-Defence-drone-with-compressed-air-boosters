@@ -9,8 +9,8 @@ const fmt=(v,d=0)=>{const s=Math.abs(v).toFixed(d);return(v<0&&+s!==0?'−':'')+
 const text=(id,v)=>{const e=el(id);if(e.textContent!==v)e.textContent=v};
 const press=(sel,on)=>qa(sel).forEach(x=>x.setAttribute('aria-pressed',x===on));
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-const FONT='"Hanken Grotesk",system-ui,sans-serif';
-const INK='#f4f7fb',MUT='#a6b6c7',DIM='#6d8298',BLUE='#3d95ff',BLUE2='#a9cfff',WARN='#f2a33a',GREY='#7f93a8',PALE='#d7e2ec';
+const FONT='"Inter",system-ui,sans-serif';
+const INK='#F5F7FA',MUT='#A8B7CA',DIM='#7C8CA3',BLUE='#397BFF',BLUE2='#6FA0FF',WARN='#E8DE9C',GREY='#7f93a8',PALE='#d7e2ec';
 let kick=3;                                    // frames the 3D view still has to draw after something changed
 const poke=()=>{kick=3};
 
@@ -21,8 +21,11 @@ const veil=el('veil'),veilt=el('veilt'),ind=el('ind');
 const T_IN=reduce?150:250,T_HOLD=reduce?220:470;
 const setInd=()=>{const b=document.querySelector('[data-tab][aria-selected=true]');if(!b||!b.offsetWidth)return;
  const p=parseFloat(getComputedStyle(b).paddingLeft);ind.style.width=(b.offsetWidth-2*p)+'px';ind.style.transform=`translateX(${b.offsetLeft+p}px)`};
+const IN={flight:'Simulation',race:'Simulation',booster:'Aircraft',model:'Analysis'};let subTo=null;
 const apply=name=>{tab=name;window.DART_TAB=name;for(const t of TABS)el(t).hidden=t!==name;
- qa('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));setInd();window.scrollTo(0,0);poke();
+ qa('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));setInd();poke();
+ el('shin').textContent=IN[name]||'';el('shtitle').textContent=NAMES[name];el('msub').classList.toggle('on',name==='model');
+ const sub=subTo&&name==='model'?el(subTo):null;subTo=null;if(sub)sub.scrollIntoView();else window.scrollTo(0,0);
  window.dispatchEvent(new Event('dart-tab'))};
 const go=(name,push)=>{if(!TABS.includes(name))name='cronus';if(name===want)return;want=name;
  if(push){try{history.replaceState(null,'','#'+name)}catch(e){}}
@@ -30,7 +33,24 @@ const go=(name,push)=>{if(!TABS.includes(name))name='cronus';if(name===want)retu
  if(!veil.classList.contains('in')){veil.classList.add('pre');void veil.offsetWidth;veil.classList.remove('pre');veil.classList.add('in')}
  setTimeout(()=>{if(k===seq)apply(name)},T_IN);
  setTimeout(()=>{if(k===seq)veil.classList.remove('in','boot')},T_IN+T_HOLD)};
-qa('[data-tab]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab,true)));
+qa('[data-tab]').forEach(b=>b.addEventListener('click',()=>{sideNav(false);go(b.dataset.tab,true)}));
+// the frame: the navigation folds to icons on a wide window and lies over the page on a narrow one
+const narrowQ=matchMedia('(max-width:860px)'),sbtn=el('sidebtn');
+const sideNav=open=>{const n=narrowQ.matches;if(n){document.body.classList.toggle('side-over',open);sbtn.setAttribute('aria-expanded',open)}
+ else if(open!==false){document.body.classList.toggle('rail');try{localStorage.setItem('cronus-rail',document.body.classList.contains('rail')?'1':'')}catch(e){}
+  sbtn.setAttribute('aria-expanded',!document.body.classList.contains('rail'))}};
+try{if(localStorage.getItem('cronus-rail'))document.body.classList.add('rail')}catch(e){}
+const sideSync=()=>{document.body.classList.remove('side-over');sbtn.setAttribute('aria-expanded',narrowQ.matches?false:!document.body.classList.contains('rail'))};
+sideSync();narrowQ.addEventListener('change',sideSync);
+sbtn.addEventListener('click',()=>sideNav(narrowQ.matches?!document.body.classList.contains('side-over'):true));
+el('scrim').addEventListener('click',()=>sideNav(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('side-over'))sideNav(false)});
+// the Model page's sections, from the navigation
+qa('#msub a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();sideNav(false);
+ if(tab==='model'){el(a.dataset.to).scrollIntoView()}else{subTo=a.dataset.to;go('model',true)}}));
+const subMark=()=>{if(tab!=='model')return;let on=null;for(const a of qa('#msub a')){const t=el(a.dataset.to);if(t&&t.getBoundingClientRect().top<innerHeight*.4)on=a}
+ qa('#msub a').forEach(a=>a.classList.toggle('on',a===on))};
+addEventListener('scroll',subMark,{passive:true});window.addEventListener('dart-tab',subMark);
 window.addEventListener('hashchange',()=>go(location.hash.slice(1)));
 window.addEventListener('resize',()=>{setInd();poke()});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(setInd);
@@ -284,7 +304,7 @@ const draw1=(cv,key,curEl,pkEl)=>{if(!cv.clientWidth)return;const C=CHS[key],[t0
 const drawChart=()=>{draw1(ch,cs1.value,el('cur1'),el('pk1'));draw1(bch,cs2.value,el('cur2'),null);el('rfull').disabled=!tz;el('rcsv').disabled=!hist.length;el('rsave').disabled=!hist.length||!S.launched};
 // legends: the series of this flight, the boost shading, the limit line, then the saved runs shown
 const keys=()=>[[cs1,'key1'],[cs2,'key2']].forEach(([s,id])=>{const C=CHS[s.value];let h=C.s.map(x=>`<span><i style="background:${x[2]}"></i>${x[1]}</span>`).join('');
- if(s.value==='speed')h+='<span><i style="background:#3d95ff40;height:8px"></i>Boost on</span>';if(C.lim)h+=`<span><i style="background:${WARN}"></i>${C.lim[1]}</span>`;
+ if(s.value==='speed')h+='<span><i style="background:#397BFF40;height:8px"></i>Boost on</span>';if(C.lim)h+=`<span><i style="background:${WARN}"></i>${C.lim[1]}</span>`;
  runs.forEach(r=>{if(r.on)h+=`<span><i style="background:none;height:0;border-top:2px dashed ${r.col}"></i>${r.name}${C.s.length>1?', '+C.s[0][1]:''}</span>`});el(id).innerHTML=h});
 new ResizeObserver(drawChart).observe(ch);
 // pointer: hover or touch moves the cursor; a horizontal drag selects a span to zoom to; double-click shows the whole flight
@@ -374,7 +394,7 @@ let render3d=()=>{};
 if(!R){el('nogl').hidden=false;cv.style.display='none';el('hk').hidden=true;qa('[data-cam],.layers .tg').forEach(b=>b.disabled=true)}
 else{
 const T=THREE,PI=Math.PI,LC=h=>new T.Color(h).convertSRGBToLinear();
-const HORIZON=0x0b2c4c,ZENITH=0x020a14,GROUND=0x04172a;
+const HORIZON=0x0f2440,ZENITH=0x050a12,GROUND=0x071322;
 const PRMAX=Math.min(devicePixelRatio||1,2);let pr=PRMAX;
 R.setPixelRatio(pr);R.setClearColor(HORIZON);R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.12;
 R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
@@ -427,7 +447,7 @@ const marks=[];for(let i=0;i<7;i++){
  const sp=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,toneMapped:false,depthWrite:false}));sp.scale.set(6.4,2,1);sp.position.set(0,3.1,-8);sc.add(sp);
  marks.push({cvs,tx,sp,st:seg(0,0,-8,0,2.3,-8,0xa6b6c7,.7),v:null})}
 const drawMark=(m,v)=>{const c=m.cvs.getContext('2d');c.clearRect(0,0,256,80);c.fillStyle=INK;c.font='500 44px '+FONT;c.textAlign='center';c.textBaseline='middle';c.fillText(v+' m',128,42);m.tx.needsUpdate=true;m.v=v};
-if(document.fonts&&document.fonts.load)Promise.all([document.fonts.load('500 44px "Hanken Grotesk"'),document.fonts.load('500 11px "Hanken Grotesk"')]).then(()=>{marks.forEach(m=>{m.v=null});drawChart();poke()}).catch(()=>{});
+if(document.fonts&&document.fonts.load)Promise.all([document.fonts.load('500 44px "Inter"'),document.fonts.load('500 11px "Inter"')]).then(()=>{marks.forEach(m=>{m.v=null});drawChart();poke()}).catch(()=>{});
 
 // airframes: attitude group (world position and pitch) > millimetre frame > body with the centre of gravity at the origin
 // attitude of a drawn airframe from the flight state's quaternion: the frame's x is the nose, its y the top in level flight
@@ -642,7 +662,7 @@ const cpCols=n=>{const uv=cpG.attributes.uv.array;for(let q=0;q<n;q++){const i=c
  cpG.attributes.uv.needsUpdate=true};
 // transition marker (estimate): the station where the flat-plate Reynolds number reaches 5 x 10^5
 const trG=new T.BufferGeometry();{const p=[];for(let j=0;j<=64;j++){const a=j/64*2*PI;p.push(0,Math.cos(a),Math.sin(a))}trG.setAttribute('position',new T.Float32BufferAttribute(p,3))}
-const trM=new T.Line(trG,new T.LineBasicMaterial({color:LC(0xf2a33a),toneMapped:false,transparent:true}));trM.visible=false;flowG.add(trM);
+const trM=new T.Line(trG,new T.LineBasicMaterial({color:LC(0xE8DE9C),toneMapped:false,transparent:true}));trM.visible=false;flowG.add(trM);
 const trTag=document.createElement('span');trTag.style.setProperty('--c',WARN);trTag.style.display='none';trTag.textContent='Transition · estimate';flD.appendChild(trTag);
 // flow section: speed in a plane through the field, along the airframe through two rotors, or across it at a chosen station
 const SW=112,SH=64,secD=new Uint8Array(SW*SH*4),secTex=new T.DataTexture(secD,SW,SH,T.RGBAFormat);secTex.encoding=T.sRGBEncoding;secTex.magFilter=secTex.minFilter=T.LinearFilter;secTex.needsUpdate=true;
@@ -658,8 +678,8 @@ const secRows=n=>{for(let q=0;q<n;q++){const r=secRow;secRow=(secRow+1)%SH;const
  secTex.needsUpdate=true};
 // centre of gravity: the usual quartered disc, drawn through the skin at the station the mass table gives
 const cgS=new T.Sprite(new T.SpriteMaterial({map:(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
- g.fillStyle='#04121f';g.beginPath();g.arc(32,32,27,0,6.283);g.fill();g.fillStyle='#f4f7fb';g.beginPath();g.moveTo(32,32);g.arc(32,32,27,-PI/2,0);g.closePath();g.fill();g.beginPath();g.moveTo(32,32);g.arc(32,32,27,PI/2,PI);g.closePath();g.fill();
- g.strokeStyle='#f4f7fb';g.lineWidth=3.5;g.beginPath();g.arc(32,32,27,0,6.283);g.stroke();const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t})(),depthTest:false,transparent:true,toneMapped:false}));
+ g.fillStyle='#050A12';g.beginPath();g.arc(32,32,27,0,6.283);g.fill();g.fillStyle='#F5F7FA';g.beginPath();g.moveTo(32,32);g.arc(32,32,27,-PI/2,0);g.closePath();g.fill();g.beginPath();g.moveTo(32,32);g.arc(32,32,27,PI/2,PI);g.closePath();g.fill();
+ g.strokeStyle='#F5F7FA';g.lineWidth=3.5;g.beginPath();g.arc(32,32,27,0,6.283);g.stroke();const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t})(),depthTest:false,transparent:true,toneMapped:false}));
 cgS.scale.set(26,26,1);cgS.renderOrder=30;body.add(cgS);
 // layer switches
 const L={dm:true,sl:true,cp:false,sec:false,cg:true,xray:false,ex:true};
@@ -982,6 +1002,6 @@ requestAnimationFrame(loop);
   // body outline under the plot, x to scale, radius exaggerated 1.6 times
   const yb=y1+44;let pr='';for(let i=0;i<=108;i++){const x=i*0.005;pr+=(i?'L':'M')+X(x).toFixed(1)+' '+(yb-Aero.Rb(Math.min(x,0.5399))*1000*0.42).toFixed(1)}
   h+=`<path d="${pr}" fill="none" stroke="rgba(255,255,255,.35)"/><line x1="${X(0)}" x2="${X(0.54)}" y1="${yb}" y2="${yb}" stroke="rgba(255,255,255,.12)" stroke-dasharray="3 3"/>`;
-  h+=`<path d="${pa}" fill="none" stroke="#f4f7fb" stroke-width="1.2" opacity=".8"/><path d="${pb}" fill="none" stroke="#3d95ff" stroke-width="1.6"/>`;
+  h+=`<path d="${pa}" fill="none" stroke="#F5F7FA" stroke-width="1.2" opacity=".8"/><path d="${pb}" fill="none" stroke="#397BFF" stroke-width="1.6"/>`;
   sv.innerHTML=h}}
 }

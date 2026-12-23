@@ -1,8 +1,8 @@
 // Model page, Verification and validation: runs the shared checks in a background worker (vvworker.js) and shows each with
 // its kind and result; lays test data loaded from a CSV file over the model. No data is bundled: nothing here is measured.
 (function(){'use strict';
-const Ph=window.DartPhys,P=Ph.P,el=id=>document.getElementById(id),FONT='"Hanken Grotesk",system-ui,sans-serif';
-const DIM='#6d8298',BLUE='#3d95ff',WARN='#f2a33a';
+const Ph=window.DartPhys,P=Ph.P,el=id=>document.getElementById(id),FONT='"Inter",system-ui,sans-serif';
+const DIM='#7C8CA3',BLUE='#397BFF',WARN='#E8DE9C';
 const fmt=(v,d=0)=>{const s=Math.abs(v).toFixed(d);return(v<0&&+s!==0?'−':'')+s};
 const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const KINDS=['Analytical','Numerical','Reference data','Other models','Regression'];

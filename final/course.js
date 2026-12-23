@@ -10,8 +10,8 @@ const sgn=(v,d)=>(v>=0?'+':'−')+Math.abs(v).toFixed(d);
 const text=(id,v)=>{const e=el(id);if(e&&e.textContent!==v)e.textContent=v};
 const press=(sel,on)=>qa(sel).forEach(x=>x.setAttribute('aria-pressed',x===on));
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
-const FONT='"Hanken Grotesk",system-ui,sans-serif';
-const INK='#f4f7fb',MUT='#a6b6c7',DIM='#6d8298',BLUE='#3d95ff',BLUE2='#a9cfff',GREY='#7f93a8',PALE='#d7e2ec';
+const FONT='"Inter",system-ui,sans-serif';
+const INK='#F5F7FA',MUT='#A8B7CA',DIM='#7C8CA3',BLUE='#397BFF',BLUE2='#6FA0FF',GREY='#7f93a8',PALE='#d7e2ec';
 const C=Lp.course(),L=C.L,N=C.n;
 const GATES=[0,215,345,470,760,990,1048,1188,1292];  // gate positions along the line, m from the start gate
 const LANE=4.5;                                      // the three fly the same line; they are drawn this far apart
@@ -149,7 +149,7 @@ let render3d=()=>{},recolor=()=>{},snap=true;
 if(!R){el('rnogl').hidden=false;cv.style.display='none';qa('[data-rc]').forEach(b=>b.disabled=true)}
 else{
 const T=THREE,PI=Math.PI,LC=h=>new T.Color(h).convertSRGBToLinear();
-const HORIZON=0x0b2c4c,ZENITH=0x020a14,GROUND=0x04172a;
+const HORIZON=0x0f2440,ZENITH=0x050a12,GROUND=0x071322;
 R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.setClearColor(HORIZON);R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.12;
 const sc=new T.Scene();
 const cam=new T.PerspectiveCamera(50,1,0.05,9000);

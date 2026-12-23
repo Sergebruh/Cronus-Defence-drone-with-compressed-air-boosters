@@ -246,6 +246,6 @@ const loop=now=>{requestAnimationFrame(loop);const wdt=clamp((now-last)/1000,0,0
 flyOff();RPMH=fl(TF).rpm;
 window.addEventListener('dart-env',flyOff);
 window.addEventListener('dart-tab',()=>{last=performance.now()});
-if(document.fonts&&document.fonts.load)document.fonts.load('500 12px "Hanken Grotesk"').then(()=>{SZ={}}).catch(()=>{});
+if(document.fonts&&document.fonts.load)document.fonts.load('500 12px "Inter"').then(()=>{SZ={}}).catch(()=>{});
 requestAnimationFrame(loop);
 }

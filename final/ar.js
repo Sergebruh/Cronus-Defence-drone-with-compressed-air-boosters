@@ -110,10 +110,10 @@ const interactive=async()=>{
   const dx=A.p.x-B.p.x,dz=A.p.z-B.p.z,dy=A.p.y-B.p.y;if(dx*dx+dz*dz>0.26*0.26||Math.abs(dy)>=PH*1.4)continue;
   const s2=(PH*1.4-Math.abs(dy))/2*(dy>=0?1:-1);A.p.y+=s2;B.p.y-=s2}
  for(const L of labels){
-  const cv=document.createElement('canvas'),g=cv.getContext('2d'),F='500 44px "Hanken Grotesk",Helvetica,Arial,sans-serif';g.font=F;
+  const cv=document.createElement('canvas'),g=cv.getContext('2d'),F='500 44px "Inter",Helvetica,Arial,sans-serif';g.font=F;
   const tw=Math.ceil(g.measureText(L.c.p.name).width);cv.width=tw+56;cv.height=96;g.font=F;
   g.fillStyle='rgba(5,19,34,0.86)';g.beginPath();if(g.roundRect)g.roundRect(0,0,cv.width,96,22);else g.rect(0,0,cv.width,96);g.fill();
-  g.fillStyle='#f4f7fb';g.textBaseline='middle';g.fillText(L.c.p.name,28,50);
+  g.fillStyle='#F5F7FA';g.textBaseline='middle';g.fillText(L.c.p.name,28,50);
   const tx=new T.CanvasTexture(cv);tx.encoding=T.sRGBEncoding;
   const plate=new T.Mesh(new T.PlaneGeometry(cv.width*PX,PH),new T.MeshStandardMaterial({color:0x000000,map:tx,emissive:0xffffff,emissiveMap:tx,roughness:1,metalness:0,transparent:true}));
   sc.add(plate);const base=`Cronus/${L.r.name}/L${L.c.id}`;lpath.set(plate,base.split('/').concat('Plate'));
